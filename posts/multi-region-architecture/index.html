@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -20,11 +23,11 @@
 
 <meta name="twitter:title" content="Multi-Region Architecture - Building for a World That Can Catch Fire"/>
 <meta name="twitter:description" content="Helpful context:
- Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Sharding &amp; Replication - Splitting Data So No Single Machine Drowns  Fault Tolerance - Building Systems That Survive Their Own Failures    On March 2, 2021, a fire broke out at an OVHcloud data center in Strasbourg, France. The building that burned housed SBG2, one of four data centers on the site. Within hours, millions of websites were offline - not because they lacked servers, but because all their servers were in SBG2."/>
+ Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Sharding &amp; Replication - Splitting Data So No Single Machine Drowns  Fault Tolerance - Building Systems That Survive Their Own Failures    On March 10, 2021, a fire broke out at an OVHcloud data center in Strasbourg, France. The building that burned housed SBG2, one of four data centers on the site. Within hours, millions of websites were offline - not because they lacked servers, but because all their servers were in SBG2."/>
 
     <meta property="og:title" content="Multi-Region Architecture - Building for a World That Can Catch Fire" />
 <meta property="og:description" content="Helpful context:
- Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Sharding &amp; Replication - Splitting Data So No Single Machine Drowns  Fault Tolerance - Building Systems That Survive Their Own Failures    On March 2, 2021, a fire broke out at an OVHcloud data center in Strasbourg, France. The building that burned housed SBG2, one of four data centers on the site. Within hours, millions of websites were offline - not because they lacked servers, but because all their servers were in SBG2." />
+ Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Sharding &amp; Replication - Splitting Data So No Single Machine Drowns  Fault Tolerance - Building Systems That Survive Their Own Failures    On March 10, 2021, a fire broke out at an OVHcloud data center in Strasbourg, France. The building that burned housed SBG2, one of four data centers on the site. Within hours, millions of websites were offline - not because they lacked servers, but because all their servers were in SBG2." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/multi-region-architecture/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2026-05-31T00:00:00+00:00" />
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -168,15 +171,15 @@
 </li>
 </ul>
 <hr>
-<p>On March 2, 2021, a fire broke out at an OVHcloud data center in Strasbourg, France. The building that burned housed SBG2, one of four data centers on the site. Within hours, millions of websites were offline - not because they lacked servers, but because all their servers were in SBG2. The customers who had been warned, who had set up backups, who had configured replication to a second site, recovered in hours. The ones who had not lost data they would never recover.</p>
+<p>On March 10, 2021, a fire broke out at an OVHcloud data center in Strasbourg, France. The building that burned housed SBG2, one of four data centers on the site. Within hours, millions of websites were offline - not because they lacked servers, but because all their servers were in SBG2. The customers who had been warned, who had set up backups, who had configured replication to a second site, recovered in hours. The ones who had not lost data they would never recover.</p>
 <p>The OVHcloud fire is not the only story like this. Flooding, power grid failures, fiber cable cuts, software bugs that cascade through an entire region&rsquo;s infrastructure - every few years, something takes down a geographic area. The question is not whether it will happen to your systems. The question is how much of your data and traffic can survive when it does.</p>
 <p>This is what multi-region architecture is built to answer.</p>
 <hr>
 <h2 id="the-vocabulary-of-geography">The Vocabulary of Geography</h2>
 <p>Before building across regions, the terms need to be precise, because cloud providers use them consistently and conflating them leads to incorrect assumptions about what survives what.</p>
-<p>A <strong>zone</strong> (or availability zone) is an isolated failure domain within a data center campus. It has its own power supplies, cooling systems, and network connections. A failure in one zone - a power trip, a cooling malfunction, a software bug that corrupts infrastructure management - does not propagate to other zones. Within a single GCP region, there are typically three zones (us-central1-a, us-central1-b, us-central1-c). They are physically close enough that network latency between them is under 1ms, but independent enough that simultaneous failure is very unlikely.</p>
-<p>A <strong>region</strong> is a geographic area - a city or cluster of cities - that contains multiple zones. GCP&rsquo;s <code>us-central1</code> is in Iowa. <code>europe-west1</code> is in Belgium. <code>asia-east1</code> is in Taiwan. Regions are far enough apart that a single physical event (earthquake, regional power grid failure, hurricane) cannot simultaneously affect two regions. Network latency between regions is in the tens to hundreds of milliseconds depending on geography.</p>
-<p>A <strong>dual-region</strong> is a pairing of two nearby regions, offered by some cloud providers as a managed abstraction with synchronous or near-synchronous replication between them. GCP&rsquo;s Cloud Storage dual-region, for example, stores data redundantly across two specific regions (e.g., <code>us-central1</code> and <code>us-east1</code>) with strong consistency guarantees.</p>
+<p>A <strong>zone</strong> (or availability zone) is an isolated failure domain within a region - one or more data centers, sometimes kilometres from the region&rsquo;s other zones. It has its own power supplies, cooling systems, and network connections. A failure in one zone - a power trip, a cooling malfunction, a software bug that corrupts infrastructure management - does not propagate to other zones. Within a single GCP region, there are typically three zones (us-central1-a, us-central1-b, us-central1-c). They are physically close enough that network latency between them is under 1ms, but independent enough that simultaneous failure is very unlikely.</p>
+<p>A <strong>region</strong> is a geographic area - a city or cluster of cities - that contains multiple zones. GCP&rsquo;s <code>us-central1</code> is in Iowa. <code>europe-west1</code> is in Belgium. <code>asia-east1</code> is in Taiwan. Regions are far enough apart that a single physical event (earthquake, regional power grid failure, hurricane) is very unlikely to affect two at once. Network latency between regions is in the tens to hundreds of milliseconds depending on geography.</p>
+<p>A <strong>dual-region</strong> is a pairing of two regions, offered by some cloud providers as a managed abstraction. GCP&rsquo;s Cloud Storage dual-region, for example, stores data redundantly across two specific regions (e.g., <code>us-central1</code> and <code>us-east1</code>). Reads and listings are strongly consistent, but the copy to the second region is asynchronous: by default most new objects are replicated within an hour, and the paid &ldquo;turbo replication&rdquo; option promises 15 minutes. Read the replication guarantee, not the product name, to learn your RPO.</p>
 <p>A <strong>multi-region</strong> deployment spans three or more regions, typically across continents. This is the configuration for globally distributed services that must tolerate regional failures anywhere in the world.</p>
 <hr>
 <h2 id="what-you-are-actually-protecting-against">What You Are Actually Protecting Against</h2>
@@ -194,8 +197,9 @@
 <p>A relaxed RPO (seconds to minutes) allows asynchronous replication: writes commit locally, then stream to the secondary region. Writes are cheaper and faster. If the primary region fails, you lose the last few seconds of writes - the replication lag at the moment of failure.</p>
 <hr>
 <h2 id="cross-region-replication-synchronous-vs-asynchronous">Cross-Region Replication: Synchronous vs Asynchronous</h2>
-<p><strong>Synchronous replication</strong> gives you RPO = 0 but costs latency on every write. It is practical for dual-region configurations where regions are geographically close. Google Cloud Spanner offers globally synchronous replication across multiple regions using the TrueTime API (GPS and atomic clocks) to order transactions without a central coordinator. It achieves this at the cost of somewhat higher write latency than a single-region database.</p>
+<p><strong>Synchronous replication</strong> gives you RPO = 0 but costs latency on every write. It is practical for dual-region configurations where regions are geographically close. Google Cloud Spanner offers synchronous replication across multiple regions: each piece of data is replicated by Paxos, and the TrueTime API (GPS and atomic clocks) gives transactions globally meaningful timestamps without a single central clock. Every write still waits for a majority of replicas, so multi-region writes cost tens of milliseconds more than single-region ones.</p>
 <p><strong>Asynchronous replication</strong> accepts some data loss in exchange for write performance. The primary region acknowledges the write immediately; the secondary region receives it moments later. This is how most database replication works by default. The replication lag - the gap between primary and secondary - is the RPO window. In steady state it may be milliseconds. Under load or during network congestion it may grow.</p>
+<div class="sf" data-sf="player" data-src="/data/multi-region-architecture/rpo.json"></div>
 <hr>
 <h2 id="active-active-vs-active-passive">Active-Active vs Active-Passive</h2>
 <p><strong>Active-passive</strong>: one region serves all traffic. The other sits warm, replicating data but not serving requests. On failure of the primary, a failover procedure promotes the passive region to primary. Traffic is redirected by DNS or global load balancer. This is simpler to reason about (no conflict resolution, no split-brain risk) but wastes the passive region&rsquo;s compute capacity during normal operation.</p>
@@ -207,12 +211,12 @@
 <p>This means users naturally hit the geographically closest region (lowest latency), and if a region goes unhealthy, the load balancer stops routing traffic to it within seconds - no DNS TTL propagation delay, no manual intervention.</p>
 <hr>
 <h2 id="data-residency-and-compliance">Data Residency and Compliance</h2>
-<p>Multi-region architecture is not purely a reliability decision. For many businesses, it is a compliance requirement. GDPR requires that personal data of EU residents be stored within the EU (or in countries with equivalent protections). Healthcare data in the US is subject to HIPAA. Financial data in various jurisdictions is subject to local regulations.</p>
+<p>Multi-region architecture is not purely a reliability decision. For many businesses, it is a compliance requirement. GDPR does not require EU data to stay in the EU, but it restricts transferring personal data out of it: the destination needs an adequacy decision or safeguards such as standard contractual clauses, and many companies find it simpler to keep the data in EU regions. Some countries and sectors do impose strict localization. Healthcare data in the US is subject to HIPAA, which governs safeguards rather than location. Financial data in various jurisdictions is subject to local regulations.</p>
 <p>This creates constraints on where data can live. A truly global database that replicates everywhere may inadvertently store EU user data in a US data center. Cloud providers offer <strong>data residency controls</strong> - policies that restrict which regions data can be written to and replicated in, with audit logging to prove compliance.</p>
 <p>The tension: global replication improves reliability and reduces latency for global users. Data residency requirements restrict where data can go. The engineering problem is designing a system that satisfies both.</p>
 <hr>
 <h2 id="the-cost-of-going-multi-region">The Cost of Going Multi-Region</h2>
-<p>Multi-region is not free. Cross-region data transfer (egress) is billed per gigabyte in most cloud providers. A database that replicates 100 GB/day across regions pays for that transfer. At GCP&rsquo;s pricing, cross-region replication within the US runs around $0.01-$0.08 per GB; cross-continent egress is higher. For data-intensive workloads, this cost can be substantial.</p>
+<p>Multi-region is not free. Cross-region data transfer (egress) is billed per gigabyte in most cloud providers. A database that replicates 100 GB/day across regions pays for that transfer. At GCP&rsquo;s pricing, transfer between regions on the same continent is around $0.01-$0.02 per GB; between continents it is several times more. For data-intensive workloads, this cost can be substantial.</p>
 <p>Beyond egress, multi-region adds operational complexity: more infrastructure to provision, more failure modes to test, more runbooks to write. The added reliability must be worth the added complexity and cost. For a startup, multi-zone is almost always sufficient. For a service with contractual SLAs measured in nines, multi-region is often the only way to meet them.</p>
 <hr>
 <h2 id="summary">Summary</h2>
@@ -261,6 +265,12 @@
 <p>The architecture you need is the one that meets your RPO and RTO requirements at acceptable cost. Starting with multi-zone is the right default. Adding regions is a deliberate decision, made when the business consequences of regional failure justify the engineering investment.</p>
 <hr>
 <p><strong>Read next:</strong></p>
+<ul>
+<li><a href="/posts/reliability-patterns/" target="_blank" rel="noopener noreferrer">Reliability Patterns - How Services Stay Up When Everything Around Them Falls Apart</a>
+</li>
+<li><a href="/posts/cdn-and-content-delivery/" target="_blank" rel="noopener noreferrer">CDN and Content Delivery - How Data Gets Everywhere Fast</a>
+</li>
+</ul>
 
     </div>
     <div class="post-footer">
