@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -174,12 +177,13 @@
 <hr>
 <h2 id="where-kubernetes-came-from">Where Kubernetes Came From</h2>
 <p>Google had been running containerized workloads at massive scale since 2003, on an internal system called <strong>Borg</strong>. Borg scheduled containers across Google&rsquo;s fleet of machines, handled failures, managed resource allocation, and did all of this for services serving billions of users. By the time containers became popular outside Google, the engineering team had a decade of hard-won lessons about what container orchestration needs to do.</p>
-<p>In 2014, Google open-sourced a reimplementation of Borg&rsquo;s core ideas under the name Kubernetes (from the Greek for &ldquo;helmsman&rdquo; or &ldquo;governor&rdquo; - the person who steers the ship). It was donated to the Cloud Native Computing Foundation in 2016. Today it is the default way to run containerized workloads in production, supported by every major cloud provider (GKE on GCP, EKS on AWS, AKS on Azure).</p>
+<p>In 2014, Google open-sourced a reimplementation of Borg&rsquo;s core ideas under the name Kubernetes (from the Greek for &ldquo;helmsman&rdquo; or &ldquo;governor&rdquo; - the person who steers the ship). It was donated to the Cloud Native Computing Foundation when the foundation was created in 2015, as its first project. Today it is the default way to run containerized workloads in production, supported by every major cloud provider (GKE on GCP, EKS on AWS, AKS on Azure).</p>
 <p>The design reflects Google&rsquo;s decade of operational experience. Some of its concepts feel over-engineered for small deployments. They are sized for operating at Google scale, made available to everyone.</p>
 <hr>
 <h2 id="the-mental-model-desired-state">The Mental Model: Desired State</h2>
 <p>The central idea in Kubernetes is <strong>desired state</strong>. You tell Kubernetes what you want - &ldquo;I want three copies of this container running, each with 2 vCPUs and 4 GB of RAM, accessible on port 8080&rdquo; - and Kubernetes makes it happen and keeps it that way. If one copy crashes, Kubernetes starts a new one. If a machine fails, Kubernetes reschedules the containers that were running on it onto healthy machines. You do not issue commands (&ldquo;start this container&rdquo;). You declare intent (&ldquo;the desired state is three running copies&rdquo;) and Kubernetes continuously reconciles reality with that intent.</p>
 <p>This <strong>reconciliation loop</strong> is the heart of Kubernetes. Every component in the system is a controller that watches the current state, compares it to the desired state, and takes action to close the gap.</p>
+<div class="sf" data-sf="player" data-src="/data/kubernetes-container-orchestration/k8s.json"></div>
 <hr>
 <h2 id="the-physical-architecture">The Physical Architecture</h2>
 <p>A Kubernetes cluster has two kinds of machines: the <strong>control plane</strong> and <strong>worker nodes</strong>.</p>
@@ -207,7 +211,7 @@
 <hr>
 <h2 id="resources-requests-and-limits">Resources: Requests and Limits</h2>
 <p>Every container in Kubernetes should declare what resources it needs:</p>
-<p><strong>Requests</strong> are what the container is guaranteed. The scheduler only places a pod on a node that has enough unreserved capacity to satisfy the requests. If a pod requests 1 vCPU, the scheduler finds a node with at least 1 vCPU of unallocated capacity.</p>
+<p><strong>Requests</strong> are what the scheduler reserves for the container. The scheduler only places a pod on a node that has enough unreserved capacity to satisfy the requests. Under contention, CPU requests also set each container&rsquo;s relative share of CPU time. If a pod requests 1 vCPU, the scheduler finds a node with at least 1 vCPU of unallocated capacity.</p>
 <p><strong>Limits</strong> are the maximum the container is allowed to use. A container that tries to exceed its CPU limit is throttled. A container that exceeds its memory limit is killed and restarted.</p>
 <p>Setting requests too low means the scheduler can overcommit nodes, leading to noisy neighbor effects (see the multi-tenancy post). Setting them too high means pods cannot be scheduled because no node appears to have capacity - a phantom resource shortage.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-yaml" data-lang="yaml"><span style="color:#f92672">resources</span>:
@@ -232,7 +236,7 @@
 <p>Without readiness probes, Kubernetes sends traffic to pods the moment they start - before your application has finished loading its configuration, warming its caches, or establishing database connections. This causes errors during deployments that readiness probes prevent.</p>
 <hr>
 <h2 id="gke-kubernetes-as-a-cloud-service">GKE: Kubernetes as a Cloud Service</h2>
-<p>Running Kubernetes yourself is complex. The control plane is stateful, must be highly available, and requires careful upgrades. Google Kubernetes Engine (GKE) manages the control plane for you. GCP handles etcd, upgrades the API server, and provides SLAs for control plane availability. You manage worker nodes and workloads.</p>
+<p>Running Kubernetes yourself is complex. The control plane is stateful, must be highly available, and requires careful upgrades. Google Kubernetes Engine (GKE) manages the control plane for you. GCP handles etcd, upgrades the API server, and provides SLAs for control plane availability. In GKE Standard you manage the worker nodes and workloads; in GKE Autopilot Google manages the nodes too, and you pay per pod resource request.</p>
 <p>GKE adds cloud-native integrations: Autopilot mode removes node management entirely (you pay per pod, not per node), Cloud Load Balancing integrates with Kubernetes Services, Cloud Armor provides DDoS protection, and Workload Identity replaces static service account keys with short-lived credentials.</p>
 <hr>
 <h2 id="summary">Summary</h2>
