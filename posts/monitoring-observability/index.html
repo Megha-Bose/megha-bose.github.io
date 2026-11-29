@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -186,8 +189,9 @@ Is the site returning HTTP 500 errors? Is it timing out? Is it returning 200s wi
 <ul>
 <li><strong>Counter</strong>: monotonically increasing, reset on restart. Total requests served, total errors, total bytes written. You take the rate to get a useful signal.</li>
 <li><strong>Gauge</strong>: a value that goes up and down. Current memory usage, active connections, queue depth.</li>
-<li><strong>Histogram</strong>: records the distribution of a value across configurable buckets. Essential for latency - you cannot compute a meaningful p99 from an average.</li>
+<li><strong>Histogram</strong>: records the distribution of a value across configurable buckets. Essential for latency - you cannot compute a meaningful p99 from an average, and you cannot average p99s from different servers either; histograms can be summed first and then turned into a percentile.</li>
 </ul>
+<div class="sf" data-sf="player" data-src="/data/monitoring-observability/tails.json"></div>
 <p><strong>Prometheus</strong> is the de facto standard. It uses a pull model: Prometheus scrapes an HTTP <code>/metrics</code> endpoint on each service at a configured interval. The pull model has a useful property - if a scrape target goes down, Prometheus knows immediately, rather than silently receiving no data.</p>
 <p>PromQL is Prometheus&rsquo;s query language. It&rsquo;s functional, composable, and powerful once you internalize the mental model:</p>
 <pre tabindex="0"><code># Request rate over last 5 minutes
@@ -202,7 +206,7 @@ rate(http_requests_total{status=~&quot;5..&quot;}[5m]) / rate(http_requests_tota
 <h3 id="the-cardinality-problem">The Cardinality Problem</h3>
 <p>Here is the failure mode that has brought down production Prometheus clusters at multiple large companies.</p>
 <p>Labels are what make Prometheus metrics useful - they let you slice <code>http_requests_total</code> by <code>endpoint</code>, <code>status_code</code>, <code>region</code>, <code>user_tier</code>. But each unique combination of label values creates a separate time series. If you have 100 endpoints × 10 status codes × 3 regions × 5 tiers, you have 15,000 time series for one metric. That&rsquo;s fine.</p>
-<p>Now someone adds <code>user_id</code> as a label. You have 10 million users. You now have 10 million × 100 × 10 × 3 × 5 = 150 billion time series. Prometheus runs out of memory. The metrics system is down. You have no visibility during an incident because your observability layer caused the incident.</p>
+<p>Now someone adds <code>user_id</code> as a label. You have 10 million users. In the worst case that is 10 million × 100 × 10 × 3 × 5 = 150 billion potential time series; even if each user touches only a handful of endpoints, it is tens of millions of active series. Prometheus runs out of memory. The metrics system is down. You have no visibility during an incident because your observability layer caused the incident.</p>
 <p>High-cardinality dimensions (user IDs, session IDs, trace IDs, request IDs) do not belong in metric labels. They belong in logs and traces, which are designed to store per-event data. Metrics are for aggregate signals. This is not a limitation to work around - it is the correct division of responsibility.</p>
 <p>For high-cardinality analytics on metrics, <strong>VictoriaMetrics</strong> and <strong>Thanos</strong> provide more efficient storage and query engines than vanilla Prometheus, but they do not change the fundamental constraint.</p>
 <h3 id="logs-the-narrative">Logs: The Narrative</h3>
@@ -222,7 +226,7 @@ rate(http_requests_total{status=~&quot;5..&quot;}[5m]) / rate(http_requests_tota
 }
 </code></pre></div><p>When an error surfaces in the payment service, you query all services for <code>trace_id = &quot;abc123def456&quot;</code> and see the full causal chain: the user request that came in, the order service that processed it, the payment gateway call that timed out, and the retry that succeeded - or didn&rsquo;t.</p>
 <p><strong>The ELK stack</strong> (Elasticsearch, Logstash, Kibana) and its successor <strong>EFK</strong> (with Fluentd) are the dominant self-hosted log aggregation choices. AWS CloudWatch Logs and GCP Cloud Logging are the managed alternatives. <strong>Grafana Loki</strong> indexes only log labels (not the full text), making it far cheaper than Elasticsearch for workloads where you know what you&rsquo;re filtering on.</p>
-<p>The log cost problem is real. AWS CloudWatch Logs pricing has surprised many teams at scale: ingestion, storage, and query costs compound quickly. A service emitting 10 KB/request at 10,000 requests/second generates 860 GB/day of logs. At CloudWatch pricing, that is several thousand dollars per day before query costs. Log sampling, filtering at the source (drop debug logs in production), and tiered storage (short retention in CloudWatch, long retention in S3 + Athena) are necessary at that scale.</p>
+<p>The log cost problem is real. AWS CloudWatch Logs pricing has surprised many teams at scale: ingestion, storage, and query costs compound quickly. A service emitting 10 KB/request at 10,000 requests/second generates about 8.6 TB/day of logs. At CloudWatch pricing, that is several thousand dollars per day before query costs. Log sampling, filtering at the source (drop debug logs in production), and tiered storage (short retention in CloudWatch, long retention in S3 + Athena) are necessary at that scale.</p>
 <h3 id="distributed-tracing-the-call-graph">Distributed Tracing: The Call Graph</h3>
 <p>In a microservices architecture, understanding latency requires seeing the entire call graph, not individual service metrics. Distributed tracing is the mechanism for this.</p>
 <p>A <strong>trace</strong> is a tree of <strong>spans</strong>. Each span represents one unit of work: handling an HTTP request, executing a database query, publishing a message to a queue. Every span has a start time, duration, service name, and arbitrary metadata. Spans are linked by two IDs: the trace ID (shared across all spans in a single request) and the parent span ID (linking child work to the span that initiated it).</p>
@@ -247,7 +251,7 @@ rate(http_requests_total{status=~&quot;5..&quot;}[5m]) / rate(http_requests_tota
 <p>Every alert that fires should require a human decision. If the correct response to an alert is &ldquo;wait and see,&rdquo; the alert should not page. If the correct response is &ldquo;run this script,&rdquo; automate the script and remove the alert. If the alert fires and the engineer consistently decides no action is needed, delete the alert.</p>
 <p>Quarterly alert reviews - examining every alert that fired over the past 90 days and deciding whether it should exist, be tuned, or be automated - are active reliability work, not administrative overhead.</p>
 <h2 id="cloud-observability-ecosystems">Cloud Observability Ecosystems</h2>
-<p><strong>AWS</strong> provides CloudWatch for metrics, logs, and alarms; X-Ray for distributed tracing; and Container Insights for ECS and EKS. AWS DevOps Guru uses ML to surface anomalies in CloudWatch metrics automatically, which is useful for catching patterns that no human thought to write an alert for. The weakness is that CloudWatch metrics have 1-minute resolution by default (5 seconds costs extra), which is too coarse for fast-moving incidents.</p>
+<p><strong>AWS</strong> provides CloudWatch for metrics, logs, and alarms; X-Ray for distributed tracing; and Container Insights for ECS and EKS. AWS DevOps Guru uses ML to surface anomalies in CloudWatch metrics automatically, which is useful for catching patterns that no human thought to write an alert for. The weakness is that CloudWatch metrics have 1-minute resolution by default (1-second high-resolution metrics cost extra), which is too coarse for fast-moving incidents.</p>
 <p><strong>Datadog</strong> is the dominant commercial observability platform. It unifies metrics, logs, traces, and synthetics in a single product. Its agent-based approach means it can instrument hosts that don&rsquo;t expose Prometheus endpoints. The cost scales with host count and log volume, which makes it expensive at scale - a common complaint from teams that adopted it early and grew into large bills.</p>
 <p><strong>Grafana Stack</strong> (Grafana + Prometheus + Loki + Tempo) is the dominant open-source observability stack. It can run on-prem or in Grafana Cloud. The advantage is cost control; the disadvantage is operational burden for self-hosted deployments.</p>
 <p><strong>OpenTelemetry</strong> is the strategic bet that matters most: by instrumenting with OTel, you can switch backends without reinstrumenting. Teams that instrumented directly with Datadog&rsquo;s proprietary SDK in 2020 face a significant migration cost if they want to switch.</p>
