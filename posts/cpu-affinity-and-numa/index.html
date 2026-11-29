@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -167,13 +170,13 @@
 </ul>
 <hr>
 <p>You add a second CPU socket to your server. The benchmark you care about - a database query planner - shows the expected improvement: roughly 1.8x throughput on CPU-bound work. But the p99 latency, which was 2ms before, is now 4ms. You did not expect that. You added more compute. Performance got worse for latency.</p>
-<p>What happened: the operating system, doing its best to utilize all cores, started migrating threads between sockets. A thread that built up warm data in socket 0&rsquo;s L3 cache gets moved to socket 1&rsquo;s core. Its working set is now on the wrong side of the QuickPath Interconnect. Every memory access that used to take 40 cycles (L3 hit) now takes 200 cycles (remote NUMA node). The memory bus is the bottleneck, and the OS is the one creating the problem.</p>
+<p>What happened: the operating system, doing its best to utilize all cores, started migrating threads between sockets. A thread that built up warm data in socket 0&rsquo;s L3 cache gets moved to socket 1&rsquo;s core. Its working set is now on the wrong side of the QuickPath Interconnect. An access that used to be an L3 hit (~13ns) is now a remote DRAM access (~130ns, several hundred cycles). The interconnect is the bottleneck, and the OS is the one creating the problem.</p>
 <p>This is NUMA - Non-Uniform Memory Access - and it is the dominant performance architecture in server hardware. Understanding it does not require special hardware. Any dual-socket server, any large AWS instance, any modern AMD EPYC or Intel Xeon deployment has NUMA topology. And most software ignores it entirely, leaving performance on the table.</p>
 <h2 id="the-history-from-uma-to-numa">The History: From UMA to NUMA</h2>
 <p>The first symmetric multiprocessing (SMP) systems used a single shared memory bus: all processors connected to the same bus, accessing the same memory pool. This is <strong>Uniform Memory Access (UMA)</strong> - every processor sees the same latency to every memory address. It is easy to reason about. It scales poorly.</p>
 <p>The shared bus is the bottleneck. With 4 processors, each gets one quarter of the bus bandwidth. With 8, one eighth. By the mid-1990s, large SMP systems hit a wall: adding more processors made the bus more congested, not less.</p>
 <p>The solution was to partition memory. Give each processor package its own local memory controller and its own pool of DRAM. Connect the packages with a high-speed point-to-point link rather than a shared bus. Each processor can access its local memory at full speed. Accessing another processor&rsquo;s memory requires crossing the link - slower, but the link is dedicated and does not become a shared bottleneck.</p>
-<p>AMD introduced this architecture commercially with <strong>HyperTransport</strong> in the Opteron processor (2003), which broke the x86 server market open. Intel followed with <strong>QuickPath Interconnect (QPI)</strong> in Nehalem (2008), replaced by <strong>UltraPath Interconnect (UPI)</strong> in Skylake server (2017). AMD&rsquo;s current implementation is <strong>Infinity Fabric</strong>, shared between the CPU interconnect and the GPU interconnect in ROCm platforms. The marketing names change; the architecture is the same.</p>
+<p>AMD introduced this architecture commercially with <strong>HyperTransport</strong> in the Opteron processor (2003), which broke the x86 server market open. Intel followed with <strong>QuickPath Interconnect (QPI)</strong> in Nehalem (2008), replaced by <strong>UltraPath Interconnect (UPI)</strong> in Skylake server (2017). AMD&rsquo;s current implementation is <strong>Infinity Fabric</strong>, which also links dies inside a package and, on Instinct accelerators, GPUs to each other. The marketing names change; the architecture is the same.</p>
 <h2 id="numa-topology-what-actually-exists">NUMA Topology: What Actually Exists</h2>
 <p>A dual-socket server has two <strong>NUMA nodes</strong>. Each node contains:</p>
 <ul>
@@ -189,7 +192,7 @@
 <li>Remote DRAM (cross-socket): ~130ns</li>
 </ul>
 <p>The 2x latency penalty for remote memory is a floor. Under bandwidth pressure - many threads accessing remote memory simultaneously - the interconnect becomes a bottleneck and effective latency climbs further.</p>
-<p>Modern AMD EPYC processors complicate this further. EPYC uses a <strong>chiplet design</strong>: multiple CPU dies (CCDs) connected by Infinity Fabric within a single package. A 64-core EPYC has 8 chiplets of 8 cores each, with fabric latency between chiplets within the same socket that is measurably higher than L3 access within a chiplet. This creates <strong>sub-NUMA clustering</strong>: the OS may see a single NUMA node, but there is internal latency variation within that node. AMD and some Linux distributions expose this as multiple NUMA nodes per socket.</p>
+<p>Modern AMD EPYC processors complicate this further. EPYC uses a <strong>chiplet design</strong>: multiple CPU dies (CCDs) connected by Infinity Fabric within a single package. A 64-core EPYC has 8 chiplets of 8 cores each, with fabric latency between chiplets within the same socket that is measurably higher than L3 access within a chiplet. So even one socket has internal latency variation. By default the OS sees one NUMA node per socket and the variation is hidden; the BIOS &ldquo;NUMA nodes per socket&rdquo; setting (NPS1, NPS2, NPS4) splits each socket into several nodes so the OS can place memory more precisely. Intel&rsquo;s equivalent is <strong>Sub-NUMA Clustering (SNC)</strong>.</p>
 <h2 id="reading-your-topology">Reading Your Topology</h2>
 <p>Before tuning anything, understand the system:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">lscpu
@@ -209,15 +212,15 @@ numactl --hardware
 <span style="color:#75715e"># node 1 size: 128885 MB</span>
 <span style="color:#75715e"># node distances:</span>
 <span style="color:#75715e"># node   0   1</span>
-<span style="color:#75715e">#   0:  10  21     ← local=10, remote=21 (2.1x slower)</span>
+<span style="color:#75715e">#   0:  10  21     ← relative cost from the firmware&#39;s table, not a measurement</span>
 <span style="color:#75715e">#   1:  21  10</span>
 </code></pre></div><p>The <code>numastat</code> command shows whether your system is currently suffering from NUMA imbalance:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">numastat
 <span style="color:#75715e">#                            node0          node1</span>
-<span style="color:#75715e"># numa_hit               412345678       18273654   ← most accesses on node0</span>
-<span style="color:#75715e"># numa_miss               8273456       45678901    ← lots of misses on node1</span>
-<span style="color:#75715e"># numa_foreign            8273456       45678901    ← allocations placed on wrong node</span>
-</code></pre></div><p>High <code>numa_miss</code> or <code>numa_foreign</code> counts indicate the OS&rsquo;s default first-touch allocation policy is failing - threads are running on one socket and their memory is on another.</p>
+<span style="color:#75715e"># numa_hit               412345678       18273654   ← allocations that got the node they wanted</span>
+<span style="color:#75715e"># numa_miss               8273456       45678901    ← allocations landing here that wanted another node</span>
+<span style="color:#75715e"># numa_foreign            8273456       45678901    ← allocations that wanted here but went elsewhere</span>
+</code></pre></div><p>These are allocation counters, not access counters. High <code>numa_miss</code> or <code>numa_foreign</code> counts mean a node ran out of free memory and allocations spilled to the other one. A program can show perfect <code>numa_hit</code> and still do mostly remote accesses, for example when a thread allocates on one socket and is then migrated, so check access locality with <code>perf</code> or Intel PCM as well.</p>
 <p><code>lstopo</code> (from the hwloc package) renders the full topology including cache sharing relationships and PCI device attachment - critical for knowing which NIC is on which NUMA node, which matters enormously for network-intensive workloads.</p>
 <h2 id="cpu-affinity-keeping-threads-where-they-belong">CPU Affinity: Keeping Threads Where They Belong</h2>
 <p><strong>CPU affinity</strong> restricts a thread or process to run on a specified set of CPU cores, preventing the scheduler from migrating it. Migration is the enemy: moving a thread invalidates its warm L1/L2 cache, and if the move crosses sockets, its working set is suddenly on remote DRAM.</p>
@@ -268,15 +271,16 @@ os<span style="color:#f92672">.</span>sched_setaffinity(<span style="color:#ae81
 </code></pre></div><p><code>numa_alloc_local()</code> is especially useful in thread initialization code: if the thread is pinned to its NUMA node before allocating its working buffers, <code>local</code> allocation is automatic. The pattern: pin thread, then allocate.</p>
 <h2 id="hyperthreading-the-shared-core-problem">Hyperthreading: The Shared Core Problem</h2>
 <p>Intel&rsquo;s Hyperthreading (AMD: SMT) exposes two logical CPUs per physical core. The two logical cores share execution units, L1 and L2 caches, TLBs, and the memory controller interface - only the register files and some pipeline buffers are separate.</p>
-<p>For <strong>I/O-bound or latency-bound threads</strong> that frequently stall waiting for memory or network, hyperthreading is a win: when one thread stalls on a cache miss, the other can run on the shared execution units. Utilization improves with no additional contention.</p>
-<p>For <strong>compute-bound or memory-bandwidth-bound workloads</strong>, hyperthreading often hurts. Both threads compete for the same execution ports and the same cache. A matrix multiply that fills the L2 cache on one hyperthread leaves no room for the other; both thrash each other&rsquo;s working sets. Effective throughput on compute-bound work drops 20-40% compared to using both hyperthreads as independent physical cores.</p>
+<p>For threads that frequently stall waiting for memory, hyperthreading is a win: when one thread stalls on a cache miss, the other can use the idle execution units. Throughput improves, at the cost of some cache sharing.</p>
+<p>For <strong>compute-bound or memory-bandwidth-bound workloads</strong>, hyperthreading often hurts. Both threads compete for the same execution ports and the same cache. A tuned matrix multiply already keeps the execution units busy and sizes its blocks to the L1 and L2; a second thread on the same core adds almost nothing and can evict the first&rsquo;s blocks. Two hyperthreads typically deliver somewhere between a few percent less and about 30% more than one thread alone - nowhere near the 2x of two physical cores.</p>
 <p>Identifying hyperthread siblings:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash"><span style="color:#75715e"># Show which logical CPUs share a physical core</span>
 cat /sys/devices/system/cpu/cpu0/topology/thread_siblings_list
 <span style="color:#75715e"># Output: 0,32  ← logical CPUs 0 and 32 share one physical core</span>
 </code></pre></div><p>In latency-critical systems, it is common to only use one logical CPU per physical core - leave one hyperthread idle, or assign it exclusively to OS interrupts and housekeeping. The idle sibling reduces interference with the hot-path thread.</p>
 <h2 id="false-sharing-across-numa-nodes">False Sharing Across NUMA Nodes</h2>
-<p>False sharing - two threads writing different variables that happen to share a 64-byte cache line - is expensive within a socket (cache line bounces through the L3 coherence protocol). Across sockets, it is catastrophically expensive: each write requires the cache line to be invalidated on the remote socket and fetched back across the QPI/UPI interconnect. A false-sharing pair with one thread per socket can reduce throughput by 100x compared to a correctly padded version.</p>
+<p>False sharing - two threads writing different variables that happen to share a 64-byte cache line - is expensive within a socket (cache line bounces through the L3 coherence protocol). Across sockets, it is catastrophically expensive: each write requires the cache line to be invalidated on the remote socket and fetched back across the QPI/UPI interconnect. A false-sharing pair with one thread per socket can be an order of magnitude or more slower than a correctly padded version.</p>
+<div class="sf" data-sf="player" data-src="/data/cpu-affinity-and-numa/numa.json"></div>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-c" data-lang="c"><span style="color:#75715e">// WRONG: thread 0 and thread 1 write to adjacent counters on the same cache line
 </span><span style="color:#75715e"></span><span style="color:#66d9ef">struct</span> Counters {
     <span style="color:#66d9ef">int64_t</span> thread0_count;  <span style="color:#75715e">// bytes 0-7
@@ -292,22 +296,22 @@ PaddedCounter counters[NUM_THREADS];
 </code></pre></div><p>On a multi-socket system, also ensure each thread&rsquo;s counter is allocated on NUMA-local memory, not just padded.</p>
 <h2 id="databases-and-numa-awareness">Databases and NUMA Awareness</h2>
 <p>Databases are the canonical NUMA-sensitive application.</p>
-<p><strong>PostgreSQL</strong> allows binding background workers (bgwriter, checkpointer, autovacuum) to specific CPU sets, keeping I/O-intensive processes on the socket nearest their data. When configured naively on a NUMA system, PostgreSQL suffers from remote memory accesses in its shared buffer pool - a problem that tuning <code>numa_balancing</code> and <code>zone_reclaim_mode</code> kernel parameters can partially mitigate.</p>
+<p><strong>PostgreSQL</strong> has no NUMA-aware placement of its own: its shared buffer pool is one big shared memory segment touched by every backend, wherever it runs. The usual advice is to interleave that segment across nodes (<code>numactl --interleave=all</code>) so no node is a hotspot, and to keep <code>zone_reclaim_mode</code> off so the kernel does not evict page cache to keep allocations local.</p>
 <p><strong>Oracle Database</strong> has explicit NUMA awareness options that partition the buffer cache across NUMA nodes and pin threads to their memory regions. For large in-memory workloads on 4-socket systems, Oracle&rsquo;s NUMA configuration can make the difference between linear scaling and a 2x wall.</p>
 <p><strong>Apache Kafka</strong> achieves zero-copy message delivery via <code>sendfile()</code>, which moves data from the page cache directly to the NIC&rsquo;s DMA buffer without passing through user space. On NUMA systems, this is only zero-overhead if the page cache pages and the NIC are on the same NUMA node - otherwise the <code>sendfile()</code> path crosses the interconnect. Kafka deployments that care about throughput align NIC placement with Kafka&rsquo;s data directory NUMA node.</p>
 <h2 id="cloud-numa-aws-and-the-nitro-architecture">Cloud NUMA: AWS and the Nitro Architecture</h2>
 <p>AWS instances have NUMA topology too, though it is less visible.</p>
-<p>Memory-optimized instances (r-family) are explicitly NUMA-aware in their design. An <code>r6i.32xlarge</code> has 128 vCPUs and 1TB of RAM, structured with multiple NUMA nodes underneath. AWS exposes this via <code>numactl --hardware</code> inside the instance. Applications running on large instances that ignore NUMA topology see the same penalty as on bare metal.</p>
+<p>The largest sizes of most families span two physical sockets. An <code>r6i.32xlarge</code> has 128 vCPUs and 1TB of RAM across two NUMA nodes, and <code>numactl --hardware</code> inside the instance shows them. Applications running on large instances that ignore NUMA topology see the same penalty as on bare metal.</p>
 <p>The <strong>AWS Nitro architecture</strong> uses dedicated hardware for virtualization overhead - the Nitro card handles network and storage I/O, freeing host CPU cores for the guest. The Nitro card is attached to a specific PCIe bus, which is on a specific NUMA node. Network-intensive workloads benefit from pinning their threads to the NUMA node local to the Nitro card, reducing cross-fabric traffic.</p>
-<p>For ML training on AWS GPU instances (p4d, p4de), the NVLink interconnect between GPUs is NUMA-aware: GPUs on the same NUMA node can communicate faster than cross-NUMA pairs. PyTorch distributed training on these instances benefits from NCCL&rsquo;s awareness of the NVLink topology, which is exposed through the NUMA abstraction.</p>
+<p>For ML training on AWS GPU instances (p4d, p5), GPU-to-GPU traffic goes over NVLink through NVSwitches, which is the same speed for every pair and has nothing to do with CPU NUMA. NUMA matters for the other paths: each GPU and each EFA network card hangs off a PCIe switch attached to one socket, so the data loader threads feeding a GPU, and the NIC NCCL uses for it, should be on that GPU&rsquo;s socket.</p>
 <h2 id="kernel-isolation-for-extreme-cases">Kernel Isolation for Extreme Cases</h2>
 <p>For the most latency-sensitive workloads, NUMA awareness and CPU pinning are not enough. The OS itself introduces jitter: scheduler ticks, RCU callbacks, timer interrupts, workqueue processing.</p>
 <p>The full isolation stack on Linux:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash"><span style="color:#75715e"># In /etc/default/grub:</span>
 GRUB_CMDLINE_LINUX<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;isolcpus=4-7 nohz_full=4-7 rcu_nocbs=4-7&#34;</span>
 </code></pre></div><ul>
-<li><code>isolcpus=4-7</code>: removes CPUs 4-7 from the scheduler&rsquo;s general pool. No task is ever scheduled there unless it explicitly pinned itself.</li>
-<li><code>nohz_full=4-7</code>: disables the periodic scheduling-clock interrupt (normally fires every 1ms or 4ms) on these CPUs. Eliminates a major source of regular latency spikes.</li>
+<li><code>isolcpus=4-7</code>: removes CPUs 4-7 from the scheduler&rsquo;s general pool. Ordinary tasks are not placed there unless they pin themselves (some per-CPU kernel threads still run).</li>
+<li><code>nohz_full=4-7</code>: stops the periodic scheduling-clock interrupt (normally every 1ms or 4ms) on these CPUs whenever only one task is runnable, leaving a residual tick about once a second. Eliminates a major source of regular latency spikes.</li>
 <li><code>rcu_nocbs=4-7</code>: offloads Read-Copy-Update callbacks to other CPUs, preventing RCU work from interrupting the isolated cores.</li>
 </ul>
 <p>Combined with IRQ affinity (directing NIC interrupts to non-isolated CPUs), <code>SCHED_FIFO</code> priority for the hot-path thread, and <code>mlockall()</code> to prevent page faults, this configuration achieves single-digit microsecond scheduling jitter on commodity hardware.</p>
@@ -358,7 +362,7 @@ GRUB_CMDLINE_LINUX<span style="color:#f92672">=</span><span style="color:#e6db74
 <tr>
 <td>False sharing</td>
 <td>Cache line bounced between threads on different sockets</td>
-<td>Padding/alignment fixes 100x throughput regressions</td>
+<td>Padding/alignment fixes order-of-magnitude slowdowns</td>
 </tr>
 <tr>
 <td>isolcpus + nohz_full</td>
