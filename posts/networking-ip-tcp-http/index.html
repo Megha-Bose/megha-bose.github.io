@@ -179,11 +179,21 @@
 <h2 id="tcp-reliability-on-an-unreliable-foundation">TCP: Reliability on an Unreliable Foundation</h2>
 <p>IP delivers packets on a best-effort basis. Packets can be dropped, reordered, or duplicated. If you&rsquo;re downloading a file and every packet arrived scrambled, that would be unusable. TCP&rsquo;s job is to build a reliable, ordered byte stream on top of IP&rsquo;s chaos.</p>
 <p>Before a single byte of application data flows, TCP performs a three-way handshake:</p>
-<pre tabindex="0"><code>Client                Server
-  |--- SYN ----------&gt;|   seq=1000
-  |&lt;-- SYN-ACK -------|   seq=5000, ack=1001
-  |--- ACK ----------&gt;|   ack=5001
-</code></pre><p>This establishes initial sequence numbers on both sides and confirms that both can send and receive. Only after the handshake does the HTTP request go out - which means every new TCP connection costs at least one round-trip time (RTT) before a byte of useful data is exchanged. On a 100ms RTT connection (think US to Europe), that&rsquo;s 100ms of pure overhead before your request even starts.</p>
+<div class="mermaid">
+sequenceDiagram
+  participant C as Client
+  participant S as Server
+  C->>S: SYN (seq=1000)
+  S->>C: SYN-ACK (seq=5000, ack=1001)
+  C->>S: ACK (ack=5001)
+
+</div>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<p>This establishes initial sequence numbers on both sides and confirms that both can send and receive. Only after the handshake does the HTTP request go out - which means every new TCP connection costs at least one round-trip time (RTT) before a byte of useful data is exchanged. On a 100ms RTT connection (think US to Europe), that&rsquo;s 100ms of pure overhead before your request even starts.</p>
 <p><strong>Sequence numbers</strong> give every byte a unique ID. The receiver can detect gaps, reorder out-of-order segments, and discard duplicates. <strong>Acknowledgements</strong> tell the sender which bytes have been received. If an ACK isn&rsquo;t received within a timeout, the sender retransmits.</p>
 <p><strong>Flow control</strong> prevents a fast sender from drowning a slow receiver. The receiver advertises a window size in each ACK - the number of bytes it&rsquo;s prepared to buffer. The sender cannot have more than that many unacknowledged bytes in flight at once.</p>
 <p><strong>Congestion control</strong> is more subtle. The receiver&rsquo;s buffer is one bottleneck; the network itself is another. TCP slow start begins every new connection with a small congestion window (10 segments, roughly 14 KB, since RFC 6928 in 2013; it used to be 1 to 4) and doubles it each RTT. This probing continues until a packet is dropped - the signal that the network is saturated. Then TCP backs off. The algorithm is called AIMD: additive increase, multiplicative decrease.</p>
