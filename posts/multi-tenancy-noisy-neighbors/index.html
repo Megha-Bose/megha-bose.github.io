@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -174,7 +177,7 @@
 <h2 id="what-multi-tenancy-actually-means">What Multi-Tenancy Actually Means</h2>
 <p>Multi-tenancy means that multiple customers - tenants - share the same underlying physical infrastructure. This sharing happens at multiple layers simultaneously.</p>
 <p>At the bottom is a physical server: a machine with real CPUs, real DRAM, real NIC ports, and real disk spindles. Above that sits a <strong>hypervisor</strong> - software that partitions the physical machine into virtual machines, each believing it has exclusive access to hardware that it is in fact sharing. Above the hypervisor are VMs, and inside VMs you often find containers, themselves partitioned by the OS kernel.</p>
-<p>Each layer of sharing introduces a different class of resource contention. The resources being shared are not interchangeable. CPU time is shared by time-slicing: one vCPU runs your process for a millisecond, then runs a neighbor&rsquo;s for the next millisecond. Memory is partitioned: your VM gets a fixed allocation and (usually) cannot use more. Network bandwidth is shared across all VMs on the same physical NIC. The CPU&rsquo;s last-level cache (LLC) is shared across all cores on the same physical chip, and this one cannot be partitioned - it is shared at the hardware level with no isolation knob.</p>
+<p>Each layer of sharing introduces a different class of resource contention. The resources being shared are not interchangeable. CPU time may be time-sliced: on burstable and shared-core instance types, a physical core runs your vCPU for a while and then a neighbor&rsquo;s. (On most standard instance types, the major providers pin each vCPU to a hardware thread and do not share a core between customers - but the chip&rsquo;s caches and memory bandwidth are still shared.) Memory is partitioned: your VM gets a fixed allocation and (usually) cannot use more. Network bandwidth is shared across all VMs on the same physical NIC. The CPU&rsquo;s last-level cache (LLC) is shared across all cores on the same physical chip. Hardware can partition it (Intel&rsquo;s Cache Allocation Technology, described below), but in shared cloud tenancy that knob is almost never exposed to customers.</p>
 <p>The noisy neighbor problem arises when one tenant&rsquo;s workload saturates any of these shared resources, degrading performance for co-located tenants who are not doing anything wrong.</p>
 <hr>
 <h2 id="the-four-dimensions-of-noise">The Four Dimensions of Noise</h2>
@@ -211,7 +214,8 @@
 <hr>
 <h2 id="the-multi-tenant-architecture-beyond-the-vm">The Multi-Tenant Architecture Beyond the VM</h2>
 <p>Multi-tenancy shows up at the application layer too, not just the infrastructure layer. A SaaS product serving thousands of customers from a shared database is multi-tenant at the application level. One customer running a heavy report can lock tables, spike query latency, and degrade response times for every other customer on that database instance.</p>
-<p>The patterns are the same: per-tenant resource limits (query timeouts, connection pool limits, rate limits on API endpoints), isolation of heavy workloads onto separate infrastructure (dedicated database replicas for reporting queries), and observability per tenant so you can identify which customer is causing problems.</p>
+<p>The patterns are the same: per-tenant resource limits (query timeouts, connection pool limits, rate limits on API endpoints), fair scheduling between tenants rather than one shared first-come queue, isolation of heavy workloads onto separate infrastructure (dedicated database replicas for reporting queries), and observability per tenant so you can identify which customer is causing problems.</p>
+<div class="sf" data-sf="player" data-src="/data/multi-tenancy-noisy-neighbors/fairq.json"></div>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>
