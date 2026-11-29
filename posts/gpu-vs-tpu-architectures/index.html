@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -168,7 +171,7 @@
 <hr>
 <h2 id="the-8760x-question">The 8,760x Question</h2>
 <p>A neural network that takes 10 years to train on a single CPU trains in 10 hours on a modern GPU cluster. 10 years is 87,600 hours. 10 hours is 10 hours. That is an 8,760x improvement.</p>
-<p>No chip got 8,760x faster. Single-threaded CPU performance has been roughly flat since 2005. What changed is not clock speed or instruction latency - it is the fundamental model of computation. The CPU is built to execute one thing very fast. The GPU is built to execute millions of things simultaneously, even if each individual execution is slower.</p>
+<p>No chip got 8,760x faster. CPU clock speeds have been roughly flat since about 2005, and single-threaded performance has grown only slowly since. What changed is not clock speed or instruction latency - it is the fundamental model of computation. The CPU is built to execute one thing very fast. The GPU is built to execute millions of things simultaneously, even if each individual execution is slower.</p>
 <p>The choice between these architectures - and the custom silicon that came after - determines what machine learning is possible and what it costs. AlexNet (2012) proved deep learning worked at scale. The hardware that ran AlexNet made the rest of the decade possible.</p>
 <h2 id="why-cpus-are-the-wrong-tool">Why CPUs Are the Wrong Tool</h2>
 <p>A modern server CPU is an extraordinary machine for its design goal. Each core has a deep out-of-order execution pipeline, large branch predictors, multilevel cache hierarchies (L1/L2/L3), hardware prefetchers, and speculative execution logic. A single core can execute multiple instructions per cycle through superscalar execution. A 128-core server has 128 of these sophisticated engines.</p>
@@ -176,13 +179,13 @@
 <p>Matrix multiplication for neural networks does not need any of that. It is perfectly regular: the same multiply-accumulate operation, repeated billions of times, on contiguous memory. There are no branches. There is no data-dependent control flow. The CPU&rsquo;s branch predictor, speculative execution engine, and out-of-order logic sit idle. Only the arithmetic units do useful work, and 128 cores is not many arithmetic units.</p>
 <h2 id="the-gpu-architecture-designed-for-throughput">The GPU Architecture: Designed for Throughput</h2>
 <p>NVIDIA&rsquo;s bet on GPGPU (General-Purpose GPU computing) in 2007, with the CUDA programming model, was a recognition that the GPU&rsquo;s design - many simple cores running in lockstep - mapped perfectly onto scientific computing and, later, machine learning.</p>
-<p>An NVIDIA A100 has 6,912 CUDA cores organized into 108 <strong>Streaming Multiprocessors (SMs)</strong>. Each SM is far simpler than a CPU core: limited out-of-order execution, no branch prediction, small per-thread register file. What SMs have instead is <strong>warp-level parallelism</strong>: 32 threads form a warp, and all 32 execute the same instruction simultaneously (SIMT - Single Instruction, Multiple Thread).</p>
+<p>An NVIDIA A100 has 6,912 CUDA cores organized into 108 <strong>Streaming Multiprocessors (SMs)</strong>. Each SM is far simpler than a CPU core: instructions issue in order, there is no branch prediction, and each thread gets a small slice of the register file. What SMs have instead is <strong>warp-level parallelism</strong>: 32 threads form a warp, and all 32 execute the same instruction simultaneously (SIMT - Single Instruction, Multiple Thread).</p>
 <p>If threads in a warp diverge - some take an <code>if</code> branch and others don&rsquo;t - the warp executes both branches in sequence, masking out the inactive threads. Both paths run; half the warp is wasted. <strong>Warp divergence is the enemy of GPU efficiency.</strong> Neural network kernels avoid it by design: every element in a batch takes the same code path.</p>
-<p>32 threads × 108 SMs × (threads per SM, up to 2,048) gives the A100 roughly 6,912 concurrent &ldquo;lanes&rdquo; of computation. The scheduler keeps these lanes busy by issuing instructions from different warps while others wait for memory - <strong>latency hiding through parallelism</strong> rather than latency reduction.</p>
+<p>Each SM can hold up to 2,048 resident threads (64 warps), so the A100 juggles over 200,000 threads at once to keep its 6,912 FP32 lanes busy. The scheduler does this by issuing instructions from different warps while others wait for memory - <strong>latency hiding through parallelism</strong> rather than latency reduction.</p>
 <h2 id="gpu-memory-the-real-bottleneck">GPU Memory: The Real Bottleneck</h2>
 <p>The memory hierarchy on a GPU differs fundamentally from a CPU:</p>
 <p><strong>HBM (High Bandwidth Memory)</strong>: the main GPU memory, physically stacked on the same package as the die. The A100 has 80 GB of HBM2e at roughly 2 TB/s. The H100 has 80 GB of HBM3 at 3.35 TB/s. Bandwidth is high by DRAM standards, but still orders of magnitude slower than on-chip memory.</p>
-<p><strong>Shared memory / L1 SRAM</strong>: each SM has approximately 192 KB of SRAM. Access is roughly 100x faster than HBM, but capacity is tiny - roughly 20 MB total across the entire A100. This memory is programmer-managed (in CUDA) or compiler-managed (in Triton, XLA).</p>
+<p><strong>Shared memory / L1 SRAM</strong>: each SM has approximately 192 KB of SRAM. Its latency is several times lower than HBM&rsquo;s and its aggregate bandwidth roughly ten times higher, but capacity is tiny - roughly 20 MB total across the entire A100. This memory is programmer-managed (in CUDA) or compiler-managed (in Triton, XLA).</p>
 <p><strong>Registers</strong>: private to each thread, sub-nanosecond access. Limited by the total register file size per SM.</p>
 <p>The practical implication: a kernel that repeatedly reads the same data from HBM is wasting bandwidth. The optimization strategy is always to stage data in shared memory, compute as much as possible on it, then write results back. FlashAttention&rsquo;s entire contribution is rewriting the attention operation to be SRAM-resident: instead of reading and writing the full attention matrix to HBM, it tiles the computation to stay in the 192 KB shared memory budget. This alone gives 2-4x speedup over the naive attention implementation.</p>
 <h2 id="tensor-cores-and-precision">Tensor Cores and Precision</h2>
@@ -195,14 +198,15 @@
 <p>Every GPU kernel is bounded by one of two limits: compute throughput or memory bandwidth. The <strong>roofline model</strong> makes this precise.</p>
 <p>The A100&rsquo;s ridge point: 312 TFLOPS / 2 TB/s = 156 FLOPs per byte of HBM traffic.</p>
 <p>A kernel whose arithmetic intensity (FLOPs per byte it moves from HBM) exceeds 156 is <strong>compute-bound</strong>: the arithmetic units are the bottleneck, and more memory bandwidth wouldn&rsquo;t help. A kernel below 156 is <strong>memory-bound</strong>: the chip sits idle waiting for data from HBM.</p>
-<p>Matrix multiplication of large matrices has high arithmetic intensity. For an (M, K) × (K, N) multiply: roughly $2MNK$ FLOPs and $(MK + KN + MN) \times 2$ bytes of I/O (in FP16). For large square matrices (M=N=K=4096), this works out to ~512 FLOPs/byte - well above the ridge point, solidly compute-bound. Tensor Cores are doing useful work.</p>
+<p>Matrix multiplication of large matrices has high arithmetic intensity. For an (M, K) × (K, N) multiply: roughly $2MNK$ FLOPs and $(MK + KN + MN) \times 2$ bytes of I/O (in FP16). For large square matrices (M=N=K=4096), this works out to about 1,365 FLOPs/byte - well above the ridge point, solidly compute-bound. Tensor Cores are doing useful work.</p>
 <p>A simple elementwise ReLU reads each element and applies a comparison: roughly 0.25 FLOPs/byte, deeply memory-bound. Adding more compute units does nothing. The optimization is <strong>kernel fusion</strong>: combine ReLU with the preceding matrix multiply into one kernel so the activation data flows through registers, never hitting HBM. This is what compilers like XLA and Triton do automatically.</p>
-<p>Modern LLM inference is primarily memory-bound. During token generation, the model processes one token at a time (batch size 1 or small). The arithmetic intensity of matrix multiplies with a tiny batch is low - you&rsquo;re paying the full bandwidth cost to read the weight matrices but only performing a small number of FLOPs per weight. This is why inference efficiency is about minimizing weight movement, not maximizing FLOPS - and it is why quantization (smaller weights) and KV-cache compression matter so much for inference.</p>
+<p>Modern LLM inference is primarily memory-bound. During token generation, the model processes one token at a time (batch size 1 or small). The arithmetic intensity of matrix multiplies with a tiny batch is low - you&rsquo;re paying the full bandwidth cost to read the weight matrices but only performing a small number of FLOPs per weight. This is why inference efficiency is about minimizing weight movement, not maximizing FLOPS - and it is why batching, quantization (smaller weights) and KV-cache compression matter so much for inference.</p>
+<div class="sf" data-sf="player" data-src="/data/gpu-vs-tpu-architectures/roofline.json"></div>
 <h2 id="the-tpu-custom-silicon-for-one-job">The TPU: Custom Silicon for One Job</h2>
 <p>In 2016, Google announced the TPU (Tensor Processing Unit), revealing it had been running in production data centers since 2015. The TPU is an ASIC - application-specific integrated circuit - designed entirely for matrix multiply-accumulate in neural networks.</p>
 <p>The core architecture is a <strong>systolic array</strong>: a grid of multiply-accumulate cells that pass data through in a wave. Inputs stream in from one direction, weights from another; partial sums flow through the array cell by cell. The key property: data moves through the array on every cycle without requiring SRAM reads. The arithmetic units are never waiting for memory during the matrix multiply itself - the data arrives at exactly the right time due to the structured dataflow.</p>
-<p>TPU v4 has a 128×128 systolic array, delivering roughly 275 TFLOPS of BF16 compute per chip. TPU v4 pods connect 4,096 chips with a custom high-bandwidth ICI (Inter-Chip Interconnect) at 1.2 Tb/s per link - significantly higher than InfiniBand between GPU nodes. For AllReduce operations during training, the TPU pod&rsquo;s interconnect is a major advantage.</p>
-<p>TPUs are designed for <strong>XLA</strong> (Accelerated Linear Algebra), Google&rsquo;s tensor computation compiler. XLA performs aggressive operator fusion, padding, and hardware-aware scheduling. Code that goes through XLA - JAX, TensorFlow, and increasingly PyTorch via <code>torch_xla</code> - benefits automatically. You do not write TPU kernels manually; XLA compiles tensor programs to the TPU&rsquo;s instruction set.</p>
+<p>A TPU v4 chip has two cores, each with four 128×128 systolic arrays (MXUs), delivering roughly 275 TFLOPS of BF16 compute per chip. TPU v4 pods connect 4,096 chips in a 3D torus with a custom ICI (Inter-Chip Interconnect) giving each chip about 2.4 Tb/s of chip-to-chip bandwidth, several times the 200-400 Gb/s of InfiniBand that each GPU typically gets for traffic between nodes. For AllReduce operations during training, the TPU pod&rsquo;s interconnect is a major advantage.</p>
+<p>TPUs are designed for <strong>XLA</strong> (Accelerated Linear Algebra), Google&rsquo;s tensor computation compiler. XLA performs aggressive operator fusion, padding, and hardware-aware scheduling. Code that goes through XLA - JAX, TensorFlow, and increasingly PyTorch via <code>torch_xla</code> - benefits automatically. You rarely write TPU kernels by hand; XLA compiles tensor programs to the TPU&rsquo;s instruction set, and the Pallas extension to JAX covers the cases where you must.</p>
 <h2 id="gpu-vs-tpu-where-each-wins">GPU vs TPU: Where Each Wins</h2>
 <p>The GPU won the first round of the deep learning hardware race through ecosystem, not architecture. PyTorch chose CUDA. The research community chose PyTorch. Researcher adoption drove production adoption. By the time TPUs were available outside Google, the CUDA ecosystem - libraries, profilers, tooling, documentation - had years of investment behind it.</p>
 <p><strong>GPUs win on:</strong></p>
@@ -218,13 +222,13 @@
 <li>Training large Transformer models at scale (the systolic array + pod interconnect is exceptional for this specific workload)</li>
 <li>Total cost of ownership for Google-internal workloads (custom hardware at hyperscaler volume)</li>
 <li>XLA-compatible frameworks (JAX training is typically faster on TPUs than equivalent GPU setups)</li>
-<li>GCP only - not available on AWS or Azure, which limits adoption</li>
 </ul>
+<p>The catch: TPUs are rented only through Google Cloud, not AWS or Azure, which limits adoption.</p>
 <p>The practical decision for most teams: GPU. The TPU advantage is real but narrow (primarily large-scale Transformer training) and requires committing to the JAX or XLA ecosystem and GCP infrastructure.</p>
 <h2 id="cloud-economics-gpu-and-tpu-instances">Cloud Economics: GPU and TPU Instances</h2>
-<p><strong>AWS GPU instances</strong> follow a naming pattern that reflects generation: p3 (V100, 2017-era), p4d (A100, 2020), p5 (H100, 2023). A p4d.24xlarge has 8 × A100 40GB GPUs with NVLink, 96 vCPUs, and 1.1 TB RAM. On-demand pricing is high (over $30/hour). Spot pricing is roughly 50-70% lower, but spot interruptions are common for high-demand GPU instances. Reserved instances at 1- or 3-year terms reduce cost by 40-60%.</p>
+<p><strong>AWS GPU instances</strong> follow a naming pattern that reflects generation: p3 (V100, 2017-era), p4d (A100, 2020), p5 (H100, 2023). A p4d.24xlarge has 8 × A100 40GB GPUs with NVLink, 96 vCPUs, and 1.1 TB RAM. On-demand pricing is tens of dollars per hour (AWS cut its GPU instance prices substantially in 2025). Spot pricing is roughly 50-70% lower, but spot interruptions are common for high-demand GPU instances. Reserved instances at 1- or 3-year terms reduce cost by 40-60%.</p>
 <p><strong>AWS Trainium</strong> (Trn1) and <strong>AWS Inferentia</strong> (Inf2) are Amazon&rsquo;s custom silicon - Trainium for training, Inferentia for inference. Both are cheaper per FLOP than NVIDIA GPUs for their respective workloads, but require the AWS Neuron SDK (a layer above the hardware) and support a narrower range of model architectures. For teams running the same model in production at scale (inference serving), Inferentia&rsquo;s cost savings are substantial. For research and varied workloads, GPUs remain the default.</p>
-<p><strong>GCP TPU pods</strong> are available in v3, v4, and v5p configurations. TPU v4 pods can be rented by the &ldquo;TPU slice&rdquo; (a subset of a pod). GCP&rsquo;s TPU pricing per TFLOP is competitive with A100 pricing for training workloads that fully utilize the systolic array.</p>
+<p><strong>GCP TPU pods</strong> have come in v4, v5e, v5p and v6e (Trillium) generations, with v7 (Ironwood) announced in 2025. TPU v4 pods can be rented by the &ldquo;TPU slice&rdquo; (a subset of a pod). GCP&rsquo;s TPU pricing per TFLOP is competitive with A100 pricing for training workloads that fully utilize the systolic array.</p>
 <p><strong>CUDA Lock-In</strong>: The uncomfortable truth about the GPU ecosystem is that CUDA is a proprietary platform. AMD&rsquo;s ROCm aims to provide an open alternative, and AMD&rsquo;s MI300X GPU is technically competitive with the H100 on some benchmarks. But the software ecosystem - PyTorch, NCCL, cuDNN, cuBLAS, Triton - is CUDA-first. ROCm support exists but is consistently one to two generations behind in maturity. Teams that have written custom CUDA kernels face a substantial rewrite to migrate. This is NVIDIA&rsquo;s deepest moat.</p>
 <h2 id="the-energy-problem">The Energy Problem</h2>
 <p>Training GPT-3 (175B parameters) was estimated to consume roughly 1,287 MWh of electricity and produce approximately 500 tons of CO₂e, depending on grid carbon intensity. Inference on a deployed LLM at scale consumes energy continuously and at a level that is only now entering public discourse.</p>
@@ -233,8 +237,8 @@
 <h2 id="future-custom-silicon-and-the-post-cuda-world">Future: Custom Silicon and the Post-CUDA World</h2>
 <p>The NVIDIA dominance is not permanent. The economics of training at hyperscaler scale drive every major technology company to build custom silicon:</p>
 <ul>
-<li><strong>Google TPU</strong> (established, v5p deployed)</li>
-<li><strong>AWS Trainium</strong> (Trn2 in development)</li>
+<li><strong>Google TPU</strong> (established; v6e Trillium deployed, v7 Ironwood announced)</li>
+<li><strong>AWS Trainium</strong> (Trn2 generally available since late 2024)</li>
 <li><strong>Apple Neural Engine</strong> (inference on-device, M3/M4 chips)</li>
 <li><strong>Intel Gaudi 3</strong> (competitive with H100 on some benchmarks, with AMD-style open software stack)</li>
 <li><strong>Cerebras WSE-3</strong> (wafer-scale chip with 4 trillion transistors, designed for models that don&rsquo;t fit in GPU memory)</li>
@@ -257,8 +261,8 @@
 <tr>
 <td>Core count</td>
 <td>64-128 powerful cores</td>
-<td>6,912-18,432 simple cores</td>
-<td>2×128×128 systolic arrays</td>
+<td>6,912-16,896 simple cores</td>
+<td>2 cores × 4 MXUs of 128×128</td>
 </tr>
 <tr>
 <td>Optimization target</td>
@@ -268,7 +272,7 @@
 </tr>
 <tr>
 <td>Memory bandwidth</td>
-<td>~300 GB/s (DDR5)</td>
+<td>~300-600 GB/s (DDR5)</td>
 <td>2-3.35 TB/s (HBM)</td>
 <td>~1.2 TB/s (HBM)</td>
 </tr>
@@ -276,7 +280,7 @@
 <td>Interconnect (multi-chip)</td>
 <td>PCIe</td>
 <td>NVLink + InfiniBand</td>
-<td>ICI (custom, 1.2 Tb/s/link)</td>
+<td>ICI (custom 3D torus)</td>
 </tr>
 <tr>
 <td>Framework support</td>
