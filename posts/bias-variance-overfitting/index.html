@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -192,13 +195,14 @@
 <p>$$\mathbb E_{\mathcal{D}}[(\hat{f}(x) - \mu + \mu - f(x))^2] = \mathbb E_{\mathcal{D}}[(\hat{f}(x) - \mu)^2] + (\mu - f(x))^2,$$</p>
 <p>where the cross-term vanishes because $\mathbb E_{\mathcal{D}}[\hat{f}(x) - \mu] = 0$. The result is:</p>
 <p>$$= \overbrace{(\mu - f(x))^2}^{\text{Bias}^2} + \overbrace{\mathbb E_{\mathcal{D}}\left[(\hat{f}(x)-\mu)^2\right]}^{\text{Variance}} + \overbrace{\sigma^2}^{\text{Noise}}.$$</p>
-<p>The three terms are genuinely independent. Bias measures systematic error. Variance measures sensitivity to the training set. Noise is irreducible - it is the minimum possible error even if your model is perfect.</p>
+<p>The three terms simply add: the cross terms vanish in expectation. (They are not independent of each other - changing the model typically moves bias and variance in opposite directions, which is the whole tradeoff.) Bias measures systematic error. Variance measures sensitivity to the training set. Noise is irreducible - it is the minimum possible error even if your model is perfect.</p>
 <hr>
 <h2 id="the-classic-tradeoff">The Classic Tradeoff</h2>
 <p>As model complexity increases, what happens to bias and variance?</p>
 <p>A very simple model - say, predicting the constant mean of $y$ - has high bias (it&rsquo;s almost certainly wrong about the relationship between $x$ and $y$) but zero variance (it gives the same prediction regardless of training data). A very complex model - a depth-50 decision tree with millions of leaves - has low bias (it can approximate almost any function) but high variance (small changes in the training set produce completely different trees).</p>
 <p>The classical picture: as complexity increases, bias falls monotonically and variance rises monotonically. Total error is a U-shaped curve. There is a sweet spot in the middle where the sum of all three terms is minimized. This is the optimal model complexity for your data.</p>
-<p>The practical implication is that you cannot simultaneously minimize both bias and variance. Adding model capacity reduces bias but raises variance. Regularization reduces variance but raises bias. Every modeling choice involves this tradeoff.</p>
+<p>The practical implication is that, for a fixed amount of data, you cannot simultaneously minimize both bias and variance. Adding model capacity reduces bias but raises variance. Regularization reduces variance but raises bias. The one lever that lowers variance without raising bias is more data.</p>
+<div class="sf" data-sf="player" data-src="/data/bias-variance-overfitting/biasvar.json"></div>
 <hr>
 <h2 id="double-descent">Double Descent</h2>
 <p>Here is where the classical story breaks down.</p>
@@ -242,7 +246,7 @@
 <hr>
 <h2 id="regularization-techniques">Regularization Techniques</h2>
 <p>These all reduce variance, at the cost of increased bias.</p>
-<p><strong>L2 regularization (weight decay):</strong> Add $\lambda\|\theta\|^2$ to the loss. Shrinks all weights toward zero, preventing any single parameter from dominating. Equivalent to a Gaussian prior on weights. This is the most common form of regularization in neural networks and is typically implemented as <code>weight_decay</code> in optimizers.</p>
+<p><strong>L2 regularization (weight decay):</strong> Add $\lambda\|\theta\|^2$ to the loss. Shrinks all weights toward zero, preventing any single parameter from dominating. Equivalent to a Gaussian prior on weights. This is the most common form of regularization in neural networks and is usually exposed as <code>weight_decay</code> in optimizers. (For plain SGD, weight decay and an L2 penalty are the same thing; for adaptive optimizers like Adam they differ, which is why AdamW applies the decay separately from the gradient.)</p>
 <p><strong>L1 regularization (Lasso):</strong> Add $\lambda\|\theta\|_1$ to the loss. Produces sparse solutions: many weights become exactly zero. Useful when you believe only a few features are relevant.</p>
 <p><strong>Dropout:</strong> During training, randomly set each neuron&rsquo;s activation to zero with probability $p$ (typically $p = 0.1$ to $0.5$). At inference, use all neurons with activations scaled by $(1-p)$. The intuition: each training step uses a different sub-network. The model cannot rely on any single neuron; it must learn redundant representations. This is approximately equivalent to training an ensemble of $2^n$ different networks.</p>
 <p><strong>Early stopping:</strong> Monitor validation error during training. Stop when validation error starts rising, even if training error is still falling. This is one of the simplest and most effective regularization techniques. It requires no modification to the loss function.</p>
