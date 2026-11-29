@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          8 min read
         </div>
       </div>
     </header>
@@ -168,7 +171,7 @@
 <hr>
 <p>Here is a puzzle that appears in Sun Tzu&rsquo;s <em>Mathematical Manual</em>, written around the 3rd to 5th century CE: &ldquo;There are certain things whose number is unknown. When divided by 3, the remainder is 2; when divided by 5, the remainder is 3; when divided by 7, the remainder is 2. What is the number?&rdquo; The answer is 23. But the real question is not what the number is - it is whether a number always exists, and whether it is unique.</p>
 <p>This is the Chinese Remainder Theorem: given a system of congruences $x \equiv a_i \pmod{n_i}$ with pairwise coprime moduli, a solution exists and is unique modulo the product $N = n_1 n_2 \cdots n_k$. The theorem is more than a puzzle-solver. At the algebraic level, it says that when the moduli are coprime, the ring $\mathbb{Z}/N\mathbb{Z}$ is isomorphic to the product $\mathbb{Z}/n_1\mathbb{Z} \times \cdots \times \mathbb{Z}/n_k\mathbb{Z}$. Arithmetic modulo $N$ completely factors into independent arithmetic modulo each $n_i$. This structural decomposition has consequences throughout algebra, cryptography, and algorithm design.</p>
-<p>The CRT converts a hard problem in a large ring into several easy problems in small rings. This principle - decompose, solve independently, recombine - recurs throughout mathematics and computer science. In RSA, it yields a 4x speedup in decryption. In algorithm design, it allows integer arithmetic to be parallelized over small moduli. In algebraic number theory, it is the foundation of the theory of ideals.</p>
+<p>The CRT converts a hard problem in a large ring into several easy problems in small rings. This principle - decompose, solve independently, recombine - recurs throughout mathematics and computer science. In RSA, it makes decryption about 3 to 4 times faster. In algorithm design, it allows integer arithmetic to be parallelized over small moduli. In algebraic number theory, its ideal-theoretic form is used constantly.</p>
 <hr>
 <h2 id="the-theorem">The Theorem</h2>
 <p><strong>Theorem (Chinese Remainder Theorem).</strong> Let $n_1, n_2, \ldots, n_k$ be pairwise coprime positive integers (meaning $\gcd(n_i, n_j) = 1$ for all $i \neq j$), and let $a_1, a_2, \ldots, a_k$ be any integers. Then the system</p>
@@ -189,10 +192,11 @@
 <p><strong>Theorem.</strong> If $n_1, \ldots, n_k$ are pairwise coprime, then</p>
 <p>$$\mathbb{Z}/N\mathbb{Z} \cong \mathbb{Z}/n_1\mathbb{Z} \times \mathbb{Z}/n_2\mathbb{Z} \times \cdots \times \mathbb{Z}/n_k\mathbb{Z}$$</p>
 <p>as rings (preserving both addition and multiplication).</p>
+<div class="sf" data-sf="player" data-src="/data/chinese-remainder-theorem/crt.json"></div>
 <p>The isomorphism sends $x \pmod{N}$ to the tuple $(x \pmod{n_1}, x \pmod{n_2}, \ldots, x \pmod{n_k})$.</p>
 <p>This is a ring homomorphism: $(x + y) \bmod n_i = (x \bmod n_i) + (y \bmod n_i)$, and similarly for multiplication. The CRT says it is bijective (the inverse is the constructive formula above).</p>
 <p>The consequence: any computation in $\mathbb{Z}/N\mathbb{Z}$ can be decomposed into $k$ independent computations in the smaller rings $\mathbb{Z}/n_i\mathbb{Z}$. The components do not interact. This independence is what makes the theorem so powerful.</p>
-<p>For instance, if $N = pq$ with $p, q$ prime and coprime, then $\mathbb{Z}/pq\mathbb{Z} \cong \mathbb{Z}/p\mathbb{Z} \times \mathbb{Z}/q\mathbb{Z}$. An element $x$ is a unit in $\mathbb{Z}/pq\mathbb{Z}$ if and only if it is a unit in both $\mathbb{Z}/p\mathbb{Z}$ and $\mathbb{Z}/q\mathbb{Z}$, which recovers the formula $\phi(pq) = (p-1)(q-1)$.</p>
+<p>For instance, if $N = pq$ with $p, q$ distinct primes, then $\mathbb{Z}/pq\mathbb{Z} \cong \mathbb{Z}/p\mathbb{Z} \times \mathbb{Z}/q\mathbb{Z}$. An element $x$ is a unit in $\mathbb{Z}/pq\mathbb{Z}$ if and only if it is a unit in both $\mathbb{Z}/p\mathbb{Z}$ and $\mathbb{Z}/q\mathbb{Z}$, which recovers the formula $\phi(pq) = (p-1)(q-1)$.</p>
 <h2 id="example-solving-the-puzzle">Example: Solving the Puzzle</h2>
 <p>The original puzzle: $x \equiv 2 \pmod{3}$, $x \equiv 3 \pmod{5}$, $x \equiv 2 \pmod{7}$.</p>
 <p>Here $N = 3 \cdot 5 \cdot 7 = 105$, $M_1 = 35$, $M_2 = 21$, $M_3 = 15$.</p>
@@ -211,10 +215,10 @@
 <li>Compute $m_p = c^{d_p} \bmod p$ and $m_q = c^{d_q} \bmod q$ independently.</li>
 <li>Combine using CRT to find $m \bmod N$ such that $m \equiv m_p \pmod p$ and $m \equiv m_q \pmod q$.</li>
 </ol>
-<p>Step 2 is valid by Fermat&rsquo;s Little Theorem: $c^d \equiv c^{d \bmod (p-1)} \pmod p$ for $\gcd(c,p) = 1$.</p>
-<p>The speedup comes from working with 1024-bit numbers instead of 2048-bit numbers. Since modular exponentiation costs $O(k^2)$ in the number of bits $k$ (roughly), working modulo $p$ and $q$ separately costs $2 \cdot O((k/2)^2) = O(k^2/2)$ - a factor of 2 improvement each. Since we do two such computations (mod $p$ and mod $q$), the total cost is $O(k^2/2 + k^2/2) = O(k^2)$&hellip; but the key point is that the operand sizes are half as large at every step, making each multiplication faster. In practice the CRT gives approximately a 4x speedup in RSA decryption on modern hardware.</p>
+<p>Step 2 is valid by Fermat&rsquo;s Little Theorem: $c^d \equiv c^{d \bmod (p-1)} \pmod p$ for $\gcd(c,p) = 1$. (If $p \mid c$, both sides are $0 \bmod p$, so the shortcut still gives the right answer.)</p>
+<p>The speedup comes from working with 1024-bit numbers instead of 2048-bit numbers. With schoolbook multiplication, one $k$-bit modular multiplication costs about $k^2$, and an exponentiation with a $k$-bit exponent needs about $k$ multiplications, so it costs about $k^3$. Modulo $p$, both the operands and the exponent $d_p$ are half as long, so each half-size exponentiation costs $(k/2)^3 = k^3/8$. Two of them cost $k^3/4$: a 4x saving, minus the small cost of the recombination. With faster multiplication algorithms the gain is somewhat lower, so in practice it is about 3 to 4x.</p>
 <h2 id="application-large-integer-arithmetic">Application: Large Integer Arithmetic</h2>
-<p>For very large integer computations, the CRT allows arithmetic to be distributed across small moduli, avoiding big-integer multiplication entirely.</p>
+<p>For very large integer computations, the CRT allows arithmetic to be distributed across small moduli, so the expensive part never touches a big integer; only the final reconstruction does.</p>
 <p>To multiply two large integers $A$ and $B$:</p>
 <ol>
 <li>Choose moduli $m_1, m_2, \ldots, m_k$ (small primes) with $N = m_1 \cdots m_k &gt; 2AB$.</li>
@@ -226,7 +230,7 @@
 <h2 id="application-reed-solomon-codes">Application: Reed-Solomon Codes</h2>
 <p>Reed-Solomon codes are error-correcting codes based on polynomial arithmetic over finite fields. Their analysis uses a polynomial version of the CRT.</p>
 <p><strong>Polynomial CRT.</strong> If $m_1(x), m_2(x), \ldots, m_k(x)$ are pairwise coprime polynomials over a field $F$, and $M(x) = m_1(x) \cdots m_k(x)$, then for any polynomials $a_1(x), \ldots, a_k(x)$, there is a unique $f(x) \pmod{M(x)}$ such that $f(x) \equiv a_i(x) \pmod{m_i(x)}$ for all $i$.</p>
-<p>In Reed-Solomon encoding: the message is encoded as a polynomial $f(x)$ of degree $&lt; k$. The codeword consists of evaluations $f(\alpha_1), f(\alpha_2), \ldots, f(\alpha_n)$ at $n$ distinct points. Each evaluation is a CRT residue: the moduli are $(x - \alpha_i)$, and the residue of $f(x)$ modulo $(x - \alpha_i)$ is $f(\alpha_i)$. Decoding recovers $f(x)$ from enough residues, exactly as CRT recovers an integer from its remainders.</p>
+<p>In Reed-Solomon encoding: the message is encoded as a polynomial $f(x)$ of degree $&lt; k$. The codeword consists of evaluations $f(\alpha_1), f(\alpha_2), \ldots, f(\alpha_n)$ at $n$ distinct points. Each evaluation is a CRT residue: the moduli are $(x - \alpha_i)$, and the residue of $f(x)$ modulo $(x - \alpha_i)$ is $f(\alpha_i)$. With no errors, any $k$ residues recover $f(x)$ by Lagrange interpolation, which is exactly the CRT reconstruction for these moduli. Correcting errors (some residues wrong) needs more: the Berlekamp-Welch or Berlekamp-Massey algorithms, which can fix up to $(n-k)/2$ wrong values.</p>
 <h2 id="generalization">Generalization</h2>
 <p>The CRT generalizes beyond $\mathbb{Z}$. The key hypothesis is not integrality but coprimality of the ideals involved.</p>
 <p><strong>Theorem (General CRT).</strong> Let $R$ be a commutative ring and $I_1, \ldots, I_k$ ideals with $I_i + I_j = R$ for all $i \neq j$ (the ideals are pairwise comaximal). Then</p>
