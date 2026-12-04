@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -20,11 +23,11 @@
 
 <meta name="twitter:title" content="Microservices - Small Services, Large Coordination Problems"/>
 <meta name="twitter:description" content="Helpful context:
- Message Queues - Decoupling Services by Delaying Their Conversations    On August 11, 2008, Netflix went down for eleven hours. The cause was a database corruption in the company&rsquo;s single Oracle database - the one that held everything. User accounts, rental queues, billing, content metadata. All of it lived in that one instance, and when it failed, all of it stopped working simultaneously. Netflix had several million subscribers at the time, and every single one of them got the same error page."/>
+ Message Queues - Decoupling Services by Delaying Their Conversations    In August 2008, a major database corruption left Netflix unable to ship DVDs for three days. Its systems ran on large, vertically scaled relational databases in its own data center, so one failure in that shared core stopped everything that depended on it. Netflix decided to move to the cloud and to break the system into independently failing pieces."/>
 
     <meta property="og:title" content="Microservices - Small Services, Large Coordination Problems" />
 <meta property="og:description" content="Helpful context:
- Message Queues - Decoupling Services by Delaying Their Conversations    On August 11, 2008, Netflix went down for eleven hours. The cause was a database corruption in the company&rsquo;s single Oracle database - the one that held everything. User accounts, rental queues, billing, content metadata. All of it lived in that one instance, and when it failed, all of it stopped working simultaneously. Netflix had several million subscribers at the time, and every single one of them got the same error page." />
+ Message Queues - Decoupling Services by Delaying Their Conversations    In August 2008, a major database corruption left Netflix unable to ship DVDs for three days. Its systems ran on large, vertically scaled relational databases in its own data center, so one failure in that shared core stopped everything that depended on it. Netflix decided to move to the cloud and to break the system into independently failing pieces." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/microservices-architecture/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2024-09-15T00:00:00+00:00" />
@@ -164,8 +167,8 @@
 </li>
 </ul>
 <hr>
-<p>On August 11, 2008, Netflix went down for eleven hours. The cause was a database corruption in the company&rsquo;s single Oracle database - the one that held everything. User accounts, rental queues, billing, content metadata. All of it lived in that one instance, and when it failed, all of it stopped working simultaneously. Netflix had several million subscribers at the time, and every single one of them got the same error page.</p>
-<p>That outage was the beginning of a seven-year migration to microservices. By 2015, Netflix was running over 500 independent services across AWS. The question worth asking isn&rsquo;t whether they should have done it - they clearly had to. The question is whether <em>you</em> should.</p>
+<p>In August 2008, a major database corruption left Netflix unable to ship DVDs for three days. Its systems ran on large, vertically scaled relational databases in its own data center, so one failure in that shared core stopped everything that depended on it. Netflix decided to move to the cloud and to break the system into independently failing pieces.</p>
+<p>That outage was the beginning of a seven-year migration to microservices. By the time the migration finished in early 2016, Netflix was running hundreds of independent services on AWS. The question worth asking isn&rsquo;t whether they should have done it - they clearly had to. The question is whether <em>you</em> should.</p>
 <h2 id="the-monolith-isnt-wrong">The Monolith Isn&rsquo;t Wrong</h2>
 <p>A monolith deploys as a single unit. All components share a process, a codebase, and often a database. This is simple, and simple is a feature.</p>
 <p>A developer can run the entire system on a laptop. Transactions cross domain boundaries trivially - updating a user&rsquo;s balance and posting a notification happens in a single database transaction, with real ACID guarantees. Refactoring is an IDE operation: rename a function and the compiler finds every call site. Debugging follows a single call stack.</p>
@@ -176,6 +179,7 @@
 <p>The real benefit is organizational, not technical. Amazon famously uses the &ldquo;two-pizza team&rdquo; rule: if a team can&rsquo;t be fed by two pizzas, it&rsquo;s too large. Teams that own a service - from writing it to running it in production at 3 AM - build better software and have clearer accountability. Martin Fowler and James Lewis gave this pattern a name and a formal treatment in 2014, but the idea was already operational at Amazon and eBay before they wrote about it.</p>
 <p>The technical benefits follow from the organizational ones: independent deployment, technology choice per service (use Go for the high-throughput data pipeline, Python for the ML service), and the ability to scale individual components based on their actual load rather than the load of the entire application.</p>
 <p>The cost: every service boundary is now a network call. Network calls have latency, fail in ways function calls cannot, require serialization, need timeouts and retries, and are dramatically harder to test than in-process calls. What was a one-line function call is now an HTTP request with circuit breakers, distributed tracing, and operational overhead.</p>
+<div class="sf" data-sf="player" data-src="/data/microservices-architecture/fanoutcost.json"></div>
 <h2 id="the-distributed-monolith-antipattern">The Distributed Monolith Antipattern</h2>
 <p>Here is the failure mode that doesn&rsquo;t get talked about enough: the distributed monolith.</p>
 <p>A distributed monolith has all the operational complexity of microservices with none of the independence benefits. Services are deployed separately, but they&rsquo;re so tightly coupled at the data level that deployments still have to be coordinated. Service A reads directly from service B&rsquo;s database. Service C&rsquo;s schema change breaks service D at runtime, discovered in production. Services call each other in synchronous chains so deep that a slowdown in the user-profile service cascades into payment timeouts.</p>
@@ -197,7 +201,7 @@
 <h2 id="where-the-cloud-lives-aws-ecs-vs-eks">Where the Cloud Lives: AWS ECS vs EKS</h2>
 <p>AWS gives you two main paths for running microservices. <strong>ECS</strong> (Elastic Container Service) is the simpler managed option - you define tasks and services in JSON, AWS handles scheduling containers across EC2 instances (or Fargate for serverless compute). ECS is a good choice when you want managed infrastructure without learning Kubernetes.</p>
 <p><strong>EKS</strong> (Elastic Kubernetes Service) gives you Kubernetes - the de facto standard for container orchestration at scale. Kubernetes handles deployment rollouts, auto-scaling, self-healing (restarting failed pods), and service discovery. The tradeoff is operational complexity: Kubernetes has a steep learning curve, significant surface area to configure, and its own failure modes.</p>
-<p>Stripe, Uber, and Airbnb all run their service meshes on top of Kubernetes. A service mesh (Istio, Linkerd) adds a sidecar proxy to each pod - all network traffic goes through the proxy, which enforces mTLS between services, handles retries and circuit breaking, and emits telemetry. It moves cross-cutting concerns out of application code. It also adds latency and significant operational complexity - the &ldquo;service mesh tax.&rdquo;</p>
+<p>Many organisations add a service mesh on top of Kubernetes. A service mesh (Istio, Linkerd) adds a sidecar proxy to each pod - all network traffic goes through the proxy, which enforces mTLS between services, handles retries and circuit breaking, and emits telemetry. It moves cross-cutting concerns out of application code. It also adds latency and significant operational complexity - the &ldquo;service mesh tax.&rdquo;</p>
 <h2 id="observability-you-cannot-manage-what-you-cannot-see">Observability: You Cannot Manage What You Cannot See</h2>
 <p>In a monolith, a stack trace is diagnostic. In microservices, a request might touch eight services before returning. Without tooling, debugging is close to impossible.</p>
 <p><strong>Distributed tracing</strong> assigns a trace ID at the entry point. Every service propagates it in outbound calls (via HTTP headers, following the W3C Trace Context standard). Each service emits spans - records of work done - associated with the trace ID. Jaeger and Zipkin collect spans and reconstruct the full call graph. A flame graph shows which service and which operation consumed the most latency.</p>
