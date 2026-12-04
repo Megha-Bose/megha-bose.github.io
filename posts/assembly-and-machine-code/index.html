@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -168,9 +171,9 @@
 <p>Take a simple C function and compile it with <code>gcc -O0</code>. You get perhaps 200 lines of x86-64 assembly: stack frame setup, arguments shuffled through memory, variables loaded and stored on every use. Compile the same function with <code>gcc -O3</code>. You get 15 lines - sometimes fewer. The compiler hoisted loop-invariant computations, eliminated dead stores, scheduled instructions to avoid pipeline stalls, and chose <code>lea</code> over <code>imul</code> because the latency is lower. Same C code. Completely different machine behavior.</p>
 <p>That gap is what assembly lets you see. Not because you need to write assembly - almost nobody does anymore. But because understanding what the compiler produces is the difference between treating performance as mysterious and treating it as legible.</p>
 <h2 id="machine-code-and-its-history">Machine Code and Its History</h2>
-<p>In the early days of computing, before assemblers existed, programmers entered machine code directly - flipping switches, loading binary patterns, patching addresses by hand when code changed. The first &ldquo;assembler&rdquo; (Grace Hopper&rsquo;s A-0, 1952, was technically a higher-level language translator, but the concept of a tool that translated symbolic names into binary came in the early 1950s) was considered radical: why would you let a machine write its own code?</p>
+<p>In the early days of computing, before assemblers existed, programmers entered machine code directly - flipping switches, loading binary patterns, patching addresses by hand when code changed. Kathleen Booth described the first assembly language in 1947, and by 1949 the EDSAC at Cambridge loaded programs written with symbolic instruction letters. (Grace Hopper&rsquo;s A-0 of 1952 went further: a translator closer to a compiler.) The idea was considered radical: why would you let a machine write its own code?</p>
 <p>Assembly is that symbolic representation. One assembly instruction corresponds to one machine instruction. The assembler&rsquo;s job is simple: translate mnemonic opcodes to binary opcodes, replace label names with actual addresses, and output an object file.</p>
-<p>What separates x86-64 from every competing ISA is a moat built on binary compatibility. When IBM shipped the 8086 in the PC in 1981, a massive installed base of software accumulated. Intel&rsquo;s commitment was that new processors would always run old binaries. The 286 ran 8086 code. The 386 added 32-bit protected mode but ran 286 code. The x86-64 extension (from AMD, licensed to Intel) added 64-bit mode but remained backward compatible. Every new processor generation - from Pentium to Core to Skylake to Alder Lake - runs the same binaries from 1981. This is why x86 survived the RISC vs CISC wars of the 1990s, when RISC architectures (MIPS, Alpha, SPARC) were architecturally cleaner and faster per clock. RISC won the argument. x86 won the market. Binary compatibility beat elegance.</p>
+<p>What separates x86-64 from every competing ISA is a moat built on binary compatibility. When IBM shipped the 8088 (the 8086&rsquo;s 8-bit-bus sibling) in the PC in 1981, a massive installed base of software accumulated. Intel&rsquo;s commitment was that new processors would always run old binaries. The 286 ran 8086 code. The 386 added 32-bit protected mode but ran 286 code. The x86-64 extension (from AMD, licensed to Intel) added 64-bit mode but remained backward compatible. Every new processor generation - from Pentium to Core to Skylake to Alder Lake - runs the same binaries from 1981. This is why x86 survived the RISC vs CISC wars of the 1990s, when RISC architectures (MIPS, Alpha, SPARC) were architecturally cleaner and faster per clock. RISC won the argument. x86 won the market. Binary compatibility beat elegance.</p>
 <p>The irony: modern x86 processors are not actually CISC machines internally. Since the Pentium Pro (1995), Intel decomposes CISC instructions into micro-operations (µops) internally and executes them on a RISC-style out-of-order engine. The CISC instruction set is a compatibility layer - a translator that converts the legacy encoding into the actual operations the CPU executes. You write x86 assembly; the CPU runs something else entirely.</p>
 <h2 id="registers-the-cpus-working-memory">Registers: The CPU&rsquo;s Working Memory</h2>
 <p>Registers are named storage locations inside the CPU itself, directly accessible by the execution units. A memory access (even L1 cache) takes 4 - 5 cycles. A register access takes 0 cycles - it is already in the execution unit.</p>
@@ -184,7 +187,7 @@
 </ul>
 <p>Special-purpose registers:</p>
 <ul>
-<li><code>rip</code>: instruction pointer, always points to the next instruction. You cannot read or write it directly (except via <code>jmp</code>/<code>call</code>/<code>ret</code>).</li>
+<li><code>rip</code>: instruction pointer, always points to the next instruction. You cannot write it with <code>mov</code> (only via <code>jmp</code>/<code>call</code>/<code>ret</code>), but code reads it all the time through RIP-relative addressing such as <code>lea rax, [rip + label]</code>.</li>
 <li><code>rflags</code>: condition bits set by arithmetic instructions - zero flag (ZF), carry flag (CF), sign flag (SF), overflow flag (OF). Conditional jumps read these flags.</li>
 <li><code>rsp</code>: stack pointer, points to the top of the call stack (lowest valid address).</li>
 <li><code>rbp</code>: base pointer, optional but conventional anchor for the stack frame.</li>
@@ -192,7 +195,7 @@
 <p>Floating-point and SIMD work happens in a separate register file:</p>
 <ul>
 <li><code>xmm0</code> - <code>xmm15</code>: 128-bit registers (SSE)</li>
-<li><code>ymm0</code> - <code>ymm15</code>: 256-bit registers (AVX2), each is the upper half of a <code>zmm</code> register plus the corresponding <code>xmm</code> register</li>
+<li><code>ymm0</code> - <code>ymm15</code>: 256-bit registers (AVX/AVX2); each <code>xmm</code> is the lower half of the corresponding <code>ymm</code>, and each <code>ymm</code> is the lower half of a <code>zmm</code></li>
 <li><code>zmm0</code> - <code>zmm31</code>: 512-bit registers (AVX-512)</li>
 </ul>
 <p>When a function receives a <code>double</code> argument or returns one, it goes through <code>xmm0</code>. When a linear algebra kernel processes 8 floats simultaneously, they live in one <code>ymm</code> register.</p>
@@ -238,6 +241,7 @@
 <span style="color:#a6e22e">pop</span>  rbp          <span style="color:#75715e">; restore caller&#39;s base pointer</span>
 <span style="color:#a6e22e">ret</span>               <span style="color:#75715e">; pop return address into rip</span>
 </code></pre></div><p>With optimization (<code>-O1</code> or higher), compilers often omit the frame pointer (<code>rbp</code>) entirely - the frame pointer elimination optimization allows <code>rbp</code> to be used as a general-purpose register, freeing one extra register for computation. The stack is still correct (the compiler tracks offsets relative to <code>rsp</code> instead), but <code>rbp</code>-based stack unwinding no longer works, which is why debuggers and profilers sometimes need frame pointers to attribute call stacks correctly.</p>
+<div class="sf" data-sf="player" data-src="/data/assembly-and-machine-code/stackframe.json"></div>
 <h2 id="disassembling-a-real-function">Disassembling a Real Function</h2>
 <p>Take this C function:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-c" data-lang="c"><span style="color:#66d9ef">int</span> <span style="color:#a6e22e">add_two</span>(<span style="color:#66d9ef">int</span> a, <span style="color:#66d9ef">int</span> b) {
