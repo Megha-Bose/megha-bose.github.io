@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -176,23 +179,23 @@
 <p>This is what GCP&rsquo;s <strong>Persistent Disk</strong> and AWS&rsquo;s <strong>EBS (Elastic Block Store)</strong> provide. Underneath, the actual storage is network-attached rather than local, but the interface is indistinguishable from a local disk.</p>
 <p>The characteristics:</p>
 <p><strong>Low latency.</strong> Block storage provides the lowest latency of the three models - typically sub-millisecond for reads and writes on SSD-backed volumes. Reads and writes go through a high-speed network path optimized for the block access pattern. This matters for databases, which do random small reads and writes at high volume.</p>
-<p><strong>Attached to one instance.</strong> A standard persistent disk volume can be attached to exactly one VM at a time (GCP&rsquo;s ReadWriteOnce mode). You cannot mount the same block device on two VMs simultaneously and have both writing to it. There are multi-attach modes, but coordinating concurrent writes from multiple machines to a raw block device is the application&rsquo;s problem - there is no filesystem-level coordination.</p>
+<p><strong>Attached to one instance.</strong> A standard persistent disk volume can be attached read-write to exactly one VM at a time (Kubernetes calls this the ReadWriteOnce access mode). You cannot mount the same block device on two VMs simultaneously and have both writing to it. There are multi-attach modes, but coordinating concurrent writes from multiple machines to a raw block device is the application&rsquo;s problem - there is no filesystem-level coordination.</p>
 <p><strong>Sized at creation.</strong> You provision a block volume with a specific capacity. Running out of space means resizing the volume (which may require a brief outage depending on the OS and filesystem) or migrating data. You pay for the provisioned capacity even if you use only half of it.</p>
 <p><strong>What it is used for:</strong> databases (MySQL, PostgreSQL, MongoDB) that need low latency random I/O. Boot volumes for virtual machines. Any workload that requires POSIX filesystem semantics with strict latency requirements.</p>
 <p>On GCP, block storage comes in tiers: standard (hard disk, cheaper, higher latency), balanced (SSD, good balance of cost and performance), SSD (highest IOPS and throughput), and Hyperdisk (newer generation, dynamically configurable IOPS and throughput independent of capacity).</p>
 <hr>
 <h2 id="file-storage">File Storage</h2>
 <p>File storage presents a shared filesystem that multiple VMs can mount simultaneously. The abstraction is a directory tree with files - POSIX semantics including permissions, directory listings, and file locking. Multiple machines mount the same filesystem and see the same files.</p>
-<p>On GCP this is <strong>Filestore</strong>; on AWS it is <strong>EFS (Elastic File System)</strong>. Under the covers, a managed NFS (Network File System) or SMB server serves the filesystem over the network. The clients believe they are accessing a local filesystem; they are issuing network requests.</p>
+<p>On GCP this is <strong>Filestore</strong>; on AWS it is <strong>EFS (Elastic File System)</strong>. Under the covers, a managed NFS (Network File System) server serves the filesystem over the network. (Windows-style SMB shares are separate products, such as Amazon FSx for Windows.) The clients believe they are accessing a local filesystem; they are issuing network requests.</p>
 <p>The characteristics:</p>
 <p><strong>Shared access.</strong> Multiple VMs can mount the same Filestore instance simultaneously with read-write access. This is the defining feature that block storage cannot provide without application-level coordination.</p>
 <p><strong>POSIX semantics.</strong> File locking, directory listing, permissions - applications written to expect a normal filesystem work without modification. This is important for lifting and shifting legacy applications that were written for shared network storage.</p>
 <p><strong>Higher latency than block storage.</strong> NFS adds network overhead even when optimized. For latency-sensitive database operations, file storage is noticeably slower than block storage. For applications that read and write files at moderate frequency, the difference is acceptable.</p>
-<p><strong>Throughput scales with capacity.</strong> Filestore&rsquo;s throughput is tied to provisioned capacity - a larger share gives more throughput. This is different from block storage, where IOPS and throughput are more directly configurable.</p>
+<p><strong>Throughput may scale with capacity.</strong> Filestore&rsquo;s throughput is tied to provisioned capacity - a larger share gives more throughput. EFS instead grows and shrinks with the data stored, billed per GB used, and offers an elastic throughput mode. This is different from block storage, where IOPS and throughput are more directly configurable.</p>
 <p><strong>What it is used for:</strong> shared media directories (image uploads that multiple application servers need to read), shared code repositories in CI/CD pipelines, ML training data that multiple training workers need to read from simultaneously, legacy applications that require shared filesystem access.</p>
 <hr>
 <h2 id="object-storage">Object Storage</h2>
-<p>Object storage is the most radical departure from traditional storage models. There is no filesystem, no directory tree (directories are simulated by naming conventions), no random access to parts of a file, no POSIX semantics. Instead, there are <strong>objects</strong> - blobs of data of arbitrary size, each with a globally unique key and associated metadata. Operations are simple: put an object, get an object, delete an object, list objects by key prefix.</p>
+<p>Object storage is the most radical departure from traditional storage models. There is no filesystem, no directory tree (directories are simulated by naming conventions), no in-place modification of part of an object, no POSIX semantics. (You can read a byte range of an object, but to change one byte you rewrite the whole object.) Instead, there are <strong>objects</strong> - blobs of data of arbitrary size, each with a globally unique key and associated metadata. Operations are simple: put an object, get an object, delete an object, list objects by key prefix.</p>
 <p>On GCP this is <strong>Cloud Storage (GCS)</strong>; on AWS it is <strong>S3</strong>. The interface is an HTTP API - you PUT a file to a URL and GET it back by the same URL.</p>
 <p>The characteristics:</p>
 <p><strong>Massive scale.</strong> Object storage is designed for virtually unlimited capacity. You do not provision a specific amount of space; you pay for what you use, per byte per month. A bucket can hold a single small text file or petabytes of data - the interface is the same either way.</p>
@@ -207,7 +210,8 @@
 <p><strong>Standard:</strong> the highest-cost storage tier, no retrieval fees, designed for frequently accessed data. Serving images to a web application, storing a dataset you query daily.</p>
 <p><strong>Nearline:</strong> lower monthly cost, a retrieval fee per byte accessed, designed for data accessed roughly once per month. Infrequent backups, monthly reports.</p>
 <p><strong>Coldline:</strong> lower monthly cost than Nearline, higher per-access cost, designed for data accessed roughly once per quarter. Disaster recovery data you hope never to need.</p>
-<p><strong>Archive:</strong> the cheapest monthly storage cost, the highest access cost, and a minimum 365-day storage commitment. Long-term regulatory archives, historical data that might be needed for a compliance audit in five years.</p>
+<p><strong>Archive:</strong> the cheapest monthly storage cost, the highest access cost, and a minimum 365-day storage commitment. (Nearline and Coldline have minimums too: 30 and 90 days.) Long-term regulatory archives, historical data that might be needed for a compliance audit in five years.</p>
+<div class="sf" data-sf="player" data-src="/data/cloud-storage-models/storclass.json"></div>
 <p><strong>Object Lifecycle Management</strong> automates moving objects between classes. You define rules: &ldquo;move to Nearline after 30 days; move to Coldline after 90 days; delete after 1 year.&rdquo; The system applies the rules automatically as objects age. This is how you achieve cost-efficient storage without manually managing thousands of objects.</p>
 <hr>
 <h2 id="how-they-compare">How They Compare</h2>
@@ -231,7 +235,7 @@
 <td>Latency</td>
 <td>Sub-millisecond</td>
 <td>Milliseconds</td>
-<td>Tens to hundreds of milliseconds</td>
+<td>Tens of milliseconds to first byte (single-digit for premium tiers)</td>
 </tr>
 <tr>
 <td>Concurrent writers</td>
@@ -248,7 +252,7 @@
 <tr>
 <td>Pricing model</td>
 <td>Pay for provisioned GB</td>
-<td>Pay for provisioned GB</td>
+<td>Provisioned (Filestore) or per GB used (EFS)</td>
 <td>Pay per GB stored</td>
 </tr>
 <tr>
@@ -261,7 +265,7 @@
 </table>
 <hr>
 <h2 id="the-decision-in-practice">The Decision in Practice</h2>
-<p><strong>Use block storage when</strong> your workload requires the lowest latency or POSIX filesystem semantics on a single machine. Databases almost always need block storage. If you are running MySQL, PostgreSQL, or Cassandra, block storage is not optional.</p>
+<p><strong>Use block storage when</strong> your workload requires the lowest latency or POSIX filesystem semantics on a single machine. Databases almost always need block storage. If you are running MySQL, PostgreSQL, or Cassandra, you need block storage or local disks, not object storage.</p>
 <p><strong>Use file storage when</strong> multiple machines need to share access to the same files with standard filesystem semantics. Shared upload directories, CI/CD artifact sharing, legacy applications that require NFS - these are the file storage use cases.</p>
 <p><strong>Use object storage for almost everything else.</strong> Storing user-uploaded images, distributing ML training data, keeping backups, serving large files to clients, archiving logs - object storage is cheaper, more durable, more scalable, and globally accessible. The constraint is that it is not a filesystem and is not appropriate for random small I/O workloads.</p>
 <p>In practice, most cloud applications use all three: object storage for user data and static assets, block storage for the database, and potentially file storage for a shared configuration or media directory that multiple application servers read.</p>
