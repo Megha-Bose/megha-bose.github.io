@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -179,7 +182,7 @@
 <p><strong>Step 6 - Identify bottlenecks.</strong> Where does this break as scale grows? What fails first - CPU, disk I/O, network, the database? Address each bottleneck with a known pattern.</p>
 <p>There is no &ldquo;correct&rdquo; answer in system design. This is the central discomfort that trips people up. Two experienced engineers can propose very different architectures for the same requirements and both be right - because they&rsquo;ve made different but defensible tradeoff choices. The interview is grading your reasoning, not your conclusion. The more explicitly you name your tradeoffs, the better you perform.</p>
 <h2 id="internalize-these-numbers">Internalize These Numbers</h2>
-<p>This is the Google SRE latency hierarchy, and you should commit it to memory. Not as trivia, but because these numbers instantly reveal whether a design is physically plausible.</p>
+<p>These are Jeff Dean&rsquo;s &ldquo;latency numbers every programmer should know&rdquo; (from around 2010; modern NVMe drives and datacenter networks are several times faster, but the ratios still hold), and you should commit them to memory. Not as trivia, but because these numbers instantly reveal whether a design is physically plausible.</p>
 <table>
 <thead>
 <tr>
@@ -223,6 +226,7 @@
 </tbody>
 </table>
 <p>What do these numbers tell you? They tell you that accessing a remote database is roughly a million times slower than an L1 cache hit. That cross-region replication adds 100 - 150ms of irreducible latency - physics, not engineering. That if your service makes four serial network calls within a datacenter, you&rsquo;ve already spent ~2ms before doing any actual computation. Design for the numbers, not the words.</p>
+<div class="sf" data-sf="player" data-src="/data/system-design-fundamentals/humanscale.json"></div>
 <p>For quick estimation: 1 million requests/day ≈ 12 requests/second (divide by 86,400). A typical web request payload is 1 - 10 KB. A database row is 100 bytes to 1 KB. A single well-tuned PostgreSQL instance handles thousands of reads per second. A single Nginx instance handles tens of thousands of RPS.</p>
 <h2 id="horizontal-vs-vertical-scaling">Horizontal vs Vertical Scaling</h2>
 <p><strong>Vertical scaling</strong> means adding more resources to one machine - bigger CPU, more RAM, faster disk. It is operationally simple and requires no application changes. It also has a hard ceiling, and a single machine is always a single point of failure.</p>
@@ -250,9 +254,9 @@
 <p><strong>Event-Driven Decoupling:</strong> Instead of service A calling service B synchronously, A publishes an event to a queue, and B consumes it asynchronously. This decouples availability - B can be down without affecting A - and enables multiple consumers (fan-out). AWS SQS and SNS, Kafka, and GCP Pub/Sub all implement this.</p>
 <h2 id="multi-region-design-considerations">Multi-Region Design Considerations</h2>
 <p>A single-region system, no matter how well designed, is a latency problem for users far from your region and a risk for regional failures. Multi-region design introduces new tradeoffs.</p>
-<p><strong>Active-active multi-region:</strong> All regions serve traffic and accept writes. Requires cross-region replication and conflict resolution (or strong consistency at the cost of cross-region write latency). AWS Global Accelerator routes users to the nearest healthy region. DynamoDB Global Tables provide active-active replication with eventual consistency.</p>
-<p><strong>Active-passive (primary-standby):</strong> One region handles writes; others are warm standbys that serve reads (or stay idle for failover). Simpler consistency model; higher failover latency. AWS RDS Multi-Region read replicas with Route 53 failover is a common pattern here.</p>
-<p><strong>Data sovereignty:</strong> GDPR and similar regulations require that certain user data physically reside within specific geographic boundaries. AWS and GCP both offer region-level data residency guarantees. This isn&rsquo;t optional for EU deployments - it&rsquo;s a legal requirement that constrains your architecture.</p>
+<p><strong>Active-active multi-region:</strong> All regions serve traffic and accept writes. Requires cross-region replication and conflict resolution (or strong consistency at the cost of cross-region write latency). AWS Global Accelerator routes users to the nearest healthy region. DynamoDB Global Tables provide active-active replication, eventually consistent by default, with a newer multi-region strong consistency option.</p>
+<p><strong>Active-passive (primary-standby):</strong> One region handles writes; others are warm standbys that serve reads (or stay idle for failover). Simpler consistency model; higher failover latency. RDS cross-region read replicas with Route 53 failover is a common pattern here.</p>
+<p><strong>Data sovereignty:</strong> GDPR restricts transferring personal data out of the EU unless the destination has an adequacy decision or safeguards such as standard contractual clauses are in place, and some other laws (in Russia, China and parts of the public sector elsewhere) require certain data to stay inside the country outright. AWS and GCP both let you pin data to specific regions. These are legal constraints, so they shape the architecture rather than being tuned afterwards.</p>
 <h2 id="what-actually-breaks-systems">What Actually Breaks Systems</h2>
 <p>The preceding sections describe what to build toward. Equally useful - and often more practically instructive - is asking the opposite question: what concretely causes each property to break down? The failure modes of scalability, reliability, and maintainability are specific, diagnosable, and usually present long before the system actually fails. Knowing them gives you a diagnostic lens: when you see the symptom, you know what&rsquo;s coming.</p>
 <h3 id="what-makes-a-system-non-scalable">What Makes a System Non-Scalable</h3>
@@ -295,7 +299,7 @@
 </tr>
 <tr>
 <td>The latency hierarchy</td>
-<td>L1 cache to cross-region: 7 orders of magnitude difference</td>
+<td>L1 cache to cross-region: over 8 orders of magnitude</td>
 </tr>
 <tr>
 <td>Cache-aside pattern</td>
