@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -229,7 +232,8 @@
 <p>RM&rsquo;s fixed priorities have an important practical advantage: behavior under overload is predictable. When the system is overloaded, lower-priority (longer-period) tasks miss deadlines first. The most critical tasks (shortest period, highest priority) are protected.</p>
 <p><strong>Earliest Deadline First (EDF)</strong>: dynamic priority - whichever task has the earliest absolute deadline runs next. EDF is <strong>optimal for uniprocessor scheduling</strong>: if any feasible schedule exists, EDF will find one. The schedulability condition is simply:</p>
 <p>$$\sum_{i=1}^{n} \frac{C_i}{T_i} \leq 1$$</p>
-<p>EDF can utilize the CPU to 100% while guaranteeing all deadlines, whereas RM wastes up to 30% of CPU capacity. The trade-off: EDF requires computing absolute deadlines at each release (cheap), but its behavior under overload is less predictable than RM - when the system is overloaded, EDF may miss deadlines in a seemingly unpredictable order. RM&rsquo;s graceful degradation under overload is why it is preferred in safety-critical systems even though it is theoretically less efficient.</p>
+<p>EDF can utilize the CPU to 100% while guaranteeing all deadlines. The RM bound is only a sufficient test - many task sets above it are still RM-schedulable, which an exact response-time analysis can confirm - but some sets that EDF handles are impossible for any fixed-priority scheme. The trade-off: EDF requires computing absolute deadlines at each release (cheap), but its behavior under overload is less predictable than RM - when the system is overloaded, EDF may miss deadlines in a seemingly unpredictable order. RM&rsquo;s graceful degradation under overload is why it is preferred in safety-critical systems even though it is theoretically less efficient.</p>
+<div class="sf" data-sf="player" data-src="/data/real-time-systems/rtsched.json"></div>
 <p>Linux&rsquo;s <code>SCHED_DEADLINE</code> policy implements EDF with explicit parameters:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-c" data-lang="c"><span style="color:#66d9ef">struct</span> sched_attr attr <span style="color:#f92672">=</span> {
     .size            <span style="color:#f92672">=</span> <span style="color:#66d9ef">sizeof</span>(attr),
@@ -243,7 +247,7 @@ syscall(SYS_sched_setattr, <span style="color:#ae81ff">0</span>, <span style="co
 </span></code></pre></div><p>The kernel performs <strong>admission control</strong> - it computes whether adding this task violates the EDF schedulability condition and rejects the <code>sched_setattr</code> call if it does. This is a real guarantee, not just a scheduling hint.</p>
 <h2 id="priority-inversion-the-mars-pathfinder-bug">Priority Inversion: The Mars Pathfinder Bug</h2>
 <p>Priority inversion is the classic failure mode that proved theoretical concerns are operational realities.</p>
-<p>In 1997, the Mars Pathfinder rover began experiencing periodic system resets shortly after landing. The culprit was a priority inversion in the VxWorks RTOS:</p>
+<p>In 1997, the Mars Pathfinder lander began experiencing periodic system resets shortly after landing. The culprit was a priority inversion in the VxWorks RTOS:</p>
 <ol>
 <li>A low-priority task (meteorological data gathering) held a mutex protecting the shared information bus.</li>
 <li>A high-priority task (the bus scheduler) needed the same mutex - it blocked.</li>
@@ -251,7 +255,7 @@ syscall(SYS_sched_setattr, <span style="color:#ae81ff">0</span>, <span style="co
 <li>The high-priority bus scheduler was now effectively blocked by the medium-priority communications task, despite having higher priority.</li>
 <li>The watchdog timer, which expected the bus scheduler to run regularly, detected the starvation and triggered a reset.</li>
 </ol>
-<p>Engineers at JPL diagnosed the problem from Earth, reproduced it in their test environment, and deployed a fix: enable priority inheritance on the affected mutex via a VxWorks configuration flag. The fix was uploaded to the rover over a radio link, and the resets stopped.</p>
+<p>Engineers at JPL diagnosed the problem from Earth, reproduced it in their test environment, and deployed a fix: enable priority inheritance on the affected mutex via a VxWorks configuration flag. The fix was uploaded to the spacecraft over a radio link, and the resets stopped.</p>
 <p>Priority inversion can happen on any system with priorities and shared resources. The formal mitigations:</p>
 <p><strong>Priority inheritance protocol</strong>: when a low-priority task holds a mutex that a higher-priority task is waiting for, the low-priority task temporarily inherits the higher task&rsquo;s priority. This prevents medium-priority tasks from preempting the low-priority task while it holds the blocking mutex.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-c" data-lang="c">pthread_mutexattr_t attr;
@@ -318,7 +322,7 @@ cyclictest --mlockall --smp --priority<span style="color:#f92672">=</span><span 
 </code></pre></div><p><code>cyclictest</code> measures how accurately a thread can wake up at a specified interval. The worst-case deviation over one million iterations is the practical floor on scheduling jitter.</p>
 <h2 id="the-financial-trading-case-microsecond-determinism">The Financial Trading Case: Microsecond Determinism</h2>
 <p>High-frequency trading (HFT) systems represent an interesting case: they are not hard real-time (a missed deadline does not crash anything), but they operate under soft real-time constraints so stringent that the engineering resembles hard real-time in practice.</p>
-<p>A co-located order execution system must receive a market data tick, compute a trading signal, and submit an order in under 1 microsecond - round trip. At this timescale, the kernel is too slow, the NIC interrupt is too slow, and even cache misses are carefully budgeted.</p>
+<p>A co-located order execution system must receive a market data tick, compute a trading signal, and submit an order within a few microseconds in software, or well under a microsecond for FPGA-based systems. At this timescale, the kernel is too slow, the NIC interrupt is too slow, and even cache misses are carefully budgeted.</p>
 <p>The full stack: DPDK for kernel-bypass packet reception, RDMA or DPDK for order submission, isolated cores with all interrupts routed away, SCHED_FIFO at the highest priority, PREEMPT_RT kernel, mlockall, pool allocators, spin-polling the NIC. Some firms use FPGA-based NICs that process market data and generate orders entirely in hardware, with the host CPU in the loop only for signal computation.</p>
 <p>This is not typical software engineering. The engineering discipline is closer to embedded real-time control than to application development. It is the extreme end of the soft-real-time spectrum, where the cost of a missed deadline is measured in dollars per microsecond of additional latency.</p>
 <h2 id="real-time-and-cloud-an-uneasy-relationship">Real-Time and Cloud: An Uneasy Relationship</h2>
