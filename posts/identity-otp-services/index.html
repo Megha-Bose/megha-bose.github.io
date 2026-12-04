@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -185,7 +188,7 @@ What happened in those three seconds is one of the more elegant pieces of protoc
 <li>The client exchanges the authorization code for an access token, by calling the token endpoint with the code and a <code>client_secret</code></li>
 <li>The client uses the access token to call the resource server on the user&rsquo;s behalf</li>
 </ol>
-<p>The authorization code is short-lived (seconds) and single-use. The access token is what the client actually uses. The user&rsquo;s credentials never leave Google.</p>
+<p>The authorization code is short-lived (typically well under a minute; the spec allows at most ten) and single-use. The access token is what the client actually uses. The user&rsquo;s credentials never leave Google.</p>
 <h2 id="pkce-oauth-for-mobile-apps">PKCE: OAuth for Mobile Apps</h2>
 <p>Step 4 requires a <code>client_secret</code>. But a mobile app cannot keep a secret - anything bundled into an app binary can be extracted by a determined attacker. So how do mobile and single-page apps use OAuth safely?</p>
 <p>PKCE (Proof Key for Code Exchange, pronounced &ldquo;pixie&rdquo;) is the answer. Before the authorization request, the client generates a random <code>code_verifier</code>. It hashes the verifier to produce a <code>code_challenge</code>. The authorization request includes the <code>code_challenge</code>.</p>
@@ -221,9 +224,10 @@ What happened in those three seconds is one of the more elegant pieces of protoc
 <p>where $t$ is the current Unix timestamp and $T_0 = 30$ seconds. The time counter $\lfloor t / T_0 \rfloor$ increments every 30 seconds, synchronized by the global Unix clock.</p>
 <p>HOTP (the underlying hash-based OTP algorithm) computes:</p>
 <p>$$HOTP(K, C) = \text{Truncate}(HMAC\text{-}SHA1(K, C))$$</p>
-<p>HMAC-SHA1 produces a 20-byte hash. The truncation step extracts 4 bytes from a dynamic offset within the hash (the offset is determined by the last nibble of the hash), then takes those 4 bytes modulo $10^6$ to produce a 6-digit code.</p>
+<p>HMAC-SHA1 produces a 20-byte hash. The truncation step extracts 4 bytes from a dynamic offset within the hash (the offset is determined by the last nibble of the hash), clears the top bit to get a 31-bit number, then takes it modulo $10^6$ to produce a 6-digit code.</p>
 <p>The result: both the authenticator app and the server derive the same 6-digit code from the same shared secret and the current time, without any network communication. The code is valid for 30 seconds. The server accepts codes from the current window and the adjacent windows (±1) to tolerate clock skew between the user&rsquo;s device and the server.</p>
 <p>The security model: an attacker who intercepts a code cannot reuse it after the 30-second window. An attacker who obtains the shared secret $K$ can generate valid codes indefinitely - which is why storing TOTP secrets securely in the server&rsquo;s database is critical.</p>
+<div class="sf" data-sf="player" data-src="/data/identity-otp-services/totp.json"></div>
 <h3 id="sms-otp-and-why-its-weak">SMS OTP and Why It&rsquo;s Weak</h3>
 <p>SMS one-time passwords are better than no second factor. They&rsquo;re not much better. The primary attack is SIM swapping: an attacker calls the mobile carrier, social-engineers the support representative into reassigning the victim&rsquo;s phone number to a SIM the attacker controls, and then receives all SMS codes sent to that number. This attack has been used successfully against high-profile targets including the CEO of Twitter and numerous cryptocurrency holders.</p>
 <p>For sensitive systems, TOTP or hardware security keys (FIDO2/WebAuthn) are strongly preferred over SMS.</p>
@@ -235,7 +239,7 @@ What happened in those three seconds is one of the more elegant pieces of protoc
 <h2 id="aws-cognito-auth0-and-the-build-vs-buy-decision">AWS Cognito, Auth0, and the Build vs Buy Decision</h2>
 <p>Building an identity system from scratch is a bad idea for most teams. The attack surface is large, the edge cases are numerous (rate limiting failed login attempts, account recovery flows, bot detection, compliance requirements), and the consequences of getting it wrong are severe.</p>
 <p><strong>AWS Cognito</strong> is tightly integrated with the AWS ecosystem. User pools handle authentication (storing users, managing passwords, TOTP, social login via OIDC federation). Identity pools handle authorization (mapping authenticated users to IAM roles, enabling direct access to AWS services). If you&rsquo;re already on AWS and don&rsquo;t need complex customization, Cognito is the practical choice. Its rough edges (confusing documentation, limited customization of hosted UI) are well-known.</p>
-<p><strong>Auth0</strong> (now Okta CIC) and <strong>Okta</strong> are enterprise-grade identity platforms with more flexibility. Auth0 supports custom Actions (small functions that run during the authentication flow), extensive social connection support, and a more polished developer experience. The cost scales with Monthly Active Users and gets expensive at scale.</p>
+<p><strong>Auth0</strong> (owned by Okta since 2021) and <strong>Okta</strong> are enterprise-grade identity platforms with more flexibility. Auth0 supports custom Actions (small functions that run during the authentication flow), extensive social connection support, and a more polished developer experience. The cost scales with Monthly Active Users and gets expensive at scale.</p>
 <p><strong>Clerk</strong> and <strong>WorkOS</strong> are newer entrants optimized for B2B SaaS - enterprise SSO (SAML), directory sync (SCIM), and fine-grained organization management. If you&rsquo;re building a product that enterprise customers need to connect to their Active Directory or Okta tenant, WorkOS is purpose-built for that use case.</p>
 <p>The build vs buy calculus: if authentication is not your core business, buy. The ongoing maintenance cost of a homegrown identity system - keeping up with OAuth2 spec updates, implementing MFA, managing security disclosures - is significant.</p>
 <h2 id="service-to-service-authentication-iam-role-assumption">Service-to-Service Authentication: IAM Role Assumption</h2>
