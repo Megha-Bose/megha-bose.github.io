@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -231,6 +234,7 @@ gcc foo.o -lfoo -o program
 <li>Control transfers directly to <code>printf</code>. No dynamic linker involvement.</li>
 </ol>
 <p>This is <strong>lazy binding</strong>: symbol resolution is deferred until first use. Programs with hundreds of dynamic symbols that never actually call most of them avoid paying the resolution cost. You can disable lazy binding with <code>LD_BIND_NOW=1</code> or by linking with <code>-z now</code>, which forces all symbols to resolve at startup. Security-sensitive applications prefer this because it allows the GOT to be made read-only after startup (<strong>RELRO</strong> - Relocation Read-Only), closing a class of GOT overwrite attacks used to hijack control flow.</p>
+<div class="sf" data-sf="player" data-src="/data/linkers-and-loaders/plt.json"></div>
 <h2 id="position-independent-code">Position-Independent Code</h2>
 <p>Shared libraries must be loadable at any address, because different processes may load the same library at different virtual addresses. <strong>Position-Independent Code (PIC)</strong> achieves this by accessing all global data and external symbols through the GOT rather than with hardcoded addresses.</p>
 <p>PIC is enabled with <code>-fPIC</code> when compiling object files that will end up in a shared library. The cost: every access to a global variable in a shared library is an extra pointer dereference through the GOT. For global-heavy code, this adds up. This is one reason C programs with many globals can be faster when compiled as a static executable.</p>
@@ -245,7 +249,7 @@ gcc foo.o -lfoo -o program
 <li>Calls each library&rsquo;s initializer functions (<code>__attribute__((constructor))</code>, <code>.init_array</code>).</li>
 <li>Transfers control to <code>_start</code> in the main executable, which sets up <code>argc</code>/<code>argv</code>/environment and calls <code>main</code>.</li>
 </ol>
-<p>The library search order: <code>LD_LIBRARY_PATH</code> environment variable, then <code>rpath</code> embedded in the binary (set at link time with <code>-rpath</code>), then <code>/etc/ld.so.cache</code> (a cache of libraries found in standard directories), then <code>/lib</code> and <code>/usr/lib</code>.</p>
+<p>The library search order: the binary&rsquo;s <code>DT_RPATH</code> (only if it has no <code>DT_RUNPATH</code>), then the <code>LD_LIBRARY_PATH</code> environment variable, then <code>DT_RUNPATH</code> (modern linkers write <code>-rpath</code> as RUNPATH), then <code>/etc/ld.so.cache</code> (a cache of libraries found in standard directories), then <code>/lib</code> and <code>/usr/lib</code>.</p>
 <h2 id="diagnosing-linker-problems">Diagnosing Linker Problems</h2>
 <p>The tools for understanding and debugging linker issues:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">nm binary                  <span style="color:#75715e"># list symbols; U=undefined, T=defined in .text, D=initialized data</span>
@@ -297,13 +301,13 @@ lib <span style="color:#f92672">=</span> ctypes<span style="color:#f92672">.</sp
 lib<span style="color:#f92672">.</span>sqrt<span style="color:#f92672">.</span>argtypes <span style="color:#f92672">=</span> [ctypes<span style="color:#f92672">.</span>c_double]
 lib<span style="color:#f92672">.</span>sqrt<span style="color:#f92672">.</span>restype <span style="color:#f92672">=</span> ctypes<span style="color:#f92672">.</span>c_double
 
-<span style="color:#75715e"># Call it - goes through PLT/GOT just like a C program</span>
+<span style="color:#75715e"># Call it - ctypes got the address from dlsym and calls it directly via libffi</span>
 result <span style="color:#f92672">=</span> lib<span style="color:#f92672">.</span>sqrt(<span style="color:#ae81ff">2.0</span>)
 </code></pre></div><p>Behind the scenes, <code>ctypes.CDLL()</code> calls <code>dlopen()</code> - the same mechanism the dynamic linker uses, exposed as a C API. The returned handle is used with <code>dlsym()</code> to resolve function addresses at runtime. This is the foundation of all Python FFI (Foreign Function Interface) libraries, including <code>cffi</code> and the Cython-generated C extensions that underlie NumPy and SciPy.</p>
 <p>Lambda cold starts are partially a linker story: a larger deployment package means more shared libraries to map, more symbols to resolve, more initializer functions to call before your handler runs. The 50-200ms cold start penalty on a fat Python Lambda with many native extensions is largely dynamic linking overhead.</p>
 <h2 id="static-vs-dynamic-the-modern-debate">Static vs Dynamic: The Modern Debate</h2>
 <p>The industry has moved in cycles. Dynamic linking won decisively in the 1990s - it was more memory-efficient, enabled security patches without recompilation, and reduced binary sizes that mattered on constrained hardware. Then containers changed the calculus.</p>
-<p>In a containerized world, each container has its own library copies anyway - the memory-sharing benefit of dynamic linking largely disappears. A statically linked binary in a Docker container is fully self-contained and eliminates a class of deployment failures. Go&rsquo;s static linking and Alpine Linux&rsquo;s musl-based static binaries are the contemporary expression of this: when you ship a container, you want to know <em>exactly</em> what is in it.</p>
+<p>In a containerized world, the memory-sharing benefit of dynamic linking shrinks: libraries are shared only between containers built from the same image layers, not across the whole machine. A statically linked binary in a Docker container is fully self-contained and eliminates a class of deployment failures. Go&rsquo;s static linking and Alpine Linux&rsquo;s musl-based static binaries are the contemporary expression of this: when you ship a container, you want to know <em>exactly</em> what is in it.</p>
 <p>The DLL hell problem that plagued Windows in the 1990s - multiple applications needing different versions of the same DLL - is mitigated today by containers and virtual environments, but not eliminated. Nix and Guix (functional package managers) take the logical conclusion: each application gets its own complete closure of all dependencies, stored in a content-addressed store, with no sharing at the filesystem level.</p>
 <h2 id="summary">Summary</h2>
 <table>
