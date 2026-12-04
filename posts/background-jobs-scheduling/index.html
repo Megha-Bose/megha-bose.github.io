@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -157,7 +160,7 @@ The answer to this question is also the answer to how IRCTC finalizes reservatio
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -181,7 +184,7 @@ The answer to this question is also the answer to how IRCTC finalizes reservatio
 <p><strong>Run in the background, not on a schedule</strong>: process this image after the upload response returns. No specific time, just &ldquo;not in this HTTP request.&rdquo;</p>
 <p>Most of what looks like &ldquo;scheduling&rdquo; in job descriptions and design interviews is one of these four. Figure out which one you have before choosing a tool.</p>
 <h2 id="cron-fifty-years-old-and-still-running-most-of-the-worlds-jobs">Cron: Fifty Years Old and Still Running Most of the World&rsquo;s Jobs</h2>
-<p>Unix <code>cron</code> is a daemon that reads a configuration file (the crontab), and fires commands at the specified times. It is as old as Unix itself and still handles the majority of scheduled work in production systems worldwide.</p>
+<p>Unix <code>cron</code> is a daemon that reads a configuration file (the crontab), and fires commands at the specified times. It dates back to the 1970s, nearly as old as Unix itself, and still runs an enormous amount of scheduled work.</p>
 <pre tabindex="0"><code># Format: minute  hour  day  month  weekday  command
 # Send the daily digest at 8am every day
 0 8 * * * python /app/send_digest.py
@@ -195,18 +198,17 @@ The answer to this question is also the answer to how IRCTC finalizes reservatio
 <p>Cron works perfectly on one server. The problem appears as soon as you run more than one application server: every server has its own crontab, so the same job fires on every server simultaneously. Your daily digest sends once per server - five servers means five emails per user.</p>
 <h3 id="distributed-cron-making-it-work-at-scale">Distributed Cron: Making It Work at Scale</h3>
 <p>The solution is ensuring only one machine runs a cron job at a given time. Several approaches:</p>
-<p><strong>Redis-based locking</strong>: before the job runs, acquire a Redis lock with a short expiry:</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">run_with_lock</span>(job_name, fn, timeout<span style="color:#f92672">=</span><span style="color:#ae81ff">300</span>):
-    lock_key <span style="color:#f92672">=</span> <span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;cron:lock:</span><span style="color:#e6db74">{</span>job_name<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
-    acquired <span style="color:#f92672">=</span> redis<span style="color:#f92672">.</span>set(lock_key, <span style="color:#e6db74">&#34;1&#34;</span>, nx<span style="color:#f92672">=</span><span style="color:#66d9ef">True</span>, ex<span style="color:#f92672">=</span>timeout)
-    <span style="color:#66d9ef">if</span> <span style="color:#f92672">not</span> acquired:
-        <span style="color:#66d9ef">return</span>  <span style="color:#75715e"># another server is already running this job</span>
-    <span style="color:#66d9ef">try</span>:
-        fn()
-    <span style="color:#66d9ef">finally</span>:
-        redis<span style="color:#f92672">.</span>delete(lock_key)
-</code></pre></div><p><strong>Kubernetes CronJob</strong>: Kubernetes has a first-class CronJob resource that creates a Pod on schedule. With <code>concurrencyPolicy: Forbid</code>, Kubernetes refuses to start a new Job if the previous one is still running. With <code>concurrencyPolicy: Replace</code>, it kills the old one and starts fresh. The cluster handles the &ldquo;only one instance runs&rdquo; guarantee.</p>
-<p><strong>AWS EventBridge Scheduler</strong>: a managed service that fires exactly once per schedule trigger, delivering to a target (SQS queue, Lambda function, any AWS service). No servers to manage, no locking to implement. The scheduler fires once regardless of how many instances of your application are running.</p>
+<p><strong>Redis-based locking</strong>: before the job runs, claim it in Redis. The key should name the scheduled run, not just the job, and should not be deleted when the job finishes - otherwise a server whose clock is a second late finds the lock gone and runs the job again:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">run_once_per_slot</span>(job_name, slot, fn):
+    <span style="color:#75715e"># slot is the scheduled time, e.g. &#34;2024-06-01T08:00&#34;</span>
+    claim_key <span style="color:#f92672">=</span> <span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;cron:</span><span style="color:#e6db74">{</span>job_name<span style="color:#e6db74">}</span><span style="color:#e6db74">:</span><span style="color:#e6db74">{</span>slot<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+    claimed <span style="color:#f92672">=</span> redis<span style="color:#f92672">.</span>set(claim_key, socket<span style="color:#f92672">.</span>gethostname(), nx<span style="color:#f92672">=</span><span style="color:#66d9ef">True</span>, ex<span style="color:#f92672">=</span><span style="color:#ae81ff">86400</span>)
+    <span style="color:#66d9ef">if</span> <span style="color:#f92672">not</span> claimed:
+        <span style="color:#66d9ef">return</span>  <span style="color:#75715e"># another server already claimed this run</span>
+    fn()
+</code></pre></div><div class="sf" data-sf="player" data-src="/data/background-jobs-scheduling/cronlock.json"></div>
+<p><strong>Kubernetes CronJob</strong>: Kubernetes has a first-class CronJob resource that creates a Pod on schedule. With <code>concurrencyPolicy: Forbid</code>, Kubernetes refuses to start a new Job if the previous one is still running. With <code>concurrencyPolicy: Replace</code>, it kills the old one and starts fresh. The cluster mostly handles the &ldquo;only one instance runs&rdquo; guarantee, though the Kubernetes docs warn that a CronJob can occasionally create two Jobs for one schedule, or none, so the job should still be idempotent.</p>
+<p><strong>AWS EventBridge Scheduler</strong>: a managed service that fires each schedule from one place, delivering to a target (SQS queue, Lambda function, any AWS service). No servers to manage, no locking to implement, and the number of application instances no longer matters. Delivery is at-least-once, so the target should tolerate an occasional duplicate.</p>
 <h2 id="redis-ttl-the-automatic-eviction-clock">Redis TTL: The Automatic Eviction Clock</h2>
 <p>Redis lets you attach an expiry to any key:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#75715e"># Store a story, expire after 24 hours</span>
@@ -229,9 +231,9 @@ pubsub<span style="color:#f92672">.</span>psubscribe(<span style="color:#e6db74"
     key <span style="color:#f92672">=</span> message[<span style="color:#e6db74">&#34;data&#34;</span>]<span style="color:#f92672">.</span>decode()
     <span style="color:#66d9ef">if</span> key<span style="color:#f92672">.</span>startswith(<span style="color:#e6db74">&#34;story:&#34;</span>):
         handle_story_expiry(key)
-</code></pre></div><p>The limitation: Redis keyspace notifications are at-most-once. If your subscriber is down or slow when a key expires, the notification is missed and the cleanup does not happen. This makes them appropriate only as an optimization, not as the sole cleanup mechanism.</p>
+</code></pre></div><p>The limitations: the event fires when Redis actually removes the key, which for a key nobody reads can be some time after its TTL passes, and keyspace notifications are at-most-once. If your subscriber is down or slow when a key expires, the notification is missed and the cleanup does not happen. This makes them appropriate only as an optimization, not as the sole cleanup mechanism.</p>
 <p><strong>Periodic cleanup job</strong>: a cron job runs every few minutes, queries the database for records where <code>expires_at &lt; NOW() AND deleted = false</code>, and cleans them up. This is reliable - the cleanup eventually runs even if it is delayed - and it catches any keys that Redis evicted without triggering a notification.</p>
-<p>Most production systems use both: Redis TTL for the fast-path serving layer, and a periodic cleanup job for the slow-path persistence cleanup. Instagram stories almost certainly work this way.</p>
+<p>Robust designs use both: Redis TTL (or an expiry check at read time) for the fast-path serving layer, and a periodic cleanup job for the slow-path persistence cleanup. A system like Instagram stories plausibly works along these lines, though its internals are not public.</p>
 <h2 id="delayed-job-queues">Delayed Job Queues</h2>
 <p>What if the work needs to happen at a time that is not a fixed schedule - a time determined at runtime?</p>
 <p>At user signup, you want to send a re-engagement email exactly 3 days later if they have not come back. The &ldquo;3 days from now&rdquo; is a different time for every user. A fixed cron expression cannot handle this.</p>
@@ -241,7 +243,7 @@ pubsub<span style="color:#f92672">.</span>psubscribe(<span style="color:#e6db74"
     MessageBody<span style="color:#f92672">=</span>json<span style="color:#f92672">.</span>dumps({<span style="color:#e6db74">&#34;user_id&#34;</span>: user_id, <span style="color:#e6db74">&#34;action&#34;</span>: <span style="color:#e6db74">&#34;send_reengagement&#34;</span>}),
     DelaySeconds<span style="color:#f92672">=</span><span style="color:#ae81ff">900</span>  <span style="color:#75715e"># 15 minutes max</span>
 )
-</code></pre></div><p>For delays longer than 15 minutes, combine SQS with EventBridge Scheduler: at signup time, create a one-time EventBridge schedule for 3 days from now that sends a message to SQS. EventBridge supports schedules up to one year in the future.</p>
+</code></pre></div><p>For delays longer than 15 minutes, combine SQS with EventBridge Scheduler: at signup time, create a one-time EventBridge schedule for 3 days from now that sends a message to SQS. One-time schedules take an exact timestamp, so the delay can be days or months.</p>
 <p><strong>Celery (Python)</strong>: the most common Python task queue. Celery workers pick up tasks from a broker (Redis or RabbitMQ). Tasks can be delayed with <code>countdown</code> (seconds from now) or <code>eta</code> (specific datetime):</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">from</span> celery <span style="color:#f92672">import</span> Celery
 <span style="color:#f92672">from</span> datetime <span style="color:#f92672">import</span> datetime, timedelta
@@ -256,21 +258,21 @@ app <span style="color:#f92672">=</span> Celery(<span style="color:#e6db74">&#34
 <span style="color:#75715e"># Schedule the task for 3 days from now</span>
 eta <span style="color:#f92672">=</span> datetime<span style="color:#f92672">.</span>utcnow() <span style="color:#f92672">+</span> timedelta(days<span style="color:#f92672">=</span><span style="color:#ae81ff">3</span>)
 send_reengagement_email<span style="color:#f92672">.</span>apply_async(args<span style="color:#f92672">=</span>[user_id], eta<span style="color:#f92672">=</span>eta)
-</code></pre></div><p>Celery stores scheduled tasks in the broker. A separate Celery beat process wakes up periodically, checks which tasks are due, and enqueues them for workers to execute.</p>
+</code></pre></div><p>A task with an ETA goes to the broker immediately; a worker picks it up and holds it in memory until the ETA arrives. (Celery beat is a different thing: the scheduler for periodic tasks.) Long ETAs have a trap with the Redis broker: a task not acknowledged within the visibility timeout, one hour by default, is redelivered to another worker, so a 3-day ETA can run more than once. For long delays, store the due time in a database and have a periodic job enqueue what is due.</p>
 <p><strong>DynamoDB TTL as a scheduler</strong>: a creative pattern for AWS-native systems. Store the job in DynamoDB with a <code>ttl</code> attribute set to the Unix timestamp when it should execute. When DynamoDB&rsquo;s TTL process deletes the item (at or after that timestamp), it emits a deletion event to DynamoDB Streams. A Lambda function subscribed to the stream picks up the event and executes the job.</p>
-<p>This turns DynamoDB&rsquo;s garbage collection into a job scheduler. It requires no separate scheduler infrastructure - just the DynamoDB table, Streams, and Lambda. The trade-off: DynamoDB TTL deletion can be delayed by up to 48 hours under load, so it is appropriate for jobs where &ldquo;approximately on time&rdquo; is acceptable, not for exact-millisecond scheduling.</p>
+<p>This turns DynamoDB&rsquo;s garbage collection into a job scheduler. It requires no separate scheduler infrastructure - just the DynamoDB table, Streams, and Lambda. The trade-off: DynamoDB only promises to delete expired items within a few days, so it is appropriate for jobs where &ldquo;approximately on time&rdquo; is acceptable, not for exact-millisecond scheduling.</p>
 <h2 id="how-irctc-actually-works">How IRCTC Actually Works</h2>
-<p>When you book an Indian Railways ticket, your seat is in one of three states: Confirmed, Waitlisted (WL), or one of several regional waitlist categories. The final chart is prepared 4-8 hours before departure.</p>
-<p>The mechanics:</p>
+<p>When you book an Indian Railways ticket, your seat is Confirmed, RAC (reservation against cancellation - a shared berth), or Waitlisted, with several kinds of waitlist. The first reservation chart is prepared some hours before departure (8 hours since mid-2025, up from 4), and a second chart shortly before departure.</p>
+<p>The internals are not public, but a design with the same behaviour looks like this:</p>
 <ol>
 <li>
-<p><strong>At booking time</strong>: your reservation is recorded in the database. If confirmed, you get a seat. If waitlisted, you get a WL number (WL1, WL2, &hellip;) that represents your position in the queue. The system also schedules a &ldquo;prepare chart&rdquo; job at exactly (departure datetime - 4 to 8 hours), stored as a delayed job.</p>
+<p><strong>At booking time</strong>: your reservation is recorded in the database. If confirmed, you get a seat. If waitlisted, you get a WL number (WL1, WL2, &hellip;) that represents your position in the queue. Separately, each train run has a scheduled &ldquo;prepare chart&rdquo; job at its departure time minus 8 hours.</p>
 </li>
 <li>
-<p><strong>As passengers cancel</strong>: every cancellation immediately triggers re-evaluation of the waitlist. WL1 moves to confirmed; WL2 becomes WL1. This is event-driven - it happens synchronously when a cancellation is processed, not on a schedule.</p>
+<p><strong>As passengers cancel</strong>: every cancellation immediately triggers re-evaluation of the queue: the first RAC passenger gets the freed berth, the first waitlisted passenger moves up to RAC, and everyone behind moves up one. This is event-driven - it happens synchronously when a cancellation is processed, not on a schedule.</p>
 </li>
 <li>
-<p><strong>At T-4 to T-8 hours</strong>: the scheduled &ldquo;prepare chart&rdquo; job runs. It processes all remaining waitlisted passengers in WL order against available seats (from cancellations since booking). Those who can be confirmed are confirmed; the rest are dropped from the waitlist. The reservation chart is locked - no further changes.</p>
+<p><strong>At T-8 hours</strong>: the scheduled &ldquo;prepare chart&rdquo; job runs. It processes all remaining waitlisted passengers in WL order against available seats (from cancellations since booking). Those who can be confirmed are confirmed; the rest are dropped from the waitlist. The reservation chart is locked - no further changes.</p>
 </li>
 <li>
 <p>The finalized chart is distributed to station staff.</p>
