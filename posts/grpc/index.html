@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          8 min read
         </div>
       </div>
     </header>
@@ -169,7 +172,7 @@
 <p>REST is the default choice for APIs. It is simple, it works over plain HTTP, every language has client libraries, and browsers can speak it natively. For public-facing APIs and communication between loosely coupled services, REST is usually right. But inside a large system, where dozens of internal services call each other thousands of times per second, REST starts to show its costs: the overhead of text encoding, the absence of a schema contract, the lack of streaming, and the round-trip expense of HTTP/1.1. gRPC was built to address all of these at once.</p>
 <h2 id="what-rest-gets-wrong-for-internal-services">What REST Gets Wrong for Internal Services</h2>
 <p>REST sends data as JSON: human-readable text. Parsing JSON is fast enough for most purposes, but at scale - millions of inter-service calls per minute - the CPU time spent serializing and deserializing adds up. JSON has no schema: if a service renames a field, clients break at runtime, not at compile time. JSON has no type system: a number might be an integer or a float, a nullable field might be missing or null, and neither the sender nor receiver knows in advance.</p>
-<p>HTTP/1.1, which most REST APIs use, has head-of-line blocking: only one outstanding request per connection. Browsers work around this by opening multiple connections, but microservices doing this reintroduce TCP slow-start overhead. HTTP/2 solves this with multiplexing, but most REST implementations do not enable it.</p>
+<p>HTTP/1.1, which most REST APIs use, has head-of-line blocking: responses on a connection come back one at a time, in order, so a slow response holds up everything behind it. Browsers work around this by opening multiple connections, but microservices doing this reintroduce TCP slow-start overhead. HTTP/2 solves this with multiplexing, but most REST implementations do not enable it.</p>
 <p>Finally, REST is request-response: one request, one response, done. If you want to stream a large response or have the server push events, you bolt something on top - chunked transfer, Server-Sent Events, WebSockets - each with its own complexity.</p>
 <p>gRPC addresses all of this systematically.</p>
 <h2 id="what-grpc-is">What gRPC Is</h2>
@@ -194,8 +197,9 @@
 <h2 id="protocol-buffers-schema-first-binary-serialization">Protocol Buffers: Schema-First Binary Serialization</h2>
 <p>Protocol Buffers (protobuf) is Google&rsquo;s language-neutral, platform-neutral, extensible mechanism for serializing structured data. Unlike JSON, it is binary and schema-first.</p>
 <p>Each field has a number (the <code>= 1</code>, <code>= 2</code> in the example) that is what actually goes on the wire. Field names are not serialized - only numbers. This makes the wire format compact. It also enables backward compatibility: if you add a new field to a message, old clients that don&rsquo;t know about it simply ignore the unknown field number. If you remove a field, old clients that expected it get the default value (zero, empty string, etc.). As long as you never reuse a field number for a different type, old and new code can interoperate.</p>
-<p>The binary format is significantly smaller and faster to parse than JSON. Google&rsquo;s own benchmarks show protobuf messages typically 3-10x smaller than equivalent JSON, and 20-100x faster to serialize and deserialize. For services making millions of calls per minute, this is meaningful CPU and bandwidth savings.</p>
-<p>The schema is also a contract. If a service adds a required field and the client does not send it, the error surfaces at compile time (when you regenerate the client code) or at the schema validation layer - not as a mysterious null pointer exception in production.</p>
+<p>The binary format is significantly smaller and faster to parse than JSON. Google&rsquo;s original documentation claimed 3-10x smaller and 20-100x faster than XML; against JSON the gap is smaller but still real, typically a few times smaller and several times faster to parse, depending on the data and the libraries.</p>
+<div class="sf" data-sf="player" data-src="/data/grpc/protobuf.json"></div> For services making millions of calls per minute, this is meaningful CPU and bandwidth savings.
+<p>The schema is also a contract. Renaming a field, changing its type or calling a method that does not exist shows up as a compile error when you regenerate the client code, not as a mysterious null pointer exception in production. (Proto3 deliberately has no &ldquo;required&rdquo; fields - a missing field just reads as its default - because required fields made it impossible to evolve schemas safely; validation of business rules stays in your code.)</p>
 <h2 id="http2-what-it-unlocks">HTTP/2: What It Unlocks</h2>
 <p>gRPC uses HTTP/2 as its transport, and this is not incidental. HTTP/2&rsquo;s properties are precisely what make gRPC&rsquo;s capabilities possible.</p>
 <p><strong>Multiplexing</strong>: multiple RPC calls can be in flight simultaneously over a single TCP connection. Unlike HTTP/1.1&rsquo;s one-request-at-a-time constraint, HTTP/2 assigns each request to a numbered stream. Response frames for different streams interleave on the wire. A slow response on one call does not block fast responses on others.</p>
@@ -271,7 +275,7 @@
 <p>REST wins for: public APIs where consumers are unknown, browser clients (gRPC requires a translation proxy in browsers), APIs where human readability matters for debugging, teams without a good protobuf workflow.</p>
 <p>gRPC wins for: internal microservice communication where both client and server are under your control, high-throughput low-latency calls, streaming data, polyglot environments where you want type-safe generated clients in multiple languages, and anywhere you want the contract encoded and verified automatically.</p>
 <h2 id="where-grpc-is-used-in-production">Where gRPC Is Used in Production</h2>
-<p>Google uses gRPC for all of its internal service communication. Netflix uses it internally. Square, Dropbox, Cisco, and most large tech companies have adopted it for their internal microservice meshes. Kubernetes uses gRPC for communication between its control plane components. The Envoy proxy, which forms the data plane of most service meshes (Istio, Linkerd), speaks gRPC natively and uses it for its xDS (configuration) protocol.</p>
+<p>gRPC is the open-source successor to Stubby, the RPC system Google has used internally for over a decade. Netflix, Square, Dropbox, Cisco and many other large tech companies use it for internal service-to-service calls. In Kubernetes, the API server speaks REST, but gRPC sits underneath it: etcd&rsquo;s API, and the container runtime (CRI) and storage (CSI) plugin interfaces. The Envoy proxy, the data plane of Istio and several other service meshes, speaks gRPC natively and uses it for its xDS configuration protocol.</p>
 <p>The pattern that emerges in practice: REST for the external-facing API layer (because public clients need it), gRPC for internal service-to-service communication (because the performance and contract guarantees matter, and you control both ends).</p>
 <p><strong>Read next:</strong></p>
 <ul>
