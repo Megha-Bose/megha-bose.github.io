@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -173,7 +176,7 @@
 <p>$$A = \begin{pmatrix} 1.000 &amp; 0.999 \\ 0.999 &amp; 0.998 \end{pmatrix}, \quad b = \begin{pmatrix} 1.999 \\ 1.997 \end{pmatrix}$$</p>
 <p>The exact solution is $x = (1, 1)^T$. Now perturb $b$ very slightly:</p>
 <p>$$b' = \begin{pmatrix} 2.000 \\ 1.997 \end{pmatrix}$$</p>
-<p>Solve again. The solution becomes $x' = (1001, -999)^T$. A perturbation of $0.001$ in $b$ caused a change of $1000$ in $x$.</p>
+<p>Solve again. The solution becomes $x' = (-997, 1000)^T$. A perturbation of $0.001$ in $b$ caused a change of about $1000$ in each component of $x$.</p>
 <p>Your code is correct. Your math is correct. The problem is the matrix itself. And no algorithm - regardless of how clever - can produce a reliable answer, because the relationship between $b$ and $x$ is inherently unstable.</p>
 <p>Understanding when this happens, why it happens, and what to do about it: that is numerical methods and stability.</p>
 <hr>
@@ -181,13 +184,13 @@
 <p>Before we can discuss what goes wrong, we need to understand the medium in which computation happens.</p>
 <p>Computers do not compute with real numbers. They compute with a finite set of numbers that approximate the reals, called <strong>floating-point numbers</strong>. The IEEE 754 standard (used by virtually all modern hardware) represents each number in the form:</p>
 <p>$$\pm 1.b_1 b_2 b_3 \cdots b_{52} \times 2^e$$</p>
-<p>where $b_1, \ldots, b_{52}$ are bits (0 or 1) and $e$ is an exponent stored in 11 bits. The number $52$ is fixed. So the number of significant binary digits is always 52 (for double precision). That is a finite amount of information.</p>
+<p>where $b_1, \ldots, b_{52}$ are bits (0 or 1) and $e$ is an exponent stored in 11 bits. The number $52$ is fixed, and with the leading 1 (which is implied, not stored) every normal double carries 53 significant binary digits. That is a finite amount of information.</p>
 <p>Two immediate consequences:</p>
 <p><strong>Consequence 1: Most real numbers cannot be represented exactly.</strong> The decimal $0.1$ cannot be represented exactly in binary floating point (just as $1/3$ cannot be written as a terminating decimal). When you write <code>x = 0.1</code> in any programming language, the variable $x$ holds a number very close to $0.1$ but not equal to it.</p>
 <p><strong>Consequence 2: Arithmetic operations introduce rounding error.</strong> When you compute $a + b$, the true result may not be exactly representable, so the computer returns the nearest representable number. This introduces a tiny error at each operation.</p>
 <p>The <strong>machine epsilon</strong> $\varepsilon_{\text{mach}}$ formalizes how small &ldquo;tiny&rdquo; is:</p>
 <p>$$\varepsilon_{\text{mach}} = 2^{-52} \approx 2.2 \times 10^{-16} \quad \text{(double precision)}$$</p>
-<p>This is the smallest number such that the computer distinguishes $1 + \varepsilon_{\text{mach}}$ from $1$. Any number smaller than $\varepsilon_{\text{mach}}$, when added to 1, produces 1 in floating point.</p>
+<p>It is the gap between 1 and the next larger double. Because results are rounded to the nearest double, any positive number smaller than half of it, $2^{-53} \approx 1.1 \times 10^{-16}$, when added to 1, produces exactly 1.</p>
 <p>Each individual rounding error is tiny - about $10^{-16}$. The danger is that some algorithms amplify these errors enormously.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> You might think: errors of $10^{-16}$ are so small that they cannot matter. This intuition fails. When you chain many operations, or when an algorithm&rsquo;s structure causes errors to multiply rather than cancel, tiny errors can grow to dominate the result. Floating-point arithmetic is not merely &ldquo;approximately correct&rdquo; - in the worst case, it can give answers that are wrong by orders of magnitude. The field of numerical analysis exists precisely to identify when this happens.</p>
@@ -197,17 +200,17 @@
 <p>Before catastrophic cancellation, it is worth seeing one more concrete example of how floating-point arithmetic differs from real arithmetic.</p>
 <p>In real arithmetic: $1 + 10^{-17} \neq 1$. The sum has a definite value.</p>
 <p>In double-precision floating point: <code>1.0 + 1e-17 == 1.0</code>. The result is exactly 1. The number $10^{-17}$ is smaller than $\varepsilon_{\text{mach}} \approx 2.2 \times 10^{-16}$, so when you add it to 1, the result rounds back to 1.</p>
-<p>This means that a sequence of operations can lose contributions entirely. Consider computing $\sum_{i=1}^{10^{20}} 10^{-20}$ by adding $10^{-20}$ repeatedly to a running sum initialized at 0. The true answer is 1. But each addition of $10^{-20}$ to a running sum that has already grown past 1 contributes nothing - $10^{-20}$ is below the representable precision at that scale.</p>
+<p>This means that a sequence of operations can lose contributions entirely. Consider computing $\sum_{i=1}^{10^{20}} 10^{-20}$ by adding $10^{-20}$ repeatedly to a running sum initialized at 0. The true answer is 1. But once the running sum reaches about $10^{-4}$, $10^{-20}$ is less than half the gap between neighbouring doubles at that size, so every further addition rounds back to the same value. The sum stalls near $0.0001$, ten thousand times too small.</p>
 <p>The correct approach is pairwise summation or Kahan summation, which compensate for the lost low-order bits by tracking a &ldquo;compensation&rdquo; term separately. This is not exotic - it is the method used in well-implemented numerical libraries for summation.</p>
 <hr>
 <h2 id="section-3-catastrophic-cancellation">Section 3: Catastrophic Cancellation</h2>
 <p>The most common cause of large numerical errors has a name: catastrophic cancellation. It happens when you subtract two nearly equal quantities.</p>
-<p>Here is why it destroys precision. Suppose you compute $a - b$ where $a = 1234.5678$ and $b = 1234.5677$. Both numbers have 9 significant digits. The difference is $0.0001$ - but that has only 1 significant digit. By subtracting, you destroyed 8 significant digits.</p>
+<p>Here is why it destroys precision. Suppose you compute $a - b$ where $a = 1234.5678$ and $b = 1234.5677$. Both numbers have 8 significant digits. The difference is $0.0001$ - but that has only 1 significant digit. By subtracting, you destroyed 7 significant digits.</p>
 <p>The relative error in the result can be enormous. If $a$ and $b$ each have a relative error of $\varepsilon_{\text{mach}} \approx 10^{-16}$, the absolute error in each is about $1234 \times 10^{-16} \approx 10^{-13}$. The absolute error in $a - b$ is at most $2 \times 10^{-13}$. But $a - b = 0.0001$. The relative error in $a - b$ is:</p>
 <p>$$\frac{2 \times 10^{-13}}{0.0001} = 2 \times 10^{-9}$$</p>
 <p>Starting from 16 digits of precision, we ended with 9. We lost 7 digits. If $a$ and $b$ agreed to more decimal places, we could lose all of them.</p>
 <p><strong>A concrete example.</strong> Consider the function $f(x) = \sqrt{x + 1} - \sqrt{x}$ for large $x$.</p>
-<p>For $x = 10^8$: $\sqrt{10^8 + 1} \approx 10000.00005$ and $\sqrt{10^8} = 10000.00000$. Both have 14 digits before the interesting part. The difference $0.00005$ has only about 4 significant digits left, even though the true answer has many more digits of precision.</p>
+<p>For $x = 10^8$: $\sqrt{10^8 + 1} \approx 10000.00005$ and $\sqrt{10^8} = 10000.00000$. They agree in their first 8 or 9 significant digits, so the subtraction throws those away: in double precision the difference $0.00005$ keeps only about 8 correct significant digits, half of what the inputs had.</p>
 <p>The fix is algebraic. Multiply and divide by the conjugate:</p>
 <p>$$f(x) = \sqrt{x+1} - \sqrt{x} = \frac{(\sqrt{x+1} - \sqrt{x})(\sqrt{x+1} + \sqrt{x})}{\sqrt{x+1} + \sqrt{x}} = \frac{1}{\sqrt{x+1} + \sqrt{x}}$$</p>
 <p>The rewritten formula adds two large numbers rather than subtracting them - no cancellation occurs. For $x = 10^8$, this gives $1/20000 = 0.00005$ with full precision.</p>
@@ -222,7 +225,8 @@
 <p><strong>What the condition number measures.</strong> If you perturb $b$ by a relative amount $\varepsilon$ (so $\|b' - b\| / \|b\| = \varepsilon$), the relative change in the solution satisfies:</p>
 <p>$$\frac{\|x' - x\|}{\|x\|} \leq \kappa(A) \cdot \varepsilon$$</p>
 <p>The condition number amplifies the relative error. If $\kappa(A) = 10^6$ and your input has 16 significant digits, your output has at most 10 significant digits. If $\kappa(A) = 10^{16}$, you have zero reliable digits - the solution is garbage, regardless of which algorithm you use.</p>
-<p>For the matrix in the opening example, $\kappa(A) \approx 4 \times 10^6$. A perturbation of $10^{-3}$ in $b$ can produce a change of $10^{-3} \times 4 \times 10^6 = 4000$ in $x$. This is what we observed.</p>
+<p>For the matrix in the opening example, $\kappa(A) \approx 4 \times 10^6$. The perturbation of $0.001$ is a relative change of about $3.5 \times 10^{-4}$ in $b$, so the bound allows a relative change of up to about $1400$ in $x$ - an absolute change of about $2000$, since $\|x\| \approx 1.4$. We observed about $1400$: the bound is nearly attained.</p>
+<div class="sf" data-sf="player" data-src="/data/numerical-methods-stability/numdiff.json"></div>
 <blockquote>
 <p><strong>Discomfort check.</strong> The condition number is a property of the problem, not of your algorithm. If a problem is ill-conditioned (large $\kappa(A)$), no numerical algorithm can reliably solve it without additional information or reformulation. You cannot &ldquo;fix&rdquo; an ill-conditioned problem by switching from one solver to another. The only cures are: getting better data (reducing errors in $b$), reformulating the problem (changing $A$), or using more precision (which helps only if $\kappa(A) \cdot \varepsilon_{\text{mach}}$ is still small).</p>
 </blockquote>
@@ -279,7 +283,7 @@ An ill-conditioned problem solved by any algorithm: inherently inaccurate answer
 <p>This is why numerical differentiation is essentially never used for training neural networks. AD gives exact gradients with no tuning required.</p>
 <hr>
 <h2 id="section-8-why-automatic-differentiation-beats-numerical-differentiation">Section 8: Why Automatic Differentiation Beats Numerical Differentiation</h2>
-<p>The two-error tradeoff from Section 6 is unavoidable for any method that approximates the derivative using function evaluations. Automatic differentiation sidesteps it entirely by not approximating at all.</p>
+<p>The two-error tradeoff from Section 7 is unavoidable for any method that approximates the derivative using function evaluations. Automatic differentiation sidesteps it entirely by not approximating at all.</p>
 <p>The idea is simple. Every arithmetic operation in a computer program is a differentiable function of its inputs. Adding two numbers, multiplying them, applying a function like $\sin$ or $\exp$ - each has a known derivative. Automatic differentiation (AD) builds a system that evaluates the derivative of the entire computation by applying the chain rule to the sequence of primitive operations.</p>
 <p><strong>Dual numbers.</strong> Forward mode AD is most cleanly understood through dual numbers. Define a &ldquo;dual number&rdquo; as a pair $(a, b)$ representing $a + b\epsilon$ where $\epsilon^2 = 0$ (but $\epsilon \neq 0$). Arithmetic on dual numbers is defined by:</p>
 <p>$$(a + b\epsilon) + (c + d\epsilon) = (a + c) + (b + d)\epsilon$$
@@ -294,7 +298,6 @@ $$(a + b\epsilon) \cdot (c + d\epsilon) = ac + (ad + bc)\epsilon$$</p>
 <h2 id="section-9-numerical-integration">Section 9: Numerical Integration</h2>
 <p>The derivative and the integral are inverses, by the fundamental theorem of calculus. But computing integrals numerically has its own challenges.</p>
 <p>The problem: compute $\int_a^b f(x) dx$ for a function $f$ that may have no antiderivative in closed form (or whose antiderivative is inconvenient). The approach: approximate the integral as a weighted sum of function values.</p>
-<p>The derivative and the integral are inverses, by the fundamental theorem of calculus. But computing integrals numerically has its own challenges.</p>
 <p><strong>Trapezoidal rule.</strong> Divide $[a, b]$ into $n$ equal subintervals of width $h = (b-a)/n$. On each subinterval, approximate $f$ by a straight line connecting its endpoints, and integrate the line (a trapezoid):</p>
 <p>$$\int_a^b f(x) dx \approx h \left[ \frac{f(x_0) + f(x_n)}{2} + f(x_1) + f(x_2) + \cdots + f(x_{n-1}) \right]$$</p>
 <p>The error is $O(h^2)$: halving the step size reduces the error by a factor of 4. This is second-order accuracy.</p>
@@ -316,7 +319,7 @@ $$(a + b\epsilon) \cdot (c + d\epsilon) = ac + (ad + bc)\epsilon$$</p>
 <p>In theory, CG converges in at most $n$ steps to the exact solution (ignoring rounding). In practice, it converges much faster when $A$ has favorable eigenvalue structure.</p>
 <p>The convergence rate depends on the condition number. After $k$ iterations:</p>
 <p>$$\frac{\|x^{(k)} - x\|_A}{\|x^{(0)} - x\|_A} \leq 2 \left( \frac{\sqrt{\kappa(A)} - 1}{\sqrt{\kappa(A)} + 1} \right)^k$$</p>
-<p>For $\kappa(A) = 100$, the factor is $(9/11)^k \approx 0.82^k$: you need about $\log(1/\varepsilon) / \log(1/0.82) \approx 5 \log(1/\varepsilon)$ iterations for precision $\varepsilon$. For $\kappa(A) = 10000$, the factor is $(99/101)^k \approx 0.98^k$: five times more iterations.</p>
+<p>For $\kappa(A) = 100$, the factor is $(9/11)^k \approx 0.82^k$: you need about $\log(1/\varepsilon) / \log(1/0.82) \approx 5 \log(1/\varepsilon)$ iterations for precision $\varepsilon$. For $\kappa(A) = 10000$, the factor is $(99/101)^k \approx 0.98^k$: about ten times more iterations, matching the factor of $\sqrt{100}$ by which $\sqrt{\kappa}$ grew.</p>
 <p>Condition number strikes again. The same problem that causes Gaussian elimination to give a wrong answer causes CG to converge slowly.</p>
 <p><strong>Preconditioning.</strong> The cure is to transform the problem. Instead of solving $Ax = b$, solve $P^{-1}Ax = P^{-1}b$ where $P$ is a matrix chosen to approximate $A$ but be easy to invert. If $P \approx A$, then $P^{-1}A \approx I$, which has condition number 1. Good preconditioners can reduce $\kappa(P^{-1}A)$ dramatically, accelerating CG by orders of magnitude.</p>
 <hr>
