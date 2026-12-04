@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          14 min read
         </div>
       </div>
     </header>
@@ -188,25 +191,25 @@
 <p><strong>ServerHello + Certificate</strong>: The server responds with its chosen cipher suite, its own DH key share, and its certificate - a document containing the server&rsquo;s public key, signed by a Certificate Authority (CA).</p>
 </li>
 <li>
-<p><strong>Certificate verification</strong>: Your browser checks the certificate against its built-in trust store (a list of root CAs embedded in your OS or browser). It verifies that the CA&rsquo;s signature on the certificate is valid, that the certificate hasn&rsquo;t expired, and that the hostname matches.</p>
+<p><strong>Certificate verification</strong>: Your browser checks the certificate against its built-in trust store (a list of root CAs embedded in your OS or browser). It verifies that the CA&rsquo;s signature on the certificate is valid, that the certificate hasn&rsquo;t expired, and that the hostname matches. A certificate is public, so anyone can replay it; the server also sends a CertificateVerify message, a signature over the whole handshake made with the certificate&rsquo;s private key, which proves it actually holds that key. (In TLS 1.3 the certificate and this signature already travel encrypted.)</p>
 </li>
 <li>
 <p><strong>Key derivation</strong>: Both sides independently compute the same shared secret from the DH key shares (without ever transmitting that secret). They derive symmetric encryption keys from this shared secret.</p>
 </li>
 <li>
-<p><strong>Encrypted connection</strong>: All subsequent traffic is encrypted with AES-256-GCM. The padlock appears.</p>
+<p><strong>Encrypted connection</strong>: All subsequent traffic is encrypted with the negotiated symmetric cipher, typically AES-GCM or ChaCha20-Poly1305. The padlock appears.</p>
 </li>
 </ol>
 <p>TLS 1.3 (2018) streamlined this to one round-trip (1-RTT) and eliminated several weak cipher options that had plagued TLS 1.2. It also introduced 0-RTT resumption for returning connections - at the cost of some replay attack risk for non-idempotent requests.</p>
 <p>The certificate chain is the trust anchor. Your server&rsquo;s certificate is signed by an intermediate CA, which is signed by a root CA. If any link is invalid, expired, or revoked, the browser shows a warning. Let&rsquo;s Encrypt (free, automated certificates) has eliminated the certificate management excuse for running HTTP; AWS ACM (Certificate Manager) handles renewal automatically for resources in your AWS account.</p>
 <h2 id="password-storage-why-slow-is-good">Password Storage: Why Slow Is Good</h2>
 <p>The naive developer stores passwords in plaintext. A slightly less naive developer hashes them with SHA-256. Both are wrong.</p>
-<p>SHA-256 is designed to be fast - billions of hashes per second on modern GPUs. An attacker with your hashed password database can run a dictionary attack: hash every word in a dictionary, every common password, every known leaked password, and compare against your hashes. In 2024, an 8-character password hashed with MD5 can be cracked in seconds.</p>
+<p>SHA-256 is designed to be fast - billions of hashes per second on modern GPUs. An attacker with your hashed password database can run a dictionary attack: hash every word in a dictionary, every common password, every known leaked password, and compare against your hashes. On a single 2024 consumer GPU, every 8-character lowercase password hashed with MD5 can be tried in about a second, and every 8-character printable password in under a day.</p>
 <p>The fix has two components: <strong>salting</strong> and <strong>slow hashing</strong>.</p>
 <p>A salt is a random value prepended to the password before hashing. Two users with the same password get different hashes. This defeats precomputed rainbow tables (where an attacker pre-hashes every possible password) because the salt makes every hash unique.</p>
 <p>Slow hashing algorithms are intentionally computationally expensive:</p>
 <p><strong>bcrypt</strong> computes the hash through a configurable number of &ldquo;rounds&rdquo; (iterations). Setting rounds=12 means $2^{12} = 4096$ iterations. It runs in ~100ms on a server - imperceptible for a login - but catastrophic for an attacker trying billions of combinations.</p>
-<p><strong>Argon2</strong> (winner of the 2015 Password Hashing Competition) goes further. It&rsquo;s memory-hard: it requires gigabytes of RAM to compute efficiently. GPUs and ASICs designed for fast hashing can&rsquo;t exploit their parallelism because they run out of memory. Argon2id is the recommended algorithm for new systems.</p>
+<p><strong>Argon2</strong> (winner of the 2015 Password Hashing Competition) goes further. It&rsquo;s memory-hard: each hash needs a configurable amount of RAM, typically tens of megabytes, that cannot be traded away for extra computation. GPUs and ASICs designed for fast hashing can&rsquo;t exploit their parallelism because they run out of memory. Argon2id is the recommended algorithm for new systems.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> bcrypt
 
 <span style="color:#75715e"># Registration - hashing is slow by design (~100ms at rounds=12)</span>
@@ -216,7 +219,8 @@ hashed <span style="color:#f92672">=</span> bcrypt<span style="color:#f92672">.<
 <span style="color:#75715e"># Login</span>
 <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">verify_password</span>(plaintext: str, stored_hash: str) <span style="color:#f92672">-&gt;</span> bool:
     <span style="color:#66d9ef">return</span> bcrypt<span style="color:#f92672">.</span>checkpw(plaintext<span style="color:#f92672">.</span>encode(), stored_hash<span style="color:#f92672">.</span>encode())
-</code></pre></div><p>Never use SHA-1, SHA-256, or MD5 for passwords. They&rsquo;re cryptographic hash functions designed for speed and data integrity, not for password storage.</p>
+</code></pre></div><div class="sf" data-sf="player" data-src="/data/security-fundamentals/crack.json"></div>
+<p>Never use SHA-1, SHA-256, or MD5 for passwords. They&rsquo;re cryptographic hash functions designed for speed and data integrity, not for password storage.</p>
 <h2 id="authentication-vs-authorization">Authentication vs Authorization</h2>
 <p>These two concepts are frequently confused, and the confusion leads to security holes.</p>
 <p><strong>Authentication</strong> (authn) answers &ldquo;who are you?&rdquo; It&rsquo;s the process of verifying identity. A valid session token, a correct password, a signed JWT, an OAuth token - these are authentication mechanisms. A request that fails authentication gets a <code>401 Unauthorized</code> response.</p>
@@ -258,14 +262,14 @@ cursor<span style="color:#f92672">.</span>execute(<span style="color:#e6db74">&#
 <p>A malicious page tricks your browser into making a state-changing request to a site where you&rsquo;re authenticated:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-html" data-lang="html"><span style="color:#75715e">&lt;!-- On attacker.com --&gt;</span>
 &lt;<span style="color:#f92672">img</span> <span style="color:#a6e22e">src</span><span style="color:#f92672">=</span><span style="color:#e6db74">&#34;https://bank.com/transfer?to=attacker&amp;amount=1000&#34;</span>&gt;
-</code></pre></div><p>Your browser sends your bank&rsquo;s session cookie along with this request. The bank sees an authenticated request.</p>
-<p>Defenses: <code>SameSite=Strict</code> cookies don&rsquo;t get sent on cross-origin requests - this alone defeats most CSRF in modern browsers. CSRF tokens (a random value in a hidden form field that the server validates) work even for older browsers.</p>
+</code></pre></div><p>Your browser sends your bank&rsquo;s session cookie along with this request. The bank sees an authenticated request. (A state-changing GET is a bug in its own right; the same attack works against POST with an auto-submitting hidden form.)</p>
+<p>Defenses: <code>SameSite=Strict</code> cookies don&rsquo;t get sent on cross-site requests, and <code>Lax</code> (the default in Chrome and Edge) withholds them from cross-site POSTs and subresources like that image - this alone defeats most CSRF in modern browsers. CSRF tokens (a random value in a hidden form field that the server validates) work even for older browsers.</p>
 <h3 id="ssrf-server-side-request-forgery">SSRF (Server-Side Request Forgery)</h3>
 <p>An attacker tricks your server into making HTTP requests to internal network addresses:</p>
 <pre tabindex="0"><code>POST /api/fetch-url
 {&quot;url&quot;: &quot;http://169.254.169.254/latest/meta-data/iam/security-credentials/&quot;}
-</code></pre><p><code>169.254.169.254</code> is the AWS EC2 Instance Metadata Service. IMDSv1 required no authentication - any code running on the instance could retrieve the IAM credentials attached to that instance. This is how the Capital One breach worked in 2019: a misconfigured WAF on an EC2 instance could be tricked into making SSRF requests, and the IMDS returned IAM credentials with excessive permissions, granting access to 100 million customer records in S3.</p>
-<p>IMDSv2 (now the default) requires an initial PUT request to get a session token before any metadata is accessible. This session token is in a response header that SSRF-vulnerable server-side code typically can&rsquo;t retrieve through simple URL fetch. The defense in application code: validate URLs against an allowlist before fetching them; block requests to RFC 1918 private ranges and the link-local <code>169.254.x.x</code> range.</p>
+</code></pre><p><code>169.254.169.254</code> is the AWS EC2 Instance Metadata Service. IMDSv1 required no authentication - any code running on the instance could retrieve the IAM credentials attached to that instance. This is how the Capital One breach worked in 2019: a misconfigured WAF on an EC2 instance could be tricked into making SSRF requests, and the IMDS returned IAM credentials with excessive permissions, granting access to data on about 106 million people in S3.</p>
+<p>IMDSv2 (the default for newly launched instance types since 2024) requires an initial PUT request to get a session token before any metadata is accessible. This session token is in a response header that SSRF-vulnerable server-side code typically can&rsquo;t retrieve through simple URL fetch. The defense in application code: validate URLs against an allowlist before fetching them; block requests to RFC 1918 private ranges and the link-local <code>169.254.x.x</code> range.</p>
 <h2 id="cloud-iam-least-privilege-in-practice">Cloud IAM: Least Privilege in Practice</h2>
 <p>AWS IAM (Identity and Access Management) implements fine-grained authorization for every AWS API call. An IAM policy is a JSON document that specifies which actions are allowed on which resources:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-json" data-lang="json">{
@@ -273,7 +277,7 @@ cursor<span style="color:#f92672">.</span>execute(<span style="color:#e6db74">&#
   <span style="color:#f92672">&#34;Action&#34;</span>: [<span style="color:#e6db74">&#34;s3:GetObject&#34;</span>],
   <span style="color:#f92672">&#34;Resource&#34;</span>: <span style="color:#e6db74">&#34;arn:aws:s3:::my-bucket/reports/*&#34;</span>
 }
-</code></pre></div><p><strong>Least privilege</strong> means every role, user, and service should have only the permissions needed for its function - no more. The Capital One breach exploited an IAM role attached to an EC2 instance that had <code>s3:GetObject</code> permissions on all buckets, not just the ones the service needed.</p>
+</code></pre></div><p><strong>Least privilege</strong> means every role, user, and service should have only the permissions needed for its function - no more. The Capital One breach exploited an IAM role attached to an EC2 instance that could list and read more than 700 S3 buckets, far beyond what the service needed.</p>
 <p>In practice, IAM policies accumulate over time. Engineers add permissions to unblock work and rarely remove them. AWS IAM Access Analyzer identifies policies that are more permissive than necessary. SCPs (Service Control Policies) in AWS Organizations enforce maximum permission boundaries across an entire account or OU.</p>
 <p><strong>Secrets management</strong>: Credentials should never live in environment variables baked into container images or committed to configuration files. AWS Secrets Manager and Parameter Store store credentials encrypted at rest and provide IAM-controlled access with automatic rotation. HashiCorp Vault provides vendor-neutral secrets management with dynamic credentials (short-lived secrets generated on-demand and automatically expired).</p>
 <h2 id="the-critique-tls-solved-the-wrong-problem">The Critique: TLS Solved the Wrong Problem</h2>
