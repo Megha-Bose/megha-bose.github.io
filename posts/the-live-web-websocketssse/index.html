@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -176,7 +179,7 @@
 <p><strong>Long-polling</strong> was the first genuine improvement. The client sends an HTTP request, but instead of responding immediately, the server <em>holds the connection open</em> until it has data to send. When something happens, the server responds. The client immediately opens a new long-poll request. This cuts down on empty responses but keeps server threads or file descriptors occupied for the duration of each hold. Under load, this becomes a resource exhaustion problem.</p>
 <p>COMET (coined around 2006) was the umbrella term for these techniques - streaming HTML, persistent XHR, multi-part responses. Browser vendors hadn&rsquo;t standardized anything, so implementations were fragile and browser-specific. It worked, but it was an infrastructure tax everyone paid to get a feature that felt like it should be native.</p>
 <h2 id="server-sent-events-the-underrated-solution">Server-Sent Events: The Underrated Solution</h2>
-<p>SSE (Server-Sent Events), standardized in the HTML5 spec in 2011, is the simplest possible server push mechanism. The client makes one normal HTTP request. The server responds with <code>Content-Type: text/event-stream</code>. The response never ends. The server writes newline-delimited text events down the open connection whenever it has something to say.</p>
+<p>SSE (Server-Sent Events), specified as part of HTML5 and shipped in most browsers by 2011, is the simplest possible server push mechanism. The client makes one normal HTTP request. The server responds with <code>Content-Type: text/event-stream</code>. The response never ends. The server writes newline-delimited text events down the open connection whenever it has something to say.</p>
 <p>The wire format is deliberately minimal:</p>
 <pre tabindex="0"><code>id: 1
 event: score-update
@@ -202,9 +205,9 @@ data: {&quot;home&quot;: 3, &quot;away&quot;: 3, &quot;minute&quot;: 89}
   <span style="color:#75715e">// EventSource reconnects automatically, sending Last-Event-ID
 </span><span style="color:#75715e"></span>  <span style="color:#75715e">// so the server can replay missed events
 </span><span style="color:#75715e"></span>};
-</code></pre></div><p>The automatic reconnection is one of SSE&rsquo;s best features - you get it for free without any client-side retry logic. When the connection drops, <code>EventSource</code> reconnects and sends a <code>Last-Event-ID</code> header with the last event ID it received. Your server can use this to replay events from that point, giving you guaranteed delivery without any extra infrastructure.</p>
-<p>SSE is unidirectional: server to client only. That&rsquo;s a constraint worth thinking about before dismissing it. A huge proportion of &ldquo;real-time&rdquo; features only need data to flow one way: live feeds, notifications, progress indicators, dashboards, streaming AI responses. ChatGPT&rsquo;s streaming output is SSE. GitHub Copilot&rsquo;s inline suggestions are SSE. Vercel&rsquo;s build log streaming is SSE.</p>
-<p>SSE is HTTP. It works through every proxy, CDN, and load balancer without special configuration. It uses HTTP/2&rsquo;s multiplexing naturally - multiple SSE streams on one connection. It&rsquo;s cacheable, compressible, and observable with standard HTTP tooling. These are enormous operational advantages that WebSockets doesn&rsquo;t share.</p>
+</code></pre></div><p>The automatic reconnection is one of SSE&rsquo;s best features - you get it for free without any client-side retry logic. When the connection drops, <code>EventSource</code> reconnects and sends a <code>Last-Event-ID</code> header with the last event ID it received. Your server can use this to replay events from that point - provided it keeps recent events somewhere it can replay them from. The protocol gives you the resume point; the storage is still your job.</p>
+<p>SSE is unidirectional: server to client only. That&rsquo;s a constraint worth thinking about before dismissing it. A huge proportion of &ldquo;real-time&rdquo; features only need data to flow one way: live feeds, notifications, progress indicators, dashboards, streaming AI responses. ChatGPT&rsquo;s streaming output, and most LLM APIs' streaming modes, use SSE.</p>
+<p>SSE is HTTP. It passes through ordinary proxies, CDNs and load balancers, as long as they do not buffer the response (nginx does by default; disable it with <code>proxy_buffering off</code> or an <code>X-Accel-Buffering: no</code> header). It uses HTTP/2&rsquo;s multiplexing naturally - many SSE streams on one connection, which also escapes HTTP/1.1&rsquo;s limit of about six connections per domain. It&rsquo;s compressible and observable with standard HTTP tooling. These are real operational advantages that WebSockets doesn&rsquo;t share.</p>
 <h2 id="websockets-full-duplex-over-a-persistent-connection">WebSockets: Full-Duplex Over a Persistent Connection</h2>
 <p>WebSockets (RFC 6455, 2011) provide genuine bidirectional communication - both client and server can send frames at any time without waiting for the other. The connection begins as HTTP and then upgrades:</p>
 <pre tabindex="0"><code>GET /chat HTTP/1.1
@@ -235,7 +238,7 @@ Sec-WebSocket-Version: 13
 <p>Binary frames are a meaningful advantage for certain workloads. Sending game state, audio/video data, or compressed payloads over WebSockets is more efficient than base64-encoding binary data into JSON for SSE.</p>
 <h2 id="the-connection-lifecycle-and-heartbeats">The Connection Lifecycle and Heartbeats</h2>
 <p>WebSocket connections are persistent by design, but networks are not. Firewalls and NAT devices drop idle connections after timeouts (typically 60 - 300 seconds). A WebSocket that sends no data for 2 minutes may find its connection silently dropped, with neither side knowing.</p>
-<p>The fix is application-level heartbeats. The WebSocket spec defines ping/pong frames for this purpose. The server sends a ping frame; the client must respond with a pong. If no pong is received within a timeout, the server closes the connection. This also surfaces dead clients - a user who closed their laptop mid-session - so the server can clean up the associated state.</p>
+<p>The fix is heartbeats. The WebSocket spec defines ping/pong control frames for this purpose: the server sends a ping frame and the client must respond with a pong. Browsers answer pings automatically but give JavaScript no way to send them, so many apps also exchange small application-level &ldquo;ping&rdquo; messages, as in the example below. If no pong is received within a timeout, the server closes the connection. This also surfaces dead clients - a user who closed their laptop mid-session - so the server can clean up the associated state.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#75715e"># FastAPI WebSocket with heartbeat</span>
 <span style="color:#f92672">import</span> asyncio
 <span style="color:#f92672">from</span> fastapi <span style="color:#f92672">import</span> WebSocket
@@ -265,16 +268,11 @@ Sec-WebSocket-Version: 13
 <p>An HTTP request is stateless. Any server in a fleet can handle any request - round-robin load balancing works perfectly. A WebSocket connection is <em>stateful</em>. The connection persists on a specific server process, and state accumulates there: room membership, message history, user presence. When user A on server-1 sends a message that user B on server-2 needs to receive, server-1 has no way to reach B&rsquo;s connection directly.</p>
 <p><strong>Sticky sessions</strong> are the naive fix: configure the load balancer to route a given user to the same server every time (using a session cookie or IP hash). This works until a server dies - all its connections are dropped and clients must reconnect, potentially to different servers. It also causes uneven load distribution: if a particular server got unlucky and has more active connections, it stays overloaded.</p>
 <p><strong>Pub/Sub backend</strong> is the proper solution. Each server process subscribes to a shared message bus (Redis Pub/Sub, Kafka). When server-1 needs to deliver a message to all users in a chat room, it publishes the message to the room&rsquo;s channel. Every server subscribed to that channel delivers it to their locally connected clients in that room.</p>
-<pre tabindex="0"><code>User A (server-1) → sends message
-Server-1 → PUBLISH room:general &quot;{message}&quot;
-Redis → fans out to all subscribers
-Server-1 → delivers to A's other connections in room
-Server-2 → delivers to B
-Server-3 → delivers to C, D
-</code></pre><p>This is how Slack and Discord operate at scale. The individual WebSocket servers are stateless with respect to message routing - they just need to know which local connections are in which rooms.</p>
+<div class="sf" data-sf="player" data-src="/data/the-live-web-websocketssse/fanout.json"></div>
+<p>Large chat systems use variations of this pattern. The individual WebSocket servers are stateless with respect to message routing - they just need to know which local connections are in which rooms.</p>
 <h2 id="real-systems-slack-discord-chatgpt">Real Systems: Slack, Discord, ChatGPT</h2>
-<p><strong>Slack</strong> uses WebSockets for real-time message delivery. The desktop client maintains a persistent WebSocket connection to a Slack gateway server. When you send a message, it goes over the WebSocket. When someone else sends a message to a channel you&rsquo;re in, Slack&rsquo;s backend publishes to a topic for your user and the gateway server delivers it over your WebSocket. Slack has detailed about using Kafka as the pub/sub backbone for this fan-out.</p>
-<p><strong>Discord</strong> serves millions of concurrent users and has published their WebSocket architecture: each gateway server can maintain hundreds of thousands of connections. Users connect to a shard (a specific gateway server) determined by their user ID, which ensures consistent routing. Discord also moved from Erlang to Rust for their gateway to improve memory efficiency per connection.</p>
+<p><strong>Slack</strong> uses WebSockets for real-time message delivery. The desktop client maintains a persistent WebSocket connection to a Slack gateway server. When you send a message, it goes over the WebSocket. Slack has described the design: each channel is assigned, by consistent hashing, to a channel server; gateway servers that hold users' WebSockets subscribe to the channels their users are in, and a message sent to a channel is fanned out from its channel server to every subscribed gateway.</p>
+<p><strong>Discord</strong> serves millions of concurrent users and has published their WebSocket architecture: each gateway server can maintain hundreds of thousands of connections. Discord&rsquo;s real-time backend is written in Elixir on the Erlang VM, with a process per guild (server) that fans messages out to the sessions of its members; bots connect to shards chosen by guild ID. Discord has used Rust for specific hot spots called from Elixir, such as a sorted-set data structure for huge member lists.</p>
 <p><strong>ChatGPT</strong> uses SSE for streaming responses, not WebSockets. When you submit a prompt, the page makes an HTTP POST to the API. The response is <code>Content-Type: text/event-stream</code>. As the model generates tokens, they&rsquo;re streamed as SSE events. This is a one-way server push scenario - exactly what SSE is designed for. There&rsquo;s no need for a persistent bidirectional connection. The simplicity is a feature.</p>
 <h2 id="choosing-between-websocket-and-sse">Choosing Between WebSocket and SSE</h2>
 <p>The decision framework is simpler than most articles make it:</p>
@@ -321,7 +319,7 @@ Server-3 → delivers to C, D
 </tr>
 </tbody>
 </table>
-<p>SSE&rsquo;s advantages are often undersold. It works through all HTTP proxies without configuration. Nginx, Cloudflare, AWS ALB - they all handle SSE transparently. WebSocket&rsquo;s <code>Upgrade</code> header requires explicit proxy support, and some corporate firewalls block non-HTTP connections. SSE reconnects automatically; WebSocket doesn&rsquo;t. SSE is simpler to debug (it&rsquo;s just text over HTTP).</p>
+<p>SSE&rsquo;s advantages are often undersold. It is plain HTTP, so Nginx, Cloudflare and AWS ALB all carry it, provided response buffering is off. WebSocket&rsquo;s <code>Upgrade</code> header requires explicit proxy support, and some corporate firewalls block non-HTTP connections. SSE reconnects automatically; WebSocket doesn&rsquo;t. SSE is simpler to debug (it&rsquo;s just text over HTTP).</p>
 <p>The main advantage of WebSocket is bidirectionality and binary frame support. If you need the client to send data in real-time - and most truly interactive applications do - WebSocket is the right choice.</p>
 <h2 id="scaling-beyond-one-server">Scaling Beyond One Server</h2>
 <p>Both SSE and WebSocket connections are long-lived, which creates two scaling challenges: connection count per server, and message fan-out.</p>
@@ -333,7 +331,7 @@ Server-3 → delivers to C, D
 <p>SSE is genuinely underused. The industry has a bias toward WebSockets because bidirectionality feels more &ldquo;real-time,&rdquo; even in applications where clients only need to receive data. Choosing WebSocket when SSE suffices adds connection management complexity (reconnection logic), requires more elaborate server infrastructure, and provides no user-visible benefit.</p>
 <p>The other critique: WebSocket messages are not automatically persisted or replayed. If a client disconnects and reconnects, it misses events during the gap unless you implement event replay in your backend. SSE has the <code>id</code> and <code>Last-Event-ID</code> mechanism for this, but WebSocket has no equivalent - you implement it yourself or lose messages.</p>
 <h2 id="future-outlook">Future Outlook</h2>
-<p>WebTransport is a new protocol spec built on HTTP/3/QUIC that provides unreliable (datagram) and reliable (stream) bidirectional communication in the browser. It combines WebSocket&rsquo;s bidirectionality with HTTP/3&rsquo;s connection properties - no head-of-line blocking, 0-RTT reconnection, no upgrade handshake. The spec is finalized and Chrome ships it; cross-browser support is maturing. For game-like applications and real-time collaboration at low latency, WebTransport may eventually replace WebSockets.</p>
+<p>WebTransport is a new protocol spec built on HTTP/3/QUIC that provides unreliable (datagram) and reliable (stream) bidirectional communication in the browser. It combines WebSocket&rsquo;s bidirectionality with HTTP/3&rsquo;s connection properties - no head-of-line blocking, 0-RTT reconnection, no upgrade handshake. The specifications are still drafts, but Chrome and Firefox ship it and Safari support is newer. For game-like applications and real-time collaboration at low latency, WebTransport may eventually replace WebSockets.</p>
 <p>At the infrastructure layer, managed real-time services (Ably, Pusher, Liveblocks) abstract away WebSocket server management. You publish events to an API; they handle connection management, fan-out, and reliability. The tradeoff is cost and lock-in, but for teams that don&rsquo;t want to operate real-time infrastructure, the operational savings are substantial.</p>
 <hr>
 <table>
