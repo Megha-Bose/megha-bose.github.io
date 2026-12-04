@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -205,7 +208,7 @@
 <td>PATCH</td>
 <td>Partially update a resource</td>
 <td>No</td>
-<td>No</td>
+<td>Not guaranteed</td>
 </tr>
 <tr>
 <td>DELETE</td>
@@ -216,7 +219,7 @@
 </tbody>
 </table>
 <p><strong>Safe</strong> means the operation has no side effects - calling it doesn&rsquo;t change server state. Browsers and proxies exploit this: they&rsquo;ll retry a GET automatically after a network error, but they&rsquo;ll warn you before retrying a POST.</p>
-<p><strong>Idempotent</strong> means calling the operation N times produces the same result as calling it once. PUT to replace a resource is idempotent: replace-with-X ten times is the same as replace-with-X once. DELETE is idempotent: deleting something that&rsquo;s already deleted is still &ldquo;it doesn&rsquo;t exist.&rdquo; POST is neither safe nor idempotent: submit the same payment form twice and you might get charged twice.</p>
+<p><strong>Idempotent</strong> means calling the operation N times produces the same result as calling it once. PUT to replace a resource is idempotent: replace-with-X ten times is the same as replace-with-X once. DELETE is idempotent: deleting something that&rsquo;s already deleted is still &ldquo;it doesn&rsquo;t exist.&rdquo; PATCH can go either way: &ldquo;set status to shipped&rdquo; is idempotent, &ldquo;append this note&rdquo; is not. POST is neither safe nor idempotent: submit the same payment form twice and you might get charged twice.</p>
 <h3 id="the-idempotency-key-pattern">The Idempotency Key Pattern</h3>
 <p>If you need POST semantics (creating a resource) with idempotency (safe to retry), use an idempotency key. The client generates a unique UUID for the operation and sends it in a header:</p>
 <pre tabindex="0"><code>POST /payments
@@ -245,7 +248,7 @@ POST /updateOrderStatus
 <ul>
 <li><strong>2xx</strong> - success. 200 OK (with body), 201 Created (include <code>Location</code> header), 204 No Content (successful but nothing to return).</li>
 <li><strong>3xx</strong> - redirect. 301 Permanent, 302 Temporary, 304 Not Modified (cache hit).</li>
-<li><strong>4xx</strong> - client error (you did something wrong). 400 Bad Request, 401 Unauthenticated, 403 Forbidden, 404 Not Found, 409 Conflict, 422 Unprocessable Entity (structurally valid JSON, but fails validation), 429 Too Many Requests.</li>
+<li><strong>4xx</strong> - client error (you did something wrong). 400 Bad Request, 401 Unauthorized (which really means unauthenticated), 403 Forbidden, 404 Not Found, 409 Conflict, 422 Unprocessable Entity (structurally valid JSON, but fails validation), 429 Too Many Requests.</li>
 <li><strong>5xx</strong> - server error (we did something wrong). 500 Internal Server Error, 502 Bad Gateway (upstream failed), 503 Service Unavailable (overloaded or deploying).</li>
 </ul>
 <p>The 401/403 distinction is commonly blurred. 401 means &ldquo;I don&rsquo;t know who you are - provide credentials.&rdquo; 403 means &ldquo;I know exactly who you are, and you&rsquo;re not allowed to do this.&rdquo; Returning 404 for unauthorized resources is a deliberate security choice: it reveals less about what exists, though it sacrifices diagnostic clarity.</p>
@@ -266,17 +269,18 @@ POST /updateOrderStatus
 <p>OpenID Connect (OIDC) is OAuth 2.0 plus an identity layer - you get an <code>id_token</code> (a JWT) with user claims. This is what &ldquo;Sign in with Google&rdquo; implements.</p>
 <h2 id="pagination-offset-vs-cursor">Pagination: Offset vs Cursor</h2>
 <p><strong>Offset pagination</strong> (<code>GET /posts?offset=100&amp;limit=50</code>) is simple to implement and understand. The database translates it directly to <code>LIMIT 50 OFFSET 100</code>. The problem: if someone inserts a row at position 85 while you&rsquo;re paginating, your second page shifts and you either see a row twice or miss one entirely. At large offsets, the database must scan and discard all preceding rows - slow.</p>
-<p><strong>Cursor pagination</strong> (<code>GET /posts?after=eyJpZCI6MTAwfQ&amp;limit=50</code>) encodes a position in the result set, typically a base64-encoded ID or timestamp. The query becomes <code>WHERE id &gt; 100 ORDER BY id LIMIT 50</code>. Consistent under concurrent writes, efficient (uses an index), but can&rsquo;t jump to an arbitrary page. This is the right choice for feeds, activity streams, and any API consumed by a mobile app that pagates forward continuously.</p>
+<p><strong>Cursor pagination</strong> (<code>GET /posts?after=eyJpZCI6MTAwfQ&amp;limit=50</code>) encodes a position in the result set, typically a base64-encoded ID or timestamp. The query becomes <code>WHERE id &gt; 100 ORDER BY id LIMIT 50</code>. Consistent under concurrent writes, efficient (uses an index), but can&rsquo;t jump to an arbitrary page. This is the right choice for feeds, activity streams, and any API consumed by a mobile app that paginates forward continuously.</p>
+<div class="sf" data-sf="player" data-src="/data/rest-apis-web-mechanics/pagination.json"></div>
 <h2 id="rest-vs-graphql-vs-grpc">REST vs GraphQL vs gRPC</h2>
 <p>The rise of GraphQL and gRPC reflects genuine problems with REST, not fashion.</p>
 <p><strong>GraphQL</strong> (Facebook, 2015) lets clients specify exactly which fields they want. The canonical REST problem it solves: you have a <code>/users/42</code> endpoint that returns 40 fields, but the mobile app only needs 3 of them (over-fetching). Or you have a <code>/feed</code> endpoint that returns 20 posts, but each post requires a separate <code>/users/{id}</code> call to get the author&rsquo;s name (N+1 under-fetching). GraphQL solves both with a single query that specifies exactly the shape of the response.</p>
 <p>The GraphQL tradeoffs that are frequently glossed over:</p>
 <ul>
-<li><strong>Caching</strong> is hard. REST leverages HTTP caching naturally: a GET to <code>/users/42</code> has a URL that can be cached by a CDN, a browser, or a proxy. A GraphQL query is a POST with a JSON body - CDNs don&rsquo;t cache POST requests. You need application-level caching (persisted queries, Dataloader, response caching by operation hash).</li>
+<li><strong>Caching</strong> is hard. REST leverages HTTP caching naturally: a GET to <code>/users/42</code> has a URL that can be cached by a CDN, a browser, or a proxy. A GraphQL query is usually a POST with a JSON body - CDNs don&rsquo;t cache POST requests. You need application-level caching (persisted queries, Dataloader, response caching by operation hash).</li>
 <li><strong>The N+1 problem</strong> exists server-side too. A GraphQL query for 20 posts with their authors requires the resolver to make 20 separate database calls for authors unless you batch them with Dataloader.</li>
 <li>Authorization is more complex: field-level permissions require resolvers to check authorization for every field, not just every endpoint.</li>
 </ul>
-<p><strong>gRPC</strong> (Google, 2016) is contract-first binary RPC over HTTP/2. You define your API in a <code>.proto</code> file, compile it to generate strongly-typed client and server code in any language, and communicate using Protocol Buffers (a compact binary serialization that&rsquo;s 3 - 10x smaller than equivalent JSON).</p>
+<p><strong>gRPC</strong> (Google, open-sourced 2015) is contract-first binary RPC over HTTP/2. You define your API in a <code>.proto</code> file, compile it to generate strongly-typed client and server code in any language, and communicate using Protocol Buffers (a compact binary serialization, typically a few times smaller than equivalent JSON).</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-protobuf" data-lang="protobuf"><span style="color:#66d9ef">service</span> UserService {<span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span>  <span style="color:#66d9ef">rpc</span> GetUser (GetUserRequest) <span style="color:#66d9ef">returns</span> (User);<span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span>  <span style="color:#66d9ef">rpc</span> ListUsers (ListUsersRequest) <span style="color:#66d9ef">returns</span> (stream User);<span style="color:#960050;background-color:#1e0010">
@@ -331,7 +335,7 @@ POST /updateOrderStatus
 </tbody>
 </table>
 <h2 id="cors-why-your-api-works-in-postman-but-fails-in-the-browser">CORS: Why Your API Works in Postman but Fails in the Browser</h2>
-<p>This is one of the most common API bugs developers encounter, and it confuses almost everyone the first time. The error message looks like a server failure, but the server is not involved. The browser is blocking the request before it even leaves the machine.</p>
+<p>This is one of the most common API bugs developers encounter, and it confuses almost everyone the first time. The error message looks like a server failure, but the server is usually working fine. The browser is the one refusing to hand the response to your code.</p>
 <h3 id="the-same-origin-policy">The Same-Origin Policy</h3>
 <p>Browsers enforce a security rule called the <strong>same-origin policy</strong>: a web page loaded from one origin can only make requests to the same origin. An &ldquo;origin&rdquo; is the combination of protocol, hostname, and port. These are all different origins:</p>
 <ul>
@@ -340,7 +344,7 @@ POST /updateOrderStatus
 <li><code>https://api.yourapp.com</code> (your production API)</li>
 <li><code>https://yourapp.com</code> (your production frontend)</li>
 </ul>
-<p>A JavaScript file served from <code>http://localhost:3000</code> cannot make a fetch request to <code>http://localhost:8000</code>. Even though both are on your own machine - the port is different, so the origin is different, and the browser blocks the request.</p>
+<p>A JavaScript file served from <code>http://localhost:3000</code> cannot read the response of a fetch to <code>http://localhost:8000</code>. Even though both are on your own machine - the port is different, so the origin is different, and the browser blocks it.</p>
 <p>Postman does not have this restriction because Postman is not a browser. It is a standalone application with no notion of &ldquo;the page&rsquo;s origin.&rdquo; It just makes HTTP requests. When your API works in Postman but fails in the browser, the server is behaving correctly - the browser is doing its job.</p>
 <h3 id="what-cors-is">What CORS Is</h3>
 <p><strong>CORS (Cross-Origin Resource Sharing)</strong> is the mechanism browsers use to allow servers to explicitly opt into cross-origin requests. The server signals, through HTTP response headers, which origins are allowed to read its responses.</p>
@@ -354,7 +358,7 @@ POST /updateOrderStatus
 <pre tabindex="0"><code>Access-Control-Allow-Origin: https://yourapp.com
 Access-Control-Allow-Credentials: true
 </code></pre><h3 id="the-preflight-request">The Preflight Request</h3>
-<p>For requests that might have side effects (non-GET methods, requests with custom headers, requests with JSON bodies), the browser sends a preliminary <strong>preflight</strong> OPTIONS request before the real request. The preflight asks: &ldquo;Is this request allowed?&rdquo;</p>
+<p>For requests that are not &ldquo;simple&rdquo; (methods other than GET, HEAD and POST, custom headers such as Authorization, or a Content-Type other than form data or plain text, which includes <code>application/json</code>), the browser sends a preliminary <strong>preflight</strong> OPTIONS request before the real request. The preflight asks: &ldquo;Is this request allowed?&rdquo;</p>
 <pre tabindex="0"><code>OPTIONS /api/users/42
 Origin: https://yourapp.com
 Access-Control-Request-Method: PUT
@@ -364,7 +368,7 @@ Access-Control-Request-Headers: Content-Type, Authorization
 Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS
 Access-Control-Allow-Headers: Content-Type, Authorization
 Access-Control-Max-Age: 86400
-</code></pre><p><code>Access-Control-Max-Age</code> tells the browser how many seconds to cache the preflight result. Without it, the browser sends a preflight before every non-simple request. With a long max-age (86400 = 24 hours), the browser only sends the preflight once per day per endpoint.</p>
+</code></pre><p><code>Access-Control-Max-Age</code> tells the browser how many seconds to cache the preflight result. Without it, the browser sends a preflight before every non-simple request. With a long max-age the browser reuses the answer, though browsers cap it: Firefox at 24 hours, Chrome at 2 hours, so 86400 effectively means 7200 in Chrome.</p>
 <h3 id="the-most-important-misconception">The Most Important Misconception</h3>
 <p>CORS is not a server-side security feature. It is a browser-side enforcement mechanism that the server signals. A malicious script running outside a browser bypasses CORS entirely - it just makes HTTP requests directly, like Postman does. CORS only protects against malicious JavaScript running inside a browser, where the browser enforces the policy.</p>
 <p>This means: configuring CORS does not protect your API from unauthorized access. It only controls which frontend origins can make requests from within a browser context. You still need authentication, authorization, rate limiting, and all your other security controls.</p>
@@ -403,7 +407,7 @@ GET /v2/users/42
 <p><strong>Header versioning</strong> - the &ldquo;proper REST&rdquo; approach:</p>
 <pre tabindex="0"><code>GET /users/42
 Accept: application/vnd.myapi.v2+json
-</code></pre><p>The URL stays stable; the requested version travels in the <code>Accept</code> header. This is technically more correct - the same resource is being requested, just in a different representation. The downside: impossible to test by typing a URL into a browser, not cache-friendly (CDNs generally cannot distinguish requests with different custom headers), and easy to forget to set in clients.</p>
+</code></pre><p>The URL stays stable; the requested version travels in the <code>Accept</code> header. This is technically more correct - the same resource is being requested, just in a different representation. The downside: impossible to test by typing a URL into a browser, not cache-friendly (caches need <code>Vary: Accept</code> to tell the versions apart, and many CDNs handle Vary poorly), and easy to forget to set in clients.</p>
 <p><strong>Query parameter versioning</strong> - a middle ground:</p>
 <pre tabindex="0"><code>GET /users/42?version=2
 </code></pre><p>Simple to add and test. The version is visible. The downside: it pollutes the URL namespace, and URL versioning is generally preferred for its clarity.</p>
@@ -426,7 +430,7 @@ Link: &lt;https://api.yourapp.com/v2/users&gt;; rel=&quot;successor-version&quot
 <p>The most common mistake: promising backwards compatibility, then breaking it anyway because maintaining multiple versions is expensive. The real solution is designing additive APIs that rarely need breaking changes - prefer adding new fields and new endpoints over modifying existing ones.</p>
 <hr>
 <h2 id="the-critique-restful-as-a-misnomer">The Critique: &ldquo;RESTful&rdquo; as a Misnomer</h2>
-<p>Fielding defined REST with five constraints. The most ignored one is HATEOAS - Hypermedia As The Engine Of Application State. In a true REST API, the response includes links to related actions:</p>
+<p>Fielding defined REST with six constraints: client-server, statelessness, cacheability, a uniform interface, a layered system, and optional code-on-demand. The most ignored part of the uniform interface is HATEOAS - Hypermedia As The Engine Of Application State. In a true REST API, the response includes links to related actions:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-json" data-lang="json">{
   <span style="color:#f92672">&#34;order&#34;</span>: {<span style="color:#f92672">&#34;id&#34;</span>: <span style="color:#ae81ff">9981</span>, <span style="color:#f92672">&#34;status&#34;</span>: <span style="color:#e6db74">&#34;shipped&#34;</span>},
   <span style="color:#f92672">&#34;_links&#34;</span>: {
