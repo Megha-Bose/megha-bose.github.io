@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -20,11 +23,11 @@
 
 <meta name="twitter:title" content="Search &amp; ElasticSearch - Indexing the World So It Can Be Found"/>
 <meta name="twitter:description" content="Helpful context:
- Databases &amp; Indexes - The Structures That Make Queries Fast    You type &ldquo;nearby pizza&rdquo; into Yelp. In under 100 milliseconds, you get twenty results - ranked by relevance, sorted partly by distance, filtered by whether they&rsquo;re open right now. Yelp has indexed over 8 million businesses. The query touched none of them directly; it touched a data structure specifically designed so that it never has to."/>
+ Databases &amp; Indexes - The Structures That Make Queries Fast    You type &ldquo;nearby pizza&rdquo; into Yelp. In under 100 milliseconds, you get twenty results - ranked by relevance, sorted partly by distance, filtered by whether they&rsquo;re open right now. Yelp has indexed millions of businesses. The query touched none of them directly; it touched a data structure specifically designed so that it never has to."/>
 
     <meta property="og:title" content="Search &amp; ElasticSearch - Indexing the World So It Can Be Found" />
 <meta property="og:description" content="Helpful context:
- Databases &amp; Indexes - The Structures That Make Queries Fast    You type &ldquo;nearby pizza&rdquo; into Yelp. In under 100 milliseconds, you get twenty results - ranked by relevance, sorted partly by distance, filtered by whether they&rsquo;re open right now. Yelp has indexed over 8 million businesses. The query touched none of them directly; it touched a data structure specifically designed so that it never has to." />
+ Databases &amp; Indexes - The Structures That Make Queries Fast    You type &ldquo;nearby pizza&rdquo; into Yelp. In under 100 milliseconds, you get twenty results - ranked by relevance, sorted partly by distance, filtered by whether they&rsquo;re open right now. Yelp has indexed millions of businesses. The query touched none of them directly; it touched a data structure specifically designed so that it never has to." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/search-elasticsearch-geo/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2024-09-15T00:00:00+00:00" />
@@ -164,7 +167,7 @@
 </li>
 </ul>
 <hr>
-<p>You type &ldquo;nearby pizza&rdquo; into Yelp. In under 100 milliseconds, you get twenty results - ranked by relevance, sorted partly by distance, filtered by whether they&rsquo;re open right now. Yelp has indexed over 8 million businesses. The query touched none of them directly; it touched a data structure specifically designed so that it never has to.</p>
+<p>You type &ldquo;nearby pizza&rdquo; into Yelp. In under 100 milliseconds, you get twenty results - ranked by relevance, sorted partly by distance, filtered by whether they&rsquo;re open right now. Yelp has indexed millions of businesses. The query touched none of them directly; it touched a data structure specifically designed so that it never has to.</p>
 <p>This is the inverted index, and it is the reason search engines exist as a separate category of infrastructure from relational databases.</p>
 <h2 id="why-not-just-use-a-database">Why Not Just Use a Database?</h2>
 <p>A SQL <code>LIKE '%pizza%'</code> query does a full table scan. With 8 million rows, each containing text fields of variable length, that is not a query that returns in 100ms without extraordinary hardware. And &ldquo;nearby&rdquo; makes it worse: finding the nearest N businesses requires computing distances to a large number of candidates.</p>
@@ -172,7 +175,7 @@
 <h2 id="the-inverted-index">The Inverted Index</h2>
 <p>The inverted index flips the data model. Instead of storing documents and scanning them at query time, the index maps each term to the list of documents containing it.</p>
 <p>When a document is indexed, it goes through an analyzer: the text is tokenized (split into words), lowercased, stop words are removed (&ldquo;the&rdquo;, &ldquo;a&rdquo;, &ldquo;through&rdquo;), and often stemmed (&ldquo;running&rdquo; → &ldquo;run&rdquo;). The result is a list of tokens. For each token, the document&rsquo;s ID is added to that token&rsquo;s posting list.</p>
-<p>A query for &ldquo;pizza&rdquo; returns the posting list for &ldquo;pizza&rdquo; - potentially millions of document IDs - instantly, as a hash lookup. A query for &ldquo;pizza restaurant&rdquo; intersects the posting list for &ldquo;pizza&rdquo; with the posting list for &ldquo;restaurant.&rdquo; Intersection of sorted posting lists is O(N) in the length of the shorter list.</p>
+<p>A query for &ldquo;pizza&rdquo; returns the posting list for &ldquo;pizza&rdquo; - potentially millions of document IDs - almost instantly, as a lookup in the term dictionary. A query for &ldquo;pizza restaurant&rdquo; intersects the posting list for &ldquo;pizza&rdquo; with the posting list for &ldquo;restaurant.&rdquo; Intersection of sorted posting lists is O(N) in the length of the shorter list.</p>
 <p>This is why Elasticsearch returns results in under 100ms across millions of documents when a SQL LIKE query on the same dataset would take minutes. The work happened at index time, not at query time.</p>
 <h2 id="relevance-tf-idf-and-bm25">Relevance: TF-IDF and BM25</h2>
 <p>Not all matches are equal. A restaurant review that mentions &ldquo;pizza&rdquo; twenty times is more relevant to a pizza query than a blog post that mentions pizza once in passing. Term Frequency captures this: the more times a term appears in a document, the more relevant the document is for that term.</p>
@@ -188,7 +191,8 @@
 <h2 id="geospatial-search-finding-nearby">Geospatial Search: Finding &ldquo;Nearby&rdquo;</h2>
 <h3 id="geohashing">Geohashing</h3>
 <p>A geohash encodes a latitude/longitude pair as a string where shared prefix means proximity. The longer the shared prefix, the closer the two locations. The string <code>u4pruydq</code> represents a small area in Paris; <code>u4pruy</code> is a larger area around it; <code>u4p</code> is a broad region. Searching within a geohash prefix finds all points in the corresponding geographic cell.</p>
-<p>Geohashing is how Uber, Lyft, and DoorDash match drivers to riders in real time. Every driver&rsquo;s location is indexed by their current geohash. A rider request computes the geohash of the pickup location and queries for drivers in neighboring geohash cells - which are found by shared prefix. The query is a string prefix scan, not a distance computation over every driver in the database.</p>
+<p>Ride-hailing and delivery companies use the same idea of bucketing locations into cells (Uber built its own hexagonal grid, H3, partly because hexagons have more uniform neighbours than geohash rectangles). Every driver&rsquo;s location is indexed by its current cell. A rider request computes the geohash of the pickup location and queries for drivers in neighboring geohash cells - which are found by shared prefix. The query is a string prefix scan, not a distance computation over every driver in the database.</p>
+<div class="sf" data-sf="player" data-src="/data/search-elasticsearch-geo/search.json"></div>
 <h3 id="elasticsearch-geo-queries">Elasticsearch Geo Queries</h3>
 <p>Elasticsearch supports several geo query types over <code>geo_point</code> fields:</p>
 <ul>
@@ -202,7 +206,7 @@
 <p>Elasticsearch handles the text search and geospatial filtering. Airbnb&rsquo;s ranking layer adds a learned ranking model on top: Elasticsearch returns the top N candidates (by combined text and geo score), and a separate ML service re-ranks them by the fuller feature set. The Elasticsearch query does the heavy lifting of eliminating irrelevant candidates from millions of listings; the ML model does the fine-grained ranking over a smaller set.</p>
 <p>This pattern - Elasticsearch for candidate retrieval, ML for re-ranking - is common across search-intensive products. Elasticsearch is good at &ldquo;find everything relevant&rdquo;; ML ranking is good at &ldquo;from the relevant set, order by expected utility.&rdquo;</p>
 <h2 id="aws-opensearch-vs-elasticsearch-vs-algolia">AWS OpenSearch vs Elasticsearch vs Algolia</h2>
-<p><strong>AWS OpenSearch</strong> is Amazon&rsquo;s fork of Elasticsearch (forked after Elastic changed the license from Apache 2.0). For AWS-native deployments, OpenSearch integrates natively with IAM, VPC, CloudWatch, and other AWS services. If you&rsquo;re already running on AWS and don&rsquo;t need Elasticsearch-specific features, OpenSearch is the pragmatic choice.</p>
+<p><strong>AWS OpenSearch</strong> is Amazon&rsquo;s fork of Elasticsearch (forked in 2021 after Elastic changed the license from Apache 2.0; Elastic added the open-source AGPL as an option again in 2024). For AWS-native deployments, OpenSearch integrates natively with IAM, VPC, CloudWatch, and other AWS services. If you&rsquo;re already running on AWS and don&rsquo;t need Elasticsearch-specific features, OpenSearch is the pragmatic choice.</p>
 <p><strong>Elasticsearch</strong> (self-managed or via Elastic Cloud) gives you the full Elastic Stack - Kibana for visualization, Logstash for ingestion pipelines, APM. If you need the complete observability ecosystem or are not AWS-bound, Elastic Cloud is competitive.</p>
 <p><strong>Algolia</strong> is not open source and is not self-hosted, but it is the simplest operational path. Algolia provides a managed search API with excellent developer experience, sub-10ms response times, and built-in relevance tuning. The tradeoff: it&rsquo;s expensive at scale and you have less control over the ranking model. For many product teams, the operational burden of running Elasticsearch clusters (shard sizing, heap tuning, cluster upgrades) makes Algolia&rsquo;s cost worth it.</p>
 <p><strong>Typesense</strong> is an open-source, self-hostable Algolia alternative. Simpler to operate than Elasticsearch, optimized for e-commerce and instant-search use cases, with built-in typo tolerance.</p>
@@ -219,12 +223,12 @@
 <p>Retrieval-Augmented Generation (RAG) systems - LLMs that retrieve relevant context from a corpus before generating answers - are the dominant driver of vector search adoption. Elasticsearch and OpenSearch both support hybrid sparse+dense search for RAG use cases.</p>
 <h2 id="what-not-to-use-elasticsearch-for">What Not to Use Elasticsearch For</h2>
 <p>Elasticsearch is a read-optimized search index. It is not a database. Common mistakes:</p>
-<p><strong>Using Elasticsearch as the primary store:</strong> Elasticsearch does not have ACID transactions. A document write that fails partway through leaves the document in an undefined state. Use a database as the source of truth; synchronize to Elasticsearch asynchronously.</p>
+<p><strong>Using Elasticsearch as the primary store:</strong> Elasticsearch does not have multi-document transactions: each single-document write is atomic, but there is no way to change several documents all-or-nothing, and historically it has been less careful about durability and recovery than a database. Use a database as the source of truth; synchronize to Elasticsearch asynchronously.</p>
 <p><strong>Relying on Elasticsearch for strong consistency:</strong> the 1-second refresh gap and eventual replication mean Elasticsearch is not appropriate for workloads that require reading your own writes immediately.</p>
 <p><strong>Running complex aggregations on large datasets:</strong> Elasticsearch aggregations (group by, sum, count) work, but they hold intermediate results in heap memory. Very large aggregations can cause JVM heap pressure and cluster instability. For analytics over large datasets, a proper OLAP system (BigQuery, Redshift, ClickHouse) is the right tool.</p>
 <h2 id="multi-region-search">Multi-Region Search</h2>
 <p>Running a globally distributed search cluster introduces consistency and latency tradeoffs. Elasticsearch&rsquo;s cross-cluster replication (CCR) replicates indices from a primary cluster to follower clusters in other regions. Reads in each region hit the local follower cluster (low latency); writes go to the primary cluster and are replicated asynchronously. This means follower clusters may lag the primary by seconds - acceptable for search, where the 1-second refresh gap already exists.</p>
-<p>For data sovereignty requirements - GDPR requires that EU user data stay in EU regions - the index architecture must be segmented by region. EU users' data lives in an EU cluster; US users' data lives in a US cluster. Queries that cross regions must either federate across clusters or be prohibited.</p>
+<p>For data sovereignty requirements - GDPR restricts moving EU personal data out of the EU, and many companies keep it in EU regions to stay clear - the index architecture may need to be segmented by region. EU users' data lives in an EU cluster; US users' data lives in a US cluster. Queries that cross regions must either federate across clusters or be prohibited.</p>
 <h2 id="future-outlook">Future Outlook</h2>
 <p>The trend is toward hybrid sparse+dense search as the default, with hardware acceleration (GPU inference for embedding generation) making vector search fast enough for sub-100ms latency at scale. Multimodal search - searching across text, images, and video together - is the next frontier for platforms like Pinterest and YouTube.</p>
 <p>For many product teams, managed vector databases (Pinecone, Weaviate Cloud) will replace self-managed Elasticsearch for pure semantic search use cases. Elasticsearch&rsquo;s strength - the combination of full-text, structured, and geo search with deep observability integration - keeps it relevant for the complex, multi-faceted search problems that most product search involves.</p>
@@ -257,8 +261,8 @@
 <tr>
 <td>Vector/semantic</td>
 <td>Good (HNSW)</td>
-<td>None</td>
-<td>Basic</td>
+<td>Yes (NeuralSearch)</td>
+<td>Yes</td>
 <td>Excellent</td>
 </tr>
 <tr>
