@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -174,18 +177,18 @@
 <h2 id="the-problem-vpcs-solve">The Problem VPCs Solve</h2>
 <p>In the early days of AWS, before VPCs existed (2006-2009), every EC2 instance went into a flat shared network. Your instances were on the same network as other customers' instances. The only isolation was security groups - firewall rules that controlled which traffic could reach your instances. There was no concept of a private network that only your resources could see.</p>
 <p>This was obviously inadequate for serious workloads. A database server and a web server should not be on the same network segment as machines belonging to strangers. The principle of least privilege - give each component access only to what it needs - requires a network topology where isolation is possible.</p>
-<p>VPCs, introduced in AWS in 2009 and the default mode of GCP from the start, give you a private network that is logically isolated from other customers' networks. The isolation is enforced by the cloud provider&rsquo;s networking infrastructure - your instances are physically on shared hardware, but the virtual network layer ensures that traffic from your VPC cannot reach another customer&rsquo;s VPC and vice versa.</p>
+<p>VPCs, introduced in AWS in 2009 (and the default for new AWS accounts since 2013), and the standard network type in GCP after its early &ldquo;legacy networks&rdquo;, give you a private network that is logically isolated from other customers' networks. The isolation is enforced by the cloud provider&rsquo;s networking infrastructure - your instances are physically on shared hardware, but the virtual network layer ensures that traffic from your VPC cannot reach another customer&rsquo;s VPC and vice versa.</p>
 <hr>
 <h2 id="ip-addresses-subnets-and-cidr">IP Addresses, Subnets, and CIDR</h2>
 <p>A VPC is defined by an <strong>IP address range</strong> in CIDR notation. CIDR (Classless Inter-Domain Routing) is a compact way to express a range of IP addresses. The notation <code>10.0.0.0/8</code> means: the network with IP address <code>10.0.0.0</code>, with a prefix length of 8 bits. The first 8 bits are fixed; the remaining 24 bits can vary. That is $2^{24} = 16{,}777{,}216$ addresses, from <code>10.0.0.0</code> to <code>10.255.255.255</code>.</p>
 <p>A <code>/16</code> gives you 65,536 addresses. A <code>/24</code> gives you 256. A <code>/28</code> gives you 16. In practice, VPCs are often defined as <code>/16</code> networks (large enough for substantial growth) and divided into subnets.</p>
-<p>A <strong>subnet</strong> is a sub-range of the VPC&rsquo;s address space, scoped to a single zone. If the VPC is <code>10.0.0.0/16</code>, you might create:</p>
+<p>A <strong>subnet</strong> is a sub-range of the VPC&rsquo;s address space. In AWS a subnet lives in one availability zone; in GCP a subnet spans a whole region, and a VPC is global. If the VPC is <code>10.0.0.0/16</code>, you might create:</p>
 <ul>
-<li>Subnet for us-central1-a: <code>10.0.1.0/24</code> (256 addresses)</li>
-<li>Subnet for us-central1-b: <code>10.0.2.0/24</code> (256 addresses)</li>
-<li>Subnet for us-central1-c: <code>10.0.3.0/24</code> (256 addresses)</li>
+<li>Subnet for public-facing resources: <code>10.0.1.0/24</code> (256 addresses)</li>
+<li>Subnet for application servers: <code>10.0.2.0/24</code> (256 addresses)</li>
+<li>Subnet for databases: <code>10.0.3.0/24</code> (256 addresses)</li>
 </ul>
-<p>Each VM placed in a zone gets an IP address from that zone&rsquo;s subnet. VMs in the same subnet can communicate directly. VMs in different subnets in the same VPC can communicate through the VPC&rsquo;s internal routing.</p>
+<p>Each VM gets an IP address from the subnet it is placed in. (The provider reserves a few addresses in every subnet - four in GCP, five in AWS - so a <code>/24</code> holds 251 or 252 machines, not 256.) VMs in the same subnet can communicate directly. VMs in different subnets in the same VPC can communicate through the VPC&rsquo;s internal routing.</p>
 <p>The key design decision is <strong>subnet purpose</strong>. It is common to separate:</p>
 <ul>
 <li>Public subnets for resources that need to be internet-accessible (load balancers, NAT gateways)</li>
@@ -195,13 +198,13 @@
 <hr>
 <h2 id="routing">Routing</h2>
 <p>Within a VPC, traffic between instances is routed by the cloud provider&rsquo;s virtual network fabric. You do not need to configure routing for intra-VPC traffic; it just works.</p>
-<p>Traffic to and from the internet is different. A <strong>route table</strong> defines where traffic goes based on its destination. Every subnet has a route table. The default route table has:</p>
+<p>Traffic to and from the internet is different. A <strong>route table</strong> defines where traffic goes based on its destination. In AWS, each subnet is associated with a route table; in GCP, routes belong to the VPC network and can be narrowed to instances by tag. The defaults include:</p>
 <ul>
 <li>A local route: traffic to any address in the VPC goes to the VPC&rsquo;s internal network</li>
 <li>An internet route (if the subnet is public): traffic to <code>0.0.0.0/0</code> (all other addresses) goes to the internet gateway</li>
 </ul>
 <p>Instances in public subnets have public IP addresses and can communicate directly with the internet. Instances in private subnets cannot be reached from the internet, but they also cannot reach the internet by default - they have no route to the internet gateway. This is usually intentional for databases, but application servers in private subnets still need to reach the internet: to download software updates, call external APIs, pull container images.</p>
-<p>The solution is a <strong>Cloud NAT (Network Address Translation) gateway</strong>. A NAT gateway sits in a public subnet and translates outbound traffic from private instances: the private instance sends a packet to <code>1.2.3.4</code>, the NAT gateway rewrites the source address to its own public IP, forwards the packet, receives the response, and forwards it back to the private instance. The internet sees only the NAT gateway&rsquo;s IP, not the private instance&rsquo;s. Inbound connections from the internet to the private instance are not possible - the NAT gateway does not maintain state for connections it did not initiate.</p>
+<p>The solution is <strong>NAT (Network Address Translation)</strong>. In AWS it is a NAT gateway placed in a public subnet; GCP&rsquo;s Cloud NAT is software-defined, configured per region on a Cloud Router, with no gateway machine in the data path. Either way it translates outbound traffic from private instances: the private instance sends a packet to <code>1.2.3.4</code>, the NAT gateway rewrites the source address to its own public IP, forwards the packet, receives the response, and forwards it back to the private instance. The internet sees only the NAT gateway&rsquo;s IP, not the private instance&rsquo;s. Inbound connections from the internet to the private instance are not possible - the NAT gateway does not maintain state for connections it did not initiate.</p>
 <hr>
 <h2 id="firewall-rules">Firewall Rules</h2>
 <p>VPC firewall rules control which traffic is allowed into and out of VM instances. They operate on the VPC level (not the subnet level) and apply to VMs based on <strong>network tags</strong> or <strong>service accounts</strong> rather than IP addresses.</p>
@@ -217,19 +220,20 @@
 <p>GCP&rsquo;s implicit default rules deny all ingress and allow all egress. If you have no rules, nothing can reach your instances from outside (including from the internet) and your instances can reach anything. You add allow rules to open specific ports to specific sources.</p>
 <p>The tag-based model is useful because it decouples firewall rules from IP addresses. IP addresses change when instances are replaced. Tags persist. A new web server that is tagged <code>webserver</code> automatically inherits the firewall rules for that tag, without needing a firewall rule update.</p>
 <hr>
+<div class="sf" data-sf="player" data-src="/data/cloud-networking-vpc/vpc.json"></div>
 <h2 id="vpc-peering">VPC Peering</h2>
 <p>By default, two VPCs cannot communicate with each other - even within the same account. If you want resources in VPC A to communicate with resources in VPC B (perhaps because different teams or environments live in different VPCs), you connect them with <strong>VPC peering</strong>.</p>
-<p>A VPC peering connection is a direct, private network connection between two VPCs. Traffic between peered VPCs travels over the cloud provider&rsquo;s private network backbone, not the public internet. Latency is low, and there are no data transfer costs for traffic within the same region (cross-region peering does incur costs).</p>
+<p>A VPC peering connection is a direct, private network connection between two VPCs. Traffic between peered VPCs travels over the cloud provider&rsquo;s private network backbone, not the public internet. Latency is low. Traffic is billed much like traffic inside a single VPC: free within a zone, charged across zones and across regions.</p>
 <p>The constraint: <strong>VPC peering is not transitive.</strong> If VPC A peers with VPC B, and VPC B peers with VPC C, VPC A cannot reach VPC C. You would need to also peer A with C. This becomes unwieldy with many VPCs.</p>
 <hr>
 <h2 id="shared-vpc">Shared VPC</h2>
-<p>GCP&rsquo;s <strong>Shared VPC</strong> (called Transit Gateway in AWS) addresses the scalability problem of peering. Instead of each team having its own VPC and peering them all together, one <strong>host project</strong> owns the VPC, and multiple <strong>service projects</strong> (owned by different teams) can use subnets in that VPC.</p>
+<p>GCP&rsquo;s <strong>Shared VPC</strong> (AWS&rsquo;s equivalent is VPC sharing through Resource Access Manager; AWS Transit Gateway is a different tool, a hub router connecting many VPCs) addresses the scalability problem of peering. Instead of each team having its own VPC and peering them all together, one <strong>host project</strong> owns the VPC, and multiple <strong>service projects</strong> (owned by different teams) can use subnets in that VPC.</p>
 <p>Resources in different service projects can communicate within the same Shared VPC without peering. Network administration is centralized - the platform team controls the network; individual teams deploy workloads but cannot modify the network configuration. This is the pattern large organizations use to enforce consistent network security policies across many teams without requiring them to manage networking themselves.</p>
 <hr>
 <h2 id="private-service-connect-and-private-google-access">Private Service Connect and Private Google Access</h2>
 <p>Your application running in a private subnet might need to access GCP services - Cloud Storage, BigQuery, Pub/Sub. By default, these services are accessible at public IP addresses. Traffic from a private instance would need to go through the internet to reach them.</p>
 <p><strong>Private Google Access</strong> enables private subnet instances to reach GCP APIs and services using internal IP addresses rather than routing through the internet. Enable it on the subnet, and instances in that subnet can access <code>storage.googleapis.com</code> over Google&rsquo;s internal network without a NAT gateway.</p>
-<p><strong>Private Service Connect</strong> goes further: it lets you create a private endpoint inside your VPC that represents a managed service (including third-party services). Instead of <code>storage.googleapis.com</code>, you reach Cloud Storage at <code>storage.my-project.internal</code> - an IP address inside your VPC. Traffic never traverses the public internet, and the endpoint can be locked down with firewall rules.</p>
+<p><strong>Private Service Connect</strong> goes further: it lets you create a private endpoint inside your VPC that represents a managed service (including third-party services). Instead of a public Google address, <code>storage.googleapis.com</code> (or an endpoint-specific name) resolves to an IP address inside your VPC. Traffic never traverses the public internet, and the endpoint can be locked down with firewall rules.</p>
 <hr>
 <h2 id="cloud-interconnect">Cloud Interconnect</h2>
 <p>For workloads where internet connectivity is inadequate - too much latency, bandwidth, or security risk - GCP offers direct physical connections.</p>
@@ -252,7 +256,7 @@
 </tr>
 <tr>
 <td>Subnet</td>
-<td>IP address range within a VPC, scoped to a zone</td>
+<td>IP address range within a VPC (per zone in AWS, per region in GCP)</td>
 </tr>
 <tr>
 <td>Route table</td>
