@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -211,8 +214,9 @@
 <li>Output <strong>composite</strong>.</li>
 <li>(Step 8): Output <strong>probably prime</strong>.</li>
 </ol>
+<div class="sf" data-sf="player" data-src="/data/primality-testing/millerrabin.json"></div>
 <p><strong>Why primes always pass.</strong> If $p$ is prime, then $(\mathbb{Z}/p\mathbb{Z})^\times$ has order $p-1 = 2^s d$. By Fermat, $a^{p-1} \equiv 1$. The sequence $a^d, a^{2d}, a^{4d}, \ldots, a^{2^s d}$ ends at 1. The first 1 must be preceded by $-1$ (since if $x^2 \equiv 1 \pmod p$ and $p$ is prime, then $p \mid (x-1)(x+1)$, so $x \equiv 1$ or $x \equiv -1$). So either $a^d \equiv 1$ or somewhere in the squaring sequence we hit $-1$. A prime always satisfies one of the two conditions.</p>
-<p><strong>Why the test rejects most composite witnesses.</strong> For a composite $n$ with no prime factor less than some threshold, at most $1/4$ of bases $a \in \{1, \ldots, n-1\}$ are non-witnesses (i.e., satisfy the strong pseudoprime condition despite $n$ being composite). This bound, due to Rabin (1980), is tight.</p>
+<p><strong>Why composites rarely pass.</strong> For every odd composite $n &gt; 9$, at most $1/4$ of bases $a \in \{1, \ldots, n-1\}$ are non-witnesses (i.e., satisfy the strong pseudoprime condition despite $n$ being composite). This bound, proved independently by Monier and Rabin (1980), is nearly attained by some composites, and for typical composites the fraction is far smaller.</p>
 <p><strong>Error probability with $k$ independent tests.</strong> Run Miller-Rabin with $k$ independent random bases. If $n$ is composite, each test catches it with probability at least $3/4$. The probability that all $k$ tests fail is at most $(1/4)^k = 4^{-k}$.</p>
 <p>For $k = 40$: error probability $\leq 4^{-40} = 2^{-80}$. For $k = 128$: $2^{-256}$. In practice, $k = 40$ is the standard.</p>
 <h3 id="comparison-with-fermat-test">Comparison with Fermat Test</h3>
@@ -226,7 +230,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Correctly rejects all primes</td>
+<td>Always accepts primes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
@@ -278,8 +282,8 @@
 <td>$\{2, 3, 5, 7, 11, 13, \allowbreak 17, 19, 23, 29, \allowbreak 31, 37, 41\}$</td>
 </tr>
 <tr>
-<td>$n &lt; 3.3 \times 10^{24}$</td>
-<td>13 bases above</td>
+<td>$n &lt; 1.8 \times 10^{19}$ (all 64-bit $n$)</td>
+<td>$\{2, 3, 5, 7, 11, 13, \allowbreak 17, 19, 23, 29, \allowbreak 31, 37\}$</td>
 </tr>
 </tbody>
 </table>
@@ -290,7 +294,7 @@
 <p><strong>Theorem (Agrawal-Kayal-Saxena, 2002).</strong> There is a deterministic polynomial-time algorithm for primality testing.</p>
 <p>Before AKS, primality testing was either probabilistic (Miller-Rabin) or relied on unproven assumptions (GRH). AKS settled the theoretical question: PRIMES is in P.</p>
 <p><strong>The AKS condition.</strong> The test is based on the identity: $n$ is prime if and only if $(x + a)^n \equiv x^n + a \pmod{n}$ in $\mathbb{Z}[x]/(x^r - 1)$ for appropriate $r$ and all $a$ in a certain range. For a composite, this polynomial identity fails for at least one such $a$.</p>
-<p><strong>Complexity.</strong> The original AKS paper proved $O((\log n)^{12})$. Subsequent improvements by Lenstra and Bernstein reduced this to $O((\log n)^{6+\varepsilon})$ under standard conjectures.</p>
+<p><strong>Complexity.</strong> The original AKS paper proved $\tilde O((\log n)^{12})$. Lenstra and Pomerance (2005) reduced this to $\tilde O((\log n)^6)$ unconditionally, and a conjecture of Agrawal&rsquo;s would bring it to $\tilde O((\log n)^3)$.</p>
 <p><strong>Practical status.</strong> AKS is a theoretical landmark. Practically, Miller-Rabin with 40 rounds is orders of magnitude faster, and the error probability $2^{-80}$ is so small that it is not a concern for any real application. No cryptographic library uses AKS in production.</p>
 <hr>
 <h2 id="prime-generation-in-practice">Prime Generation in Practice</h2>
@@ -305,7 +309,7 @@
 <p><strong>How many trials?</strong> By the Prime Number Theorem, the density of primes near $x$ is approximately $1 / \ln x$. For a random $k$-bit number, $x \approx 2^k$ and $\ln x \approx k \ln 2 \approx 0.693k$. Expected number of candidates to test: approximately $0.693k / 2 \approx 0.35k$ (dividing by 2 because we only test odd numbers).</p>
 <p>For a 1024-bit prime: roughly $0.35 \times 1024 \approx 356$ candidates expected. For 2048-bit: roughly 712.</p>
 <p><strong>Each Miller-Rabin test.</strong> $O(\log n)$ modular multiplications, each costing $O(k^2)$ bit operations. Total per candidate: $O(k^3)$ bit operations. For $k = 2048$ and 40 bases, each test involves $40 \times 2048 \approx 80,000$ multiplications of 2048-bit numbers. Modern hardware handles this in milliseconds.</p>
-<p><strong>Total cost.</strong> For a 2048-bit prime: roughly $712 \times 40$ rounds of modular squaring and multiplication. Milliseconds on modern hardware.</p>
+<p><strong>Total cost.</strong> Most of the 712 candidates never reach Miller-Rabin: trial division by the odd primes up to $10^4$ removes about 88% of odd numbers (by Mertens' theorem the survivors are roughly $2e^{-\gamma}/\ln 10^4 \approx 12%$). Of the roughly 85 that survive, almost every composite fails its first Miller-Rabin round, so the full 40 rounds run essentially once, on the prime itself. Real libraries take tens to hundreds of milliseconds for a 2048-bit prime, dominated by those single rounds on composites.</p>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>
@@ -351,7 +355,7 @@
 <td>AKS</td>
 <td>Yes</td>
 <td>None</td>
-<td>$O((\log n)^{6+\varepsilon})$</td>
+<td>$\tilde O((\log n)^6)$</td>
 <td>Theoretical; not used in production</td>
 </tr>
 </tbody>
