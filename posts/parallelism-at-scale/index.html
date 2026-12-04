@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -20,13 +23,11 @@
 
 <meta name="twitter:title" content="Parallelism at Scale - More Machines, More Coordination Problems"/>
 <meta name="twitter:description" content="Helpful context:
- Real-Time Systems - When Missing a Deadline Is a Bug  GPU vs TPU - Different Bets on the Shape of Computation    Count Every Word in Wikipedia Here is a concrete problem. Wikipedia is roughly 22 GB of text. You need to count the frequency of every word. You have 2 hours and 1,000 machines. How do you split the work?
-The naive answer - read the whole thing on one machine - takes several hours even with fast I/O, and one machine doesn&rsquo;t have 2 hours."/>
+ Real-Time Systems - When Missing a Deadline Is a Bug  GPU vs TPU - Different Bets on the Shape of Computation    Count Every Word in Wikipedia Here is a concrete problem. You need to count the frequency of every word on the web - a crawl of a few hundred terabytes of text. (Wikipedia alone is too small to be interesting: its English article dump is about 22 GB compressed, and one machine counts its words in well under an hour."/>
 
     <meta property="og:title" content="Parallelism at Scale - More Machines, More Coordination Problems" />
 <meta property="og:description" content="Helpful context:
- Real-Time Systems - When Missing a Deadline Is a Bug  GPU vs TPU - Different Bets on the Shape of Computation    Count Every Word in Wikipedia Here is a concrete problem. Wikipedia is roughly 22 GB of text. You need to count the frequency of every word. You have 2 hours and 1,000 machines. How do you split the work?
-The naive answer - read the whole thing on one machine - takes several hours even with fast I/O, and one machine doesn&rsquo;t have 2 hours." />
+ Real-Time Systems - When Missing a Deadline Is a Bug  GPU vs TPU - Different Bets on the Shape of Computation    Count Every Word in Wikipedia Here is a concrete problem. You need to count the frequency of every word on the web - a crawl of a few hundred terabytes of text. (Wikipedia alone is too small to be interesting: its English article dump is about 22 GB compressed, and one machine counts its words in well under an hour." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/parallelism-at-scale/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2024-09-15T00:00:00+00:00" />
@@ -169,8 +170,8 @@ The naive answer - read the whole thing on one machine - takes several hours eve
 </ul>
 <hr>
 <h2 id="count-every-word-in-wikipedia">Count Every Word in Wikipedia</h2>
-<p>Here is a concrete problem. Wikipedia is roughly 22 GB of text. You need to count the frequency of every word. You have 2 hours and 1,000 machines. How do you split the work?</p>
-<p>The naive answer - read the whole thing on one machine - takes several hours even with fast I/O, and one machine doesn&rsquo;t have 2 hours. You need to parallelize. But parallelizing isn&rsquo;t free: if each machine counts words independently and reports results, you have 1,000 partial counts that still need to be combined. How do you merge them? Who coordinates the merge? What happens if three machines crash midway?</p>
+<p>Here is a concrete problem. You need to count the frequency of every word on the web - a crawl of a few hundred terabytes of text. (Wikipedia alone is too small to be interesting: its English article dump is about 22 GB compressed, and one machine counts its words in well under an hour.) You have 2 hours and 1,000 machines. How do you split the work?</p>
+<p>The naive answer - read the whole thing on one machine - would take weeks just to read the data from disk. You need to parallelize. But parallelizing isn&rsquo;t free: if each machine counts words independently and reports results, you have 1,000 partial counts that still need to be combined. How do you merge them? Who coordinates the merge? What happens if three machines crash midway?</p>
 <p>This problem - how to apply computation to data that is too large to fit on one machine, reliably, at scale - is the fundamental problem of distributed computing. Google&rsquo;s 2004 MapReduce paper was the first widely adopted answer. Everything since is a variation on the same theme.</p>
 <h2 id="the-mapreduce-insight">The MapReduce Insight</h2>
 <p>The Google MapReduce paper (Dean and Ghemawat, 2004) made a specific observation: a huge fraction of large-scale data processing can be decomposed into two operations.</p>
@@ -194,7 +195,7 @@ The naive answer - read the whole thing on one machine - takes several hours eve
 <p>The shuffle is the most expensive operation in distributed data processing, and understanding why is essential for diagnosing performance problems.</p>
 <p>After the map phase, intermediate data exists on each mapper&rsquo;s local disk. The reduce phase needs all pairs with the same key on the same machine. This requires network transfer of potentially all intermediate data. If your mappers produce 1 TB of intermediate data and you have 1,000 reducers, each reducer pulls 1 GB over the network on average.</p>
 <p>The fundamental problem: <strong>network is the bottleneck</strong>. A typical cluster has 10 - 25 Gbps per node, but the aggregate shuffle traffic across all nodes can saturate the network fabric. A cross-datacenter shuffle is worse by orders of magnitude - which is why distributed compute jobs should almost never span availability zones, let alone regions.</p>
-<p><strong>Data skew</strong> makes the shuffle catastrophic. If 30% of your records have <code>key = &quot;USA&quot;</code> and each unique key goes to one reducer, the USA reducer gets 300x more data than average. The entire job waits for that one reducer. This is called the straggler problem. Solutions include salting (append a random suffix to hot keys and split the reduce), pre-aggregation in the map phase (reduce locally before shuffling), and manual repartitioning.</p>
+<p><strong>Data skew</strong> makes the shuffle catastrophic. If 30% of your records have <code>key = &quot;USA&quot;</code> and each unique key goes to one reducer, then with 1,000 reducers the USA reducer gets 300x more data than average. The entire job waits for that one reducer. This is called the straggler problem. Solutions include salting (append a random suffix to hot keys and split the reduce), pre-aggregation in the map phase (reduce locally before shuffling), and manual repartitioning.</p>
 <p>In Spark specifically, the shuffle partition count (<code>spark.sql.shuffle.partitions</code>, defaulting to 200) is one of the most important tuning parameters. Too few partitions: each is large and the shuffle is slow. Too many partitions: overhead from task scheduling and small file problems. The right value depends on your data volume and cluster size, and getting it wrong by a factor of 10 in either direction can make a job run 5x slower.</p>
 <h2 id="data-parallelism-vs-task-parallelism">Data Parallelism vs. Task Parallelism</h2>
 <p><strong>Data parallelism</strong> applies the same operation to different chunks of data simultaneously. Word count is data parallelism: the map function is identical on every machine; only the data differs. This is also how distributed ML training works: each GPU processes a different batch, all running the same forward-backward pass. Workers rarely need to coordinate.</p>
@@ -203,6 +204,7 @@ The naive answer - read the whole thing on one machine - takes several hours eve
 <p><strong>Embarrassingly parallel</strong> workloads - where workers never need to coordinate - scale linearly. Each additional machine adds proportional capacity. Rendering frames in a movie is embarrassingly parallel. Amdahl&rsquo;s Law captures the fundamental limit: if a fraction $p$ of the computation is parallelizable, the maximum speedup across $n$ workers is:</p>
 <p>$$S(n) \leq \frac{1}{(1 - p) + \frac{p}{n}}$$</p>
 <p>If 10% of the computation is sequential, the maximum possible speedup is 10x, regardless of how many machines you add. The sequential fraction is the ceiling. Most real distributed systems have a sequential fraction somewhere between 5% and 20%, which puts their practical scaling ceiling between 5x and 20x - sobering when you&rsquo;re provisioning 100-node clusters.</p>
+<div class="sf" data-sf="player" data-src="/data/parallelism-at-scale/amdahl.json"></div>
 <h2 id="cloud-managed-distributed-computing">Cloud-Managed Distributed Computing</h2>
 <p>Running your own Hadoop or Spark cluster is operational work that most teams don&rsquo;t need to do. The cloud providers offer managed equivalents that remove the cluster management burden while retaining the programming model.</p>
 <p><strong>AWS EMR</strong> (Elastic MapReduce) runs managed Spark, Hive, and Hadoop clusters on EC2. You specify the instance types and count; EMR handles cluster bootstrapping, configuration, and HDFS or S3-backed storage. Spot instances (unused EC2 capacity available at 60-90% discount) are commonly used for EMR workloads because jobs can be checkpointed and restarted. EMR Serverless removes even the cluster provisioning step: you submit a Spark job and the service handles capacity automatically.</p>
@@ -222,7 +224,7 @@ The naive answer - read the whole thing on one machine - takes several hours eve
 <p><strong>Small file problems</strong> are the inverse of skew. If your upstream data is stored as millions of tiny files in S3, each Spark task processes one file, and the task overhead dominates the compute time. Coalescing upstream data (combining small files into larger ones before processing) is often the most impactful optimization.</p>
 <p><strong>Structured Streaming</strong> extends Spark&rsquo;s batch model to streaming data. A streaming query processes micro-batches of data from Kafka or Kinesis and maintains state across batches. The state management (for windowed aggregations, for example) is sophisticated, but watermarking semantics for late data are subtle and easy to get wrong.</p>
 <h2 id="ray-the-python-native-alternative">Ray: The Python-Native Alternative</h2>
-<p><strong>Ray</strong> is the most significant alternative to Spark for ML workloads, developed at the same UC Berkeley AMPLab that produced Spark. Where Spark&rsquo;s origins are in the JVM big-data world, Ray is Python-native from the start.</p>
+<p><strong>Ray</strong> is the most significant alternative to Spark for ML workloads, developed at UC Berkeley&rsquo;s RISELab, the successor to the AMPLab that produced Spark. Where Spark&rsquo;s origins are in the JVM big-data world, Ray is Python-native from the start.</p>
 <p>The core model: a <code>@ray.remote</code> decorator turns a Python function into a distributed task, and a <code>@ray.remote</code> class into an actor with persistent state. Ray&rsquo;s scheduler handles placement, fault tolerance, and memory management across the cluster.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> ray
 
