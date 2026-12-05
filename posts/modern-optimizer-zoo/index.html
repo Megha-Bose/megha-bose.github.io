@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -161,7 +164,7 @@ And yet, nobody uses this algorithm to train modern neural networks." />
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          22 min read
+          23 min read
         </div>
       </div>
     </header>
@@ -199,23 +202,23 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p>$$\mathbf{x}_{t+1} = \mathbf{x}_t - \alpha \hat{\nabla} f(\mathbf{x}_t).$$</p>
 <p>The update is cheap: $O(B)$ instead of $O(n)$ gradient evaluations. With $B = 256$ and $n = 10^8$, each step is roughly $4 \times 10^5$ times cheaper than a full-batch step. This enables orders of magnitude more steps per unit wall-clock time, and empirically, many cheap noisy steps converge faster than few expensive exact steps.</p>
 <p><strong>Convergence of SGD.</strong> The mini-batch gradient is an unbiased estimate of the true gradient: $\mathbb{E}[\hat{\nabla} f(\mathbf{x})] = \nabla f(\mathbf{x})$. On average, each step moves in the right direction. The noise adds variance around the correct mean.</p>
-<p>With a constant learning rate, SGD does not converge to the exact minimum but oscillates in a neighborhood. The radius of oscillation is proportional to $\alpha$ times the gradient noise. With a decaying learning rate schedule $\alpha_t \to 0$ satisfying $\sum_t \alpha_t = \infty$ and $\sum_t \alpha_t^2 &lt; \infty$ (e.g., $\alpha_t = c/\sqrt{t}$), SGD converges almost surely for convex objectives.</p>
+<p>With a constant learning rate, SGD does not converge to the exact minimum but oscillates in a neighborhood. The radius of oscillation is proportional to $\alpha$ times the gradient noise. With a decaying learning rate schedule $\alpha_t \to 0$ satisfying $\sum_t \alpha_t = \infty$ and $\sum_t \alpha_t^2 &lt; \infty$ (e.g., $\alpha_t = c/t$; the popular $c/\sqrt{t}$ violates the second condition, though with iterate averaging it still gives the optimal rate for convex problems), SGD converges almost surely for convex objectives.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> If the gradient estimate is noisy, how does SGD make reliable progress? The gradient could point in the wrong direction.</p>
 <p>For a single step: the gradient estimate could indeed point in a bad direction, especially with small batch sizes. But in expectation, it points correctly. Over many steps, the noise averages out (random directions cancel), and the signal (the true gradient direction) accumulates. This is the law of large numbers applied to the sequence of gradient estimates.</p>
 <p>More precisely: define the gradient noise as $\xi_t = \hat{\nabla} f(\mathbf{x}_t) - \nabla f(\mathbf{x}_t)$. This has mean zero and bounded variance (under standard assumptions). The SGD iterate satisfies the same descent lemma as gradient descent, plus a noise term that averages to zero. When the learning rate decays, the noise term vanishes, and convergence follows.</p>
 </blockquote>
 <p><strong>The noise as a feature.</strong> SGD noise does more than average away. It actively helps in one important way: it prevents the optimizer from settling into sharp, narrow minima. A sharp minimum is one where the loss increases rapidly in some direction - a tall thin valley. The noise in SGD steps has enough variance to &ldquo;kick&rdquo; the optimizer out of these tall thin valleys, preferentially leaving it in wide, flat minima.</p>
-<p>Flat minima generalize better. Intuitively: a flat minimum is one where small perturbations to the weights change the loss only slightly. A sharp minimum is sensitive to perturbations. Since test data is always somewhat different from training data (distribution shift), the model evaluated on test data is, in a sense, a perturbed version of the model at training. Flat minima degrade gracefully; sharp minima can fail catastrophically.</p>
+<p>Flat minima tend to generalize better - a widely observed but debated claim, since sharpness depends on how the network is parameterized (Dinh et al., 2017). Intuitively: a flat minimum is one where small perturbations to the weights change the loss only slightly. A sharp minimum is sensitive to perturbations. Since test data is always somewhat different from training data (distribution shift), the model evaluated on test data is, in a sense, a perturbed version of the model at training. Flat minima degrade gracefully; sharp minima can fail catastrophically.</p>
 <p>This is one reason SGD with momentum sometimes generalizes better than adaptive methods like Adam on image classification benchmarks, despite Adam converging to lower training loss faster.</p>
 <hr>
 <h2 id="section-3-momentum">Section 3: Momentum</h2>
 <p>SGD with a constant learning rate makes slow progress through ravines. A ravine is an elongated valley: the loss decreases steeply in one direction (the walls of the ravine) but very gently in another (the floor, pointing toward the minimum). In the steep direction, large gradients cause oscillations - the step overshoots, the gradient reverses, the next step overshoots back. In the gentle direction, small gradients mean slow progress.</p>
 <p>The cumulative effect: much of the gradient computation is wasted on the oscillating direction, and progress toward the minimum is slow.</p>
-<p>Momentum adds a velocity to the optimizer. Instead of using only the current gradient, the update accumulates an exponentially weighted moving average of past gradients:</p>
-<p>$$\mathbf{v}_t = \beta \mathbf{v}_{t-1} + (1-\beta)\nabla f(\mathbf{x}_t),$$</p>
+<p>Momentum adds a velocity to the optimizer. Instead of using only the current gradient, the update accumulates a decaying sum of past gradients (the &ldquo;heavy ball&rdquo; form, as in PyTorch&rsquo;s SGD):</p>
+<p>$$\mathbf{v}_t = \beta \mathbf{v}_{t-1} + \nabla f(\mathbf{x}_t),$$</p>
 <p>$$\mathbf{x}_{t+1} = \mathbf{x}_t - \alpha \mathbf{v}_t.$$</p>
-<p>The hyperparameter $\beta \in [0, 1)$ controls the memory length. With $\beta = 0$, $\mathbf{v_t} = \nabla f(\mathbf{x_t})$ - no memory, just the current gradient. With $\beta = 0.9$, the velocity is an exponentially decaying average of approximately $1/(1-0.9) = 10$ past gradients.</p>
+<p>The hyperparameter $\beta \in [0, 1)$ controls the memory length. With $\beta = 0$, $\mathbf{v_t} = \nabla f(\mathbf{x_t})$ - no memory, just the current gradient. With $\beta = 0.9$, the velocity is an exponentially decaying sum over approximately $1/(1-0.9) = 10$ past gradients. (Some texts write $(1-\beta)\nabla f$ instead, making $\mathbf{v}$ an average; that only rescales the learning rate by $1/(1-\beta)$.)</p>
 <p><strong>Why momentum helps in ravines.</strong></p>
 <p>In the oscillating direction (the ravine walls): the gradient alternates sign each step - positive, then negative, then positive. The velocity in this direction is:</p>
 <p>$$v = g - \beta g + \beta^2 g - \cdots \approx \frac{g}{1 + \beta}.$$</p>
@@ -228,12 +231,13 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <h2 id="section-4-nesterov-momentum">Section 4: Nesterov Momentum</h2>
 <p>Nesterov&rsquo;s modification looks small - computing the gradient at a &ldquo;lookahead&rdquo; position instead of the current position - but it has meaningful consequences.</p>
 <p><strong>Standard momentum:</strong> compute gradient at current position $\mathbf{x_t}$, then update.</p>
-<p><strong>Nesterov momentum:</strong> compute gradient at the anticipated position $\mathbf{x_t} - \beta\mathbf{v_{t-1}}$ (where the current velocity would take you), then correct:</p>
-<p>$$\mathbf{v}_t = \beta \mathbf{v}_{t-1} + (1-\beta)\nabla f(\mathbf{x}_t - \beta\mathbf{v}_{t-1}),$$</p>
+<p><strong>Nesterov momentum:</strong> compute gradient at the anticipated position $\mathbf{x_t} - \alpha\beta\mathbf{v_{t-1}}$ (where the current velocity would take you), then correct:</p>
+<p>$$\mathbf{v}_t = \beta \mathbf{v}_{t-1} + \nabla f(\mathbf{x}_t - \alpha\beta\mathbf{v}_{t-1}),$$</p>
 <p>$$\mathbf{x}_{t+1} = \mathbf{x}_t - \alpha \mathbf{v}_t.$$</p>
 <p><strong>Physical intuition.</strong> Standard momentum is like a ball that first looks at where it is now, then commits to its velocity. Nesterov momentum is like a ball that projects where its current velocity will take it, looks at the gradient there, and incorporates that information before committing. If the lookahead position is on the downslope of a hill that standard momentum is about to overshoot, Nesterov can see this and slow down in advance.</p>
 <p><strong>Theoretical consequence.</strong> For smooth convex objectives, Nesterov momentum achieves $O(1/t^2)$ convergence - the same as Nesterov accelerated gradient descent from the previous post. Standard gradient descent with momentum achieves only $O(1/t)$. The Nesterov modification is what creates the acceleration.</p>
 <p>In practice, for deep learning, the difference between standard and Nesterov momentum is often small. Nesterov is used in some frameworks as the default (e.g., it is the <code>nesterov=True</code> option in PyTorch&rsquo;s SGD). The theoretical advantage matters more for convex problems than for the non-convex neural network case.</p>
+<div class="sf" data-sf="player" data-src="/data/modern-optimizer-zoo/race.json"></div>
 <hr>
 <h2 id="section-5-adagrad">Section 5: AdaGrad</h2>
 <p>Momentum addresses the speed and oscillation problems but not the heterogeneous gradient problem. Every coordinate still uses the same learning rate $\alpha$.</p>
@@ -281,9 +285,10 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p>At initialization, $m_0 = 0$ and $v_0 = 0$. After the first step with gradient $g_1$:</p>
 <p>$m_1 = \beta_1 \cdot 0 + (1-\beta_1) g_1 = (1-\beta_1) g_1$.</p>
 <p>But the true first moment (the mean of all gradients so far, which is just $g_1$) is $g_1$. The estimate $m_1 = (1-\beta_1) g_1 = 0.1 g_1$ is biased toward zero by a factor of $(1-\beta_1) = 0.1$. Similarly for the second moment.</p>
-<p>Dividing by $(1-\beta_1^t)$ corrects this. At $t = 1$: $\hat{m}_1 = m_1/(1-\beta_1) = g_1$. At $t = 10$: $\beta_1^{10} = 0.9^{10} \approx 0.35$, so the correction factor is $1/0.65 \approx 1.54$ - still significant. At $t = 100$: $\beta_1^{100} = 0.9^{100} \approx 2.7 \times 10^{-5}$, the correction is negligible.</p>
-<p>The bias correction matters most in the early steps of training, when the moving averages have not yet accumulated enough history to be accurate. Without it, Adam takes very small steps at the start, even if the true gradient is large - poor behavior in the critical early phase.</p>
+<p>Dividing by $(1-\beta_1^t)$ corrects this. At $t = 1$: $\hat{m}_1 = m_1/(1-\beta_1) = g_1$. At $t = 10$: $\beta_1^{10} = 0.9^{10} \approx 0.35$, so the correction factor is $1/0.65 \approx 1.54$ - still significant. At $t = 100$: $\beta_1^{100} = 0.9^{100} \approx 2.7 \times 10^{-5}$, the correction is negligible. The second moment needs correction for much longer, since $\beta_2 = 0.999$ forgets 100 times more slowly.</p>
+<p>The two biases do not cancel. Without correction, the first update is $\frac{(1-\beta_1)g}{\sqrt{1-\beta_2},|g|} \approx 3.16$ times the intended step: the denominator is shrunk more than the numerator. Uncorrected Adam takes steps that are too <em>large</em> at the start - and since the first moment catches up long before the second, they grow to about 6.6 times the intended size, around step 12, before shrinking - exactly when the model is most fragile.</p>
 </blockquote>
+<div class="sf" data-sf="player" data-src="/data/modern-optimizer-zoo/biascorr.json"></div>
 <p><strong>Why Adam works across diverse problems.</strong></p>
 <p>The effective update per parameter is:</p>
 <p>$$\Delta x_j = \alpha \frac{\hat{m}_{t,j}}{\sqrt{\hat{v}_{t,j}} + \epsilon}.$$</p>
@@ -302,13 +307,15 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p>For large language models - where proper regularization is critical for generalization - this distinction matters substantially. The GPT, BERT, and most modern transformer models are trained with AdamW, not Adam. The decoupled weight decay is not a minor detail; it is part of the recipe.</p>
 <hr>
 <h2 id="section-9-muon---matrix-level-optimization">Section 9: Muon - Matrix-Level Optimization</h2>
-<p>AdamW adapts learning rates per scalar parameter, treating each weight independently. Muon (Moore-Penrose Orthogonal Update Newton) treats each weight matrix as a single object and updates it via a matrix-level operation.</p>
+<p>AdamW adapts learning rates per scalar parameter, treating each weight independently. Muon (&ldquo;MomentUm Orthogonalized by Newton-Schulz&rdquo;, Keller Jordan, 2024) treats each weight matrix as a single object and updates it via a matrix-level operation.</p>
 <p>The key operation is the Newton-Schulz iteration, which approximates the matrix sign function. For a gradient matrix $G$, define the update:</p>
 <p>$$W_{t+1} = W_t - \eta \cdot \text{NS}(G_t)$$</p>
-<p>where $\text{NS}(G)$ iteratively applies $X \leftarrow 1.5X - 0.5 X X^T X$ until convergence. This has the effect of orthogonalizing the gradient - replacing $G$ with a matrix that has the same singular vectors but uniform singular values. Geometrically, Muon takes steps in the direction of the gradient but removes the scale distortion from large vs small singular values.</p>
-<p><strong>Why this helps.</strong> AdamW&rsquo;s per-parameter adaptivity can create an axis-aligned bias - it preferentially updates parameters along coordinate axes, suppressing updates in directions that individual parameters don&rsquo;t vary much. Muon&rsquo;s matrix-level normalization removes this bias, allowing the optimizer to explore directions that AdamW would suppress. Empirically, Muon is more sample-efficient than AdamW at large batch sizes, where AdamW&rsquo;s gradient variance reduction becomes less important.</p>
+<p>where $G_t$ is the momentum-averaged gradient and $\text{NS}(G)$ normalizes $G$ and then applies a few Newton-Schulz iterations. The classic cubic iteration is $X \leftarrow 1.5X - 0.5 X X^T X$; Muon uses a tuned quintic, $X \leftarrow aX + b(XX^T)X + c(XX^T)^2X$, for just 5 steps, which converges only roughly but fast. This has the effect of orthogonalizing the gradient - replacing $G = U\Sigma V^T$ with approximately $UV^T$: the same singular vectors, with all singular values near 1.</p>
+<div class="sf" data-sf="player" data-src="/data/modern-optimizer-zoo/muon.json"></div>
+ Geometrically, Muon takes steps in the direction of the gradient but removes the scale distortion from large vs small singular values.
+<p><strong>Why this helps.</strong> AdamW&rsquo;s per-parameter adaptivity can create an axis-aligned bias - it preferentially updates parameters along coordinate axes, suppressing updates in directions that individual parameters don&rsquo;t vary much. Muon&rsquo;s matrix-level normalization removes this bias, allowing the optimizer to explore directions that AdamW would suppress. Empirically, Muon has reached the same loss as AdamW with noticeably less compute in language-model training, first in speedrun benchmarks and then at scale (Moonshot AI reported about 2× compute efficiency in 2025).</p>
 <p><strong>Practical implementation.</strong> Muon requires access to the full gradient matrix before the optimizer step, which conflicts with FSDP&rsquo;s sharded gradient representation. Two approaches: (1) all-to-all collectives that temporarily reassemble full gradient matrices on each rank, apply Muon, then re-shard; (2) overlapping round-robin where each rank owns a subset of matrices. The all-to-all approach requires fewer collectives and scales better.</p>
-<p><strong>Hybrid Muon.</strong> Several frontier models (Arcee&rsquo;s Trinity Large) use Muon for hidden layers only, keeping AdamW for embeddings and the output projection. Embeddings benefit from per-parameter adaptivity (different tokens have very different update frequencies). Hidden layers capture more benefit from Muon&rsquo;s matrix-level structure awareness.</p>
+<p><strong>Hybrid Muon.</strong> In practice Muon is always used for the hidden-layer matrices only, with AdamW for embeddings, the output projection and scalar parameters; Moonshot&rsquo;s Kimi K2 was trained this way with a Muon variant called MuonClip. Embeddings benefit from per-parameter adaptivity (different tokens have very different update frequencies). Hidden layers capture more benefit from Muon&rsquo;s matrix-level structure awareness.</p>
 <hr>
 <h2 id="section-10-learning-rate-schedules">Section 10: Learning Rate Schedules</h2>
 <p>The learning rate $\alpha$ is not a static choice. Different phases of training call for different values.</p>
@@ -320,12 +327,12 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p>Cosine annealing is preferred over step decay (sudden drops) or linear decay because it is smooth, has no discontinuities, and automatically tapers to near-zero at the end of training, allowing fine-grained convergence. It is the default schedule for most large-scale training runs.</p>
 <p><strong>Warmup-Stable-Decay (WSD).</strong> Cosine annealing requires knowing the total training duration upfront - the decay phase is tied to the end of training. WSD decouples them: a warmup phase (1-5% of steps), a stable phase at peak learning rate, then a short decay phase (10-20% of steps) at the very end. This is more flexible: you can extend training by extending the stable phase without changing the decay schedule.</p>
 <p>WSD tends to underperform cosine annealing during the stable phase (when the learning rate is constant, not decaying), but once it enters decay, it catches up rapidly and matches cosine annealing performance by the end. The practical advantage: if you&rsquo;re running ablations at multiple token budgets, you only need to retrain the short decay phase for each budget, not the entire run.</p>
-<p><strong>Multi-step schedule.</strong> Discrete learning rate drops (e.g., divide by 10 at 80% and 90% of training). DeepSeek-V3 combined cosine annealing within stages with sharp drops between stages. Simpler to implement than WSD but less smooth.</p>
+<p><strong>Multi-step schedule.</strong> Discrete learning rate drops (e.g., cut the rate at 80% and 90% of training). DeepSeek LLM (2024) used exactly this kind of multi-step schedule, partly because it lets a run be extended by reusing the first stage. Simpler to implement than WSD but less smooth.</p>
 <p><strong>Batch size warmup.</strong> Start training with a small batch size and gradually increase it. Early in training, the model makes large updates and benefits from the regularization effect of noisy small-batch gradients. As training stabilizes, larger batches provide more efficient gradient estimates. The critical batch size (below which reducing batch size doesn&rsquo;t help) grows throughout training. Batch warmup exploits this: small batches early, large batches late, matching the evolving critical batch size.</p>
 <p><strong>Reduce on plateau.</strong> Monitor a validation metric. When it stops improving for $k$ consecutive evaluations, multiply the learning rate by a factor (typically $0.1$). This is adaptive: training proceeds at a high learning rate while progress is fast, and automatically slows when progress stalls. Common in computer vision training (ResNet on ImageNet often uses 3 decays of $\times 0.1$).</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> The learning rate is described as a single number, but it interacts with everything else in training. Is there a &ldquo;correct&rdquo; learning rate?</p>
-<p>No. The optimal learning rate depends on: batch size (doubling batch size roughly doubles the appropriate learning rate, since gradient variance halves); model architecture (the curvature of the loss landscape changes); dataset and task; the specific optimizer; and even the random seed (different random initializations have different loss landscape curvatures). This is why automatic learning rate finding methods exist: the &ldquo;warmup then sweep&rdquo; approach, the cyclic learning rate finder (run for a few batches while increasing $\alpha$ logarithmically; the loss starts increasing when $\alpha$ is too large, and the right value is just below that).</p>
+<p>No. The optimal learning rate depends on: batch size (for SGD, doubling batch size roughly doubles the appropriate learning rate - the linear scaling rule - up to a critical batch size; for Adam the growth is closer to a square root); model architecture (the curvature of the loss landscape changes); dataset and task; the specific optimizer; and even the random seed (different random initializations have different loss landscape curvatures). This is why automatic learning rate finding methods exist: the &ldquo;warmup then sweep&rdquo; approach, the cyclic learning rate finder (run for a few batches while increasing $\alpha$ logarithmically; the loss starts increasing when $\alpha$ is too large, and the right value is just below that).</p>
 <p>Community defaults exist as starting points: Adam $\alpha = 3 \times 10^{-4}$ (sometimes called the &ldquo;Karpathy constant&rdquo; for its ubiquity in language model training), SGD $\alpha = 0.1$ for vision. These are not magic numbers - they are empirically validated starting points that should be tuned for each specific problem.</p>
 </blockquote>
 <hr>
@@ -346,7 +353,7 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p><strong>Fine-tuning pretrained models</strong>: use AdamW with small learning rate ($10^{-5}$ range) and warmup. The pretrained weights need gentle, consistent updates.</p>
 </li>
 <li>
-<p><strong>Convex problems</strong> (logistics regression, linear models): SGD with momentum converges to the true optimum with theoretical guarantees. Adam can also work, but its convergence theory is weaker outside the convex setting.</p>
+<p><strong>Convex problems</strong> (logistic regression, linear models): SGD with momentum converges to the true optimum with theoretical guarantees. Adam can also work, but its convergence theory is weaker outside the convex setting.</p>
 </li>
 </ul>
 <p>There is no universal winner. The optimizer is part of the model design decision, not an afterthought.</p>
