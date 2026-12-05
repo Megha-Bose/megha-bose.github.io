@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -229,9 +232,10 @@
 <li><strong>Bias</strong>: systematic error from using too simple a model (underfitting). High bias means the model cannot represent the true function.</li>
 <li><strong>Variance</strong>: sensitivity to the specific training set. High variance means the model changes a lot when you replace the training data with a new sample from $\mathcal{D}$.</li>
 </ul>
-<p>More formally, for squared error loss, the expected error decomposes as:</p>
-<p>$$\mathbb{E}[(h(x) - f(x))^2] = \text{Bias}^2 + \text{Variance} + \text{Noise}.$$</p>
+<p>More formally, for squared error loss and labels $y = f(x) + \varepsilon$ with noise variance $\sigma^2$, the expected error on a new example, averaged over random training sets, decomposes as:</p>
+<p>$$\mathbb{E}[(h(x) - y)^2] = \underbrace{(\mathbb{E}[h(x)] - f(x))^2}_{\text{Bias}^2} + \underbrace{\text{Var}[h(x)]}_{\text{Variance}} + \underbrace{\sigma^2}_{\text{Noise}}.$$</p>
 <p>The noise term is irreducible (it is the inherent randomness in the data). Bias and variance trade off against each other as you change the complexity of $\mathcal{H}$.</p>
+<div class="sf" data-sf="player" data-src="/data/machine-learning-first-principles/polyfit.json"></div>
 <hr>
 <h2 id="a-bound-on-generalization">A Bound on Generalization</h2>
 <p>Statistical learning theory makes the bias-variance intuition precise. Here is a fundamental result.</p>
@@ -243,25 +247,26 @@
 <p><strong>More data</strong> ($n$ larger) tightens the bound. The generalization gap shrinks as $1/\sqrt{n}$. Doubling your data reduces the gap by a factor of $\sqrt{2}$.</p>
 </li>
 <li>
-<p><strong>More complex model</strong> ($|\mathcal{H}|$ larger) loosens the bound. The $\log |\mathcal{H}|$ term penalizes model complexity. If $|\mathcal{H}|$ doubles, the bound increases by $\sqrt{\log 2 / (2n)}$ - a small but nonzero cost.</p>
+<p><strong>More complex model</strong> ($|\mathcal{H}|$ larger) loosens the bound. The $\log |\mathcal{H}|$ term penalizes model complexity. If $|\mathcal{H}|$ doubles, the bound increases by at most $\sqrt{\log 2 / (2n)}$ - a small but nonzero cost.</p>
 </li>
 </ol>
 <p>The bound makes precise the intuitive principle: with a fixed dataset, you pay a price for searching a larger hypothesis class. You might find a better fit to the training data, but you have less confidence that this fit generalizes.</p>
 <p>For infinite hypothesis classes - like neural networks - the right complexity measure is not $|\mathcal{H}|$ but something like Rademacher complexity or VC dimension, which measure the effective capacity of the class rather than its literal size.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> Modern deep learning seems to violate this picture entirely. Very large neural networks with billions of parameters are trained to near-zero training error on millions of examples - and they generalize well. The classical bias-variance tradeoff says they should overfit catastrophically. They don&rsquo;t. This is called the &ldquo;double descent&rdquo; phenomenon: as model size increases past a threshold, test error initially increases (classical overfitting) and then <em>decreases</em> again, eventually below the optimal classical model. The explanation involves implicit regularization from SGD, the geometry of the loss landscape, and the structure of real data. Classical bounds are not tight enough to explain modern deep learning - this is an active research area. But the ERM framework and the bias-variance intuition remain the right mental model for understanding what is happening.</p>
+<p><strong>Discomfort check.</strong> Modern deep learning seems to violate this picture entirely. Very large neural networks with billions of parameters are trained to near-zero training error on millions of examples - and they generalize well. The classical bias-variance tradeoff says they should overfit catastrophically. They don&rsquo;t. This is called the &ldquo;double descent&rdquo; phenomenon (Belkin et al., 2019): as model size grows, test error first traces the classical U-shape, peaks around the interpolation threshold - the size at which the model can just barely fit the training data exactly - and then <em>decreases</em> again as the model grows further, sometimes below the best classical model. The explanation involves implicit regularization from SGD, the geometry of the loss landscape, and the structure of real data. Classical bounds are not tight enough to explain modern deep learning - this is an active research area. But the ERM framework and the bias-variance intuition remain the right mental model for understanding what is happening.</p>
 </blockquote>
+<div class="sf" data-sf="player" data-src="/data/machine-learning-first-principles/doubledescent.json"></div>
 <hr>
 <h2 id="the-no-free-lunch-theorem">The No Free Lunch Theorem</h2>
 <p>Here is an uncomfortable result.</p>
-<p><strong>No Free Lunch Theorem (Wolpert, 1996).</strong> For any learning algorithm $A$ and any performance measure, there exists a distribution $\mathcal{D}$ on which $A$ performs no better than random guessing - and for which any other algorithm $A'$ outperforms $A$.</p>
+<p><strong>No Free Lunch Theorem (Wolpert, 1996).</strong> Averaged over all possible target functions, every learning algorithm has the same expected error on inputs outside the training set: whatever an algorithm gains on some problems, it loses on others. A sharper learning-theory version (see Shalev-Shwartz and Ben-David&rsquo;s textbook): for any learning algorithm and a training set covering at most half of a finite input space, there is a distribution on which the algorithm does badly, even though a different algorithm would succeed on it.</p>
 <p>In other words: without assumptions about the problem, no algorithm is universally better than any other. Every algorithm that works well on some problems works badly on others. There is no universally optimal learning algorithm.</p>
 <p>This is not pessimistic - it is clarifying. It means that <strong>inductive bias is not a weakness but a necessity</strong>. When a neural network assumes that useful features can be built by composing local patterns (as in convolutional networks), or that sequences have useful structure (as in transformers), it is <em>restricting</em> the hypothesis class in ways that make learning feasible. These restrictions are not arbitrary - they are engineering choices based on domain knowledge about the structure of images, text, and other data.</p>
 <p>Good ML is not about finding the most general algorithm. It is about encoding the right assumptions for your problem.</p>
 <hr>
 <h2 id="what-makes-features-matter">What Makes Features Matter</h2>
 <p>Classical machine learning requires hand-designed features: you transform raw inputs (pixel values, word counts) into a representation that makes the problem easier (edges, topic vectors). The model then learns a simple function (often linear) over these features. Feature engineering is the hard part.</p>
-<p>Deep learning replaces hand-designed features with learned ones. A convolutional neural network learns edge detectors in its first layer, texture detectors in its second, part detectors in its third, and object detectors in its fourth - all from raw pixels. The features are learned jointly with the classifier.</p>
+<p>Deep learning replaces hand-designed features with learned ones. A convolutional neural network learns, roughly, edge detectors in its first layers, textures and patterns in the middle ones, and object parts and whole objects in the deepest - all from raw pixels (Zeiler and Fergus, 2014, visualized this progression). The features are learned jointly with the classifier.</p>
 <p>Both are instances of the same ERM framework. The difference is <em>where</em> in the hypothesis class the representation is built:</p>
 <ul>
 <li>Classical ML: $h(x) = g(\phi(x))$ where $\phi$ is hand-designed and $g$ is learned.</li>
