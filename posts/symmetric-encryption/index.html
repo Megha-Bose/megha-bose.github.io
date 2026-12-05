@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          8 min read
         </div>
       </div>
     </header>
@@ -196,29 +199,30 @@
 $$|\Pr[D^{F_k(\cdot)}(1^n) = 1] - \Pr[D^{f(\cdot)}(1^n) = 1]| \leq \varepsilon(n)$$
 where $k \leftarrow \{0,1\}^n$ and $f$ is a uniformly random function. The distinguisher has oracle access but cannot distinguish $F_k$ from a random function.</p>
 <p><strong>Pseudorandom permutation (PRP).</strong> Same as PRF but $F_k$ must be a bijection, and the distinguisher also gets access to an inversion oracle $F_k^{-1}(\cdot)$ in the &ldquo;strong PRP&rdquo; variant. Block ciphers (AES, DES) are modeled as PRPs.</p>
-<p>PRFs exist if OWFs exist (via the Goldreich-Goldwasser-Micali construction). PRPs exist if PRFs exist - Luby-Rackoff: a 3-round Feistel network with PRF round functions gives a PRP.</p>
+<p>PRFs exist if OWFs exist (via the Goldreich-Goldwasser-Micali construction). PRPs exist if PRFs exist - Luby-Rackoff: a 3-round Feistel network with PRF round functions gives a PRP, and 4 rounds give a strong PRP. In practice nobody builds AES this way; AES is a substitution-permutation network that we simply assume is a strong PRP, because decades of cryptanalysis have not shown otherwise.</p>
 <hr>
 <h2 id="modes-of-operation">Modes of Operation</h2>
 <p>A block cipher $F_k: \{0,1\}^n \to \{0,1\}^n$ encrypts one $n$-bit block. To encrypt a variable-length message $m = m_1 \| m_2 \| \cdots \| m_\ell$, choose a mode of operation.</p>
 <h3 id="ecb-electronic-codebook---broken">ECB (Electronic Codebook) - Broken</h3>
 <p>$c_i = F_k(m_i)$. Each block encrypted independently with the same key.</p>
 <p><strong>Why it fails:</strong> Deterministic. Identical plaintext blocks produce identical ciphertext blocks. The famous ECB penguin: an image encrypted block-by-block in ECB retains its visual structure because pixel blocks with the same values encrypt identically. Never use ECB for more than one block.</p>
+<div class="sf" data-sf="player" data-src="/data/symmetric-encryption/ecb.json"></div>
 <h3 id="cbc-cipher-block-chaining">CBC (Cipher Block Chaining)</h3>
 <p>Choose a random initialization vector $\text{IV} \leftarrow \{0,1\}^n$.
 $$c_0 = \text{IV}, \quad c_i = F_k(m_i \oplus c_{i-1})$$
 Decryption: $m_i = F_k^{-1}(c_i) \oplus c_{i-1}$.</p>
-<p>The IV must be fresh and uniform for each encryption (it is sent as part of the ciphertext). With a uniform IV, CBC is CPA-secure. The chaining means each block depends on all previous blocks - identical plaintext blocks produce different ciphertext. Weakness: requires sequential processing; IV predictability breaks CPA security.</p>
+<p>The IV must be fresh and uniform for each encryption (it is sent as part of the ciphertext). With a uniform IV, CBC is CPA-secure. The chaining means each block depends on all previous blocks - identical plaintext blocks produce different ciphertext. Weakness: encryption is sequential (decryption parallelizes, since every $c_{i-1}$ is already known), and a predictable IV breaks CPA security - the 2011 BEAST attack on TLS 1.0 exploited exactly this, because TLS 1.0 used the last ciphertext block of the previous record as the next IV.</p>
 <h3 id="ofb-output-feedback">OFB (Output Feedback)</h3>
 <p>$$z_0 = \text{IV}, \quad z_i = F_k(z_{i-1}), \quad c_i = m_i \oplus z_i$$
-The keystream $z_1, z_2, \ldots$ is computed from $F_k$ applied to itself, independently of the message. Encryption reduces to XOR with a pseudorandom stream. This turns the block cipher into a stream cipher. The keystream can be precomputed. Error propagation: a bit flip in $c_i$ corrupts only $m_i$ (unlike CBC where a flip in $c_i$ also scrambles $m_{i+1}$).</p>
+The keystream $z_1, z_2, \ldots$ is computed from $F_k$ applied to itself, independently of the message. Encryption reduces to XOR with a pseudorandom stream. This turns the block cipher into a stream cipher. The keystream can be precomputed. The keystream cannot be computed in parallel, since each $z_i$ needs $z_{i-1}$. Error propagation: a bit flip in $c_i$ flips the same bit of $m_i$ and nothing else. In CBC, a flip in $c_i$ scrambles all of $m_i$ and flips the same bit of $m_{i+1}$.</p>
 <h3 id="ctr-counter-mode">CTR (Counter Mode)</h3>
 <p>$$c_i = m_i \oplus F_k(\text{IV} \| i)$$
 The keystream is $F_k(\text{IV}\|1), F_k(\text{IV}\|2), \ldots$ - the block cipher applied to a counter. Fully parallelizable (unlike CBC). Standard and widely used (AES-CTR).</p>
-<p>CTR and OFB are CPA-secure. For multi-message security, the IV must be unique (not necessarily random) - no two encryptions under the same key should use the same counter block.</p>
+<p>CTR and OFB are CPA-secure. For multi-message security, the IV must be unique (not necessarily random) - no two encryptions under the same key should ever use the same counter block. A repeated counter block means a repeated keystream block, and the XOR of the two ciphertext blocks is then the XOR of the two plaintexts, the same failure as reusing a one-time pad.</p>
 <hr>
 <h2 id="cpa-security-from-prf">CPA Security from PRF</h2>
 <p><strong>Theorem.</strong> CTR mode using a PRF is CPA-secure.</p>
-<p><em>Proof sketch.</em> The keystream from $F_k(\text{IV}\|i)$ with a random IV is indistinguishable from a truly random string. XOR with a random string gives a one-time-pad-secure encryption. Any distinguisher for CTR output can be used to distinguish $F_k$ from a random function - contradicting PRF security. $\square$</p>
+<p><em>Proof sketch.</em> Replace $F_k$ by a truly random function $f$. As long as no counter block $\text{IV}\|i$ is ever repeated across queries, every keystream block is a fresh uniform value, so each ciphertext is a one-time pad encryption. With random IVs, a repeat happens only with probability about $q^2\ell/2^n$ for $q$ queries of $\ell$ blocks, which is negligible. Any distinguisher for CTR output can be used to distinguish $F_k$ from a random function - contradicting PRF security. $\square$</p>
 <p>The formal proof uses a hybrid: replace $F_k$ with a truly random function, show security under the random function (direct argument), then argue the replacement was undetectable (PRF security).</p>
 <hr>
 <h2 id="chosen-ciphertext-security-cca">Chosen-Ciphertext Security (CCA)</h2>
@@ -230,9 +234,11 @@ The keystream is $F_k(\text{IV}\|1), F_k(\text{IV}\|2), \ldots$ - the block ciph
 <li>$A$ continues with both oracles (but cannot query $\text{Dec}_k(c^*)$).</li>
 <li>$A$ outputs $b'$.</li>
 </ol>
-<p><strong>Why CCA matters.</strong> Consider an e-commerce server that decrypts received ciphertexts and returns an error message (&ldquo;decryption failed&rdquo; or &ldquo;padding error&rdquo;). An adversary who can submit modified ciphertexts and observe the server&rsquo;s response has a decryption oracle. Bleichenbacher&rsquo;s 1998 attack on PKCS#1 v1.5 exploited exactly this: the server&rsquo;s &ldquo;invalid PKCS&rdquo; error message allowed the adversary to decrypt RSA-encrypted messages via roughly 1 million adaptive queries.</p>
-<p>Pure CBC or CTR mode is not CCA-secure - a modified ciphertext will decrypt to a related plaintext with no detection. CCA security requires authentication on top of encryption. <strong>Authenticated encryption (AE)</strong> schemes (like AES-GCM) provide both CPA-style confidentiality and ciphertext integrity - ensuring that tampered ciphertexts are rejected before decryption.</p>
-<p>The correct paradigm: <strong>Encrypt-then-MAC</strong> - encrypt the message, then compute a MAC over the ciphertext. Never MAC-then-Encrypt. This gives CCA security from any CPA-secure cipher and any secure MAC.</p>
+<p><strong>Why CCA matters.</strong> Consider an e-commerce server that decrypts received ciphertexts and returns an error message (&ldquo;decryption failed&rdquo; or &ldquo;padding error&rdquo;). An adversary who can submit modified ciphertexts and observe the server&rsquo;s response has a decryption oracle. Bleichenbacher&rsquo;s 1998 attack on PKCS#1 v1.5 exploited exactly this for RSA: the server&rsquo;s &ldquo;invalid PKCS&rdquo; error message allowed the adversary to decrypt RSA-encrypted messages via roughly 1 million adaptive queries. The symmetric version is Vaudenay&rsquo;s 2002 padding-oracle attack on CBC: a server that reveals only whether the padding of a submitted ciphertext is valid lets an attacker decrypt any block byte by byte, with at most 256 queries per byte.</p>
+<p>Pure CBC or CTR mode is not CCA-secure - a modified ciphertext will decrypt to a related plaintext with no detection. With CTR, flipping a ciphertext bit flips exactly the same plaintext bit, so an attacker who knows the message format can rewrite it without knowing the key.</p>
+<div class="sf" data-sf="player" data-src="/data/symmetric-encryption/bitflip.json"></div>
+ CCA security requires authentication on top of encryption. **Authenticated encryption (AE)** schemes (like AES-GCM) provide both CPA-style confidentiality and ciphertext integrity - ensuring that tampered ciphertexts are rejected before decryption.
+<p>The correct paradigm: <strong>Encrypt-then-MAC</strong> - encrypt the message, then compute a MAC over the ciphertext (including the IV), with independent keys. This gives CCA security from any CPA-secure cipher and any strongly unforgeable MAC (HMAC qualifies). MAC-then-Encrypt is not generically secure: the receiver must decrypt before it can check anything, which is what made the CBC padding-oracle attacks on TLS, such as Lucky Thirteen in 2013, possible. TLS 1.3 dropped it and allows only AEAD ciphers.</p>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>
@@ -257,7 +263,7 @@ The keystream is $F_k(\text{IV}\|1), F_k(\text{IV}\|2), \ldots$ - the block ciph
 <tr>
 <td>OFB</td>
 <td>CPA-secure</td>
-<td>Stream cipher from block cipher; parallelizable keystream</td>
+<td>Stream cipher from block cipher; keystream can be precomputed but not parallelized</td>
 </tr>
 <tr>
 <td>CTR</td>
@@ -267,7 +273,7 @@ The keystream is $F_k(\text{IV}\|1), F_k(\text{IV}\|2), \ldots$ - the block ciph
 <tr>
 <td>AES-GCM</td>
 <td>CCA-secure (AE)</td>
-<td>CTR + Galois MAC; AEAD standard</td>
+<td>CTR + GHASH authenticator; AEAD standard; nonce reuse is catastrophic</td>
 </tr>
 </tbody>
 </table>
