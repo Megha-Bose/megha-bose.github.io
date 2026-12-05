@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -187,6 +190,7 @@ Theorem. Every finite-dimensional inner product space (over $\mathbb{R}$ or $\ma
 <p><em>Inductive step:</em> Assume the claim holds for $k-1$. Then $u_k = v_k - P_{\text{span}(e_1,\ldots,e_{k-1})} v_k$ is the component of $v_k$ orthogonal to $\text{span}(e_1, \ldots, e_{k-1})$. By construction, $\langle u_k, e_j \rangle = 0$ for all $j = 1, \ldots, k-1$, since the projection subtraction removes all components in those directions. Normalising gives $e_k$ with $\|e_k\| = 1$. The span condition holds because</p>
 <p>$$v_k = u_k + \sum_{j=1}^{k-1} \langle v_k, e_j \rangle e_j$$</p>
 <p>is a linear combination of $u_k$ (proportional to $e_k$) and $e_1, \ldots, e_{k-1}$. $\square$</p>
+<div class="sf" data-sf="player" data-src="/data/gram-schmidt-orthogonalization/step.json"></div>
 <hr>
 <h2 id="worked-example-in-mathbbr3">Worked Example in $\mathbb{R}^3$</h2>
 <p>Take $v_1 = (1, 1, 0)$, $v_2 = (1, 0, 1)$, $v_3 = (0, 1, 1)$.</p>
@@ -207,7 +211,8 @@ Theorem. Every finite-dimensional inner product space (over $\mathbb{R}$ or $\ma
 <p>Classical Gram-Schmidt as stated above is mathematically correct but <strong>numerically unstable</strong>. In finite-precision arithmetic, rounding errors accumulate: after many steps, the computed $e_k$ may not be exactly orthogonal to the earlier $e_j$.</p>
 <p><strong>Modified Gram-Schmidt (MGS)</strong> reorders the operations to reduce error propagation. Instead of computing all projections of $v_k$ onto the previous $e_j$ simultaneously, we update the remaining vectors sequentially: after finding $e_k$, immediately remove the $e_k$ component from every subsequent $v_j$ before moving on.</p>
 <p>Mathematically, classical and modified GS produce the same result. Numerically, MGS projects the already-partially-orthogonalised $v_j$ against $e_k$, so errors from earlier steps do not compound the way they do in the classical formulation. The loss of orthogonality in classical GS grows with the square of the condition number of the input matrix; in modified GS it grows only linearly with the condition number.</p>
-<p>For highly ill-conditioned problems, even MGS is insufficient. The remedy is <strong>reorthogonalisation</strong>: after computing $e_k$, apply one additional round of projection removal to clean up residual errors.</p>
+<p>For highly ill-conditioned problems, even MGS is insufficient. The remedy is <strong>reorthogonalisation</strong>: before normalising, run the projection removal a second time to clean up what rounding left behind. Two passes are enough for any matrix that is not numerically singular (&ldquo;twice is enough&rdquo;).</p>
+<div class="sf" data-sf="player" data-src="/data/gram-schmidt-orthogonalization/stability.json"></div>
 <hr>
 <h2 id="qr-decomposition">QR Decomposition</h2>
 <p>The Gram-Schmidt process directly produces a <strong>QR decomposition</strong> of any matrix $A$ with linearly independent columns.</p>
@@ -229,10 +234,10 @@ Theorem. Every finite-dimensional inner product space (over $\mathbb{R}$ or $\ma
 <p>$$\|Ax - b\|^2 = \|QRx - b\|^2 = \|Rx - Q^T b\|^2 + \|b - QQ^T b\|^2$$</p>
 <p>The second term does not depend on $x$. Minimising the first term requires solving the triangular system:</p>
 <p>$$Rx = Q^T b$$</p>
-<p>This is done by back-substitution in $O(n^2)$ operations. No matrix-matrix product $A^T A$ is ever formed, so the condition number is not squared - this is the key numerical advantage over the normal equations.</p>
+<p>This is done by back-substitution in $O(n^2)$ operations. No matrix-matrix product $A^T A$ is ever formed, so the condition number is not squared - this is the key numerical advantage over the normal equations. In practice libraries compute the QR factors with Householder reflections rather than Gram-Schmidt, because a Householder $Q$ stays orthogonal to machine precision however ill-conditioned $A$ is.</p>
 <hr>
 <h2 id="further-applications">Further Applications</h2>
-<p><strong>The QR algorithm for eigenvalues.</strong> The iteration $A_0 = A$, then $A_{k+1} = R_k Q_k$ (swap the order after factoring $A_k = Q_k R_k$) converges to a triangular matrix whose diagonal entries are the eigenvalues. Each step is a similarity transformation $A_{k+1} = Q_k^T A_k Q_k$, which preserves eigenvalues. With shifts and deflation, the QR algorithm runs in $O(n^3)$ and is the standard method for dense eigenvalue problems.</p>
+<p><strong>The QR algorithm for eigenvalues.</strong> The iteration $A_0 = A$, then $A_{k+1} = R_k Q_k$ (swap the order after factoring $A_k = Q_k R_k$) converges, when the eigenvalues have distinct absolute values, to a triangular matrix whose diagonal entries are the eigenvalues (for a real matrix with complex eigenvalues, to a block triangular form with $2 \times 2$ blocks). Each step is a similarity transformation $A_{k+1} = Q_k^T A_k Q_k$, which preserves eigenvalues. In practice the matrix is first reduced to Hessenberg form so each step costs $O(n^2)$; with shifts and deflation the whole computation takes $O(n^3)$, and it is the standard method for dense eigenvalue problems.</p>
 <p><strong>Krylov subspace methods.</strong> Iterative solvers for large sparse systems (GMRES, Arnoldi, Lanczos) work in the Krylov subspace $\mathcal{K}_k(A, b) = \text{span}(b, Ab, A^2 b, \ldots, A^{k-1} b)$. Building an orthonormal basis for $\mathcal{K}_k$ as $k$ grows is precisely the <strong>Arnoldi iteration</strong> - Gram-Schmidt applied to successive Krylov vectors. The Lanczos iteration is the symmetric specialisation where the orthonormal basis can be maintained with only a 3-term recurrence, giving $O(kn)$ cost instead of $O(k^2 n)$. These methods underlie MATLAB&rsquo;s <code>eigs</code> and SciPy&rsquo;s <code>eigsh</code>.</p>
 <hr>
 <p><strong>Read Next:</strong></p>
