@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -185,10 +188,12 @@ $$\text{Dec}_k(\text{Enc}_k(m)) = m$$</p>
 <p><strong>Shift cipher.</strong> Generalize: the key is $k \in \{0, 1, \ldots, 25\}$ and encryption is $c_i = (m_i + k) \bmod 26$. Key space size: 26. A brute-force attacker tries all 26 shifts and finds the one that produces readable English in seconds.</p>
 <p><strong>Monoalphabetic substitution cipher.</strong> The key is a bijection $\sigma: \{A, \ldots, Z\} \to \{A, \ldots, Z\}$. Every plaintext letter is replaced by its image under $\sigma$. Key space: $26! \approx 4 \times 10^{26}$. This is enormous - brute force is completely out of the question.</p>
 <p>It is also completely broken by frequency analysis. The letter &lsquo;e&rsquo; appears in roughly 13% of English text. Whatever $\sigma(e)$ is, it will appear in roughly 13% of the ciphertext. The most common ciphertext letter is almost certainly $\sigma(e)$; the second most common is almost certainly $\sigma(t)$; and so on. A few common bigrams (&lsquo;th&rsquo;, &lsquo;he&rsquo;, &lsquo;in&rsquo;) collapse any remaining ambiguity. The whole key is recoverable from a few hundred characters of ciphertext.</p>
+<div class="sf" data-sf="player" data-src="/data/classical-cryptography/freq.json"></div>
 <p>The lesson is sharp: a large key space is necessary for security but nowhere near sufficient. Structure in the plaintext - the non-uniform distribution of letters and letter combinations - leaks through a substitution cipher no matter how many keys exist. The key space measures how many ciphers there are; it says nothing about whether those ciphers are distinguishable from each other.</p>
 <p><strong>Vigenère cipher.</strong> The key is a word of length $t$, interpreted as a sequence of shifts $(k_0, k_1, \ldots, k_{t-1})$. Position $i$ in the message is shifted by $k_{i \bmod t}$. For example, key &ldquo;KEY&rdquo; = $(10, 4, 24)$ shifts positions $0, 3, 6, \ldots$ by 10, positions $1, 4, 7, \ldots$ by 4, and positions $2, 5, 8, \ldots$ by 24.</p>
 <p>This improves on monoalphabetic substitution: each plaintext letter can map to multiple ciphertext letters, so raw letter frequencies are obscured. The weakness is periodicity. Positions $i$ and $i + t$ are encrypted with the same shift, so the ciphertext has period $t$.</p>
-<p>Kasiski&rsquo;s attack exploits this directly. Repeated substrings in the ciphertext are likely to arise when the same plaintext substring is encrypted with the same key substring - which happens with period $t$. The distances between repeated substrings are multiples of $t$, so their GCD reveals $t$. Once $t$ is known, the ciphertext decomposes into $t$ independent Caesar ciphers, each breakable by frequency analysis in isolation.</p>
+<p>Kasiski&rsquo;s attack (published in 1863, and found earlier by Charles Babbage) exploits this directly. Repeated substrings in the ciphertext are likely to arise when the same plaintext substring is encrypted with the same key substring - which happens with period $t$. The distances between repeated substrings are multiples of $t$, so their GCD reveals $t$. Once $t$ is known, the ciphertext decomposes into $t$ independent Caesar ciphers, each breakable by frequency analysis in isolation. A purely statistical way to find $t$, due to William Friedman, is the index of coincidence: columns taken with the right period look like English, and columns taken with the wrong one look random.</p>
+<div class="sf" data-sf="player" data-src="/data/classical-cryptography/vigenere.json"></div>
 <p>The pattern of failure is the same as before: reuse creates structure. When the same key material is applied to multiple positions, correlations survive encryption.</p>
 <hr>
 <h2 id="shannons-perfect-security">Shannon&rsquo;s Perfect Security</h2>
@@ -202,7 +207,7 @@ $$\Pr[\text{Enc}_k(m) = c] = \Pr[\text{Enc}_k(m') = c]$$</p>
 <p>Every message produces every ciphertext with the same probability. No statistical test of any kind, applied to $c$ alone, can favor any message over any other. This holds even against adversaries with unlimited computational power - there is no computation that extracts information which is not there.</p>
 <hr>
 <h2 id="the-one-time-pad">The One-Time Pad</h2>
-<p>The one-time pad is the canonical perfectly secret cipher, invented (in various forms) in the early 20th century and given its security proof by Shannon.</p>
+<p>The one-time pad is the canonical perfectly secret cipher, described by Frank Miller in 1882, reinvented by Gilbert Vernam for teletype in 1917, and given its security proof by Shannon.</p>
 <p><strong>Construction.</strong> Let $\mathcal{M} = \mathcal{K} = \mathcal{C} = \{0,1\}^n$.</p>
 <ul>
 <li>$\text{Gen}$: sample $k \leftarrow \{0,1\}^n$ uniformly at random.</li>
@@ -217,7 +222,7 @@ for every $m$ and every $c$. The probability does not depend on $m$, so every me
 <p>The XOR with a uniform key is the perfect shuffler. For any fixed message $m$, as $k$ ranges over all of $\{0,1\}^n$, the ciphertext $m \oplus k$ also ranges over all of $\{0,1\}^n$ with uniform distribution. Every ciphertext is equally reachable from every message. There is nothing for an adversary to learn.</p>
 <hr>
 <h2 id="perfect-security-equivalents">Perfect Security Equivalents</h2>
-<p>Shannon proved that for encryption schemes where $|\mathcal{M}| = |\mathcal{C}| = |\mathcal{K}|$, the following conditions are equivalent:</p>
+<p>Conditions (1) and (2) below are equivalent for any scheme. Shannon also proved that when $|\mathcal{M}| = |\mathcal{C}| = |\mathcal{K}|$, both are equivalent to (3) together with Gen choosing every key with equal probability $1/|\mathcal{K}|$:</p>
 <ol>
 <li>
 <p><strong>(Shannon&rsquo;s definition)</strong> $\Pr[M = m \mid C = c] = \Pr[M = m]$ for all $m \in \mathcal{M}$, $c \in \mathcal{C}$, and all distributions over $\mathcal{M}$.</p>
@@ -226,7 +231,7 @@ for every $m$ and every $c$. The probability does not depend on $m$, so every me
 <p><strong>(Indistinguishability)</strong> For all $m_0, m_1 \in \mathcal{M}$ and all $c \in \mathcal{C}$: $\Pr[\text{Enc}_k(m_0) = c] = \Pr[\text{Enc}_k(m_1) = c]$.</p>
 </li>
 <li>
-<p><strong>(Key variety)</strong> For each pair $(m, c) \in \mathcal{M} \times \mathcal{C}$, the number of keys $k \in \mathcal{K}$ such that $\text{Enc}_k(m) = c$ is exactly $|\mathcal{K}| / |\mathcal{C}|$.</p>
+<p><strong>(Key variety)</strong> For each pair $(m, c) \in \mathcal{M} \times \mathcal{C}$, exactly one key $k \in \mathcal{K}$ satisfies $\text{Enc}_k(m) = c$.</p>
 </li>
 </ol>
 <p>Each formulation captures a different intuition. Formulation (1) is the Bayesian view: no posterior update. Formulation (2) is the experimental view: no test distinguishes which message was sent. Formulation (3) is the combinatorial view: the encryption function is balanced - every message-ciphertext pair is realized by the same number of keys. These are the same statement at different levels of abstraction.</p>
@@ -237,7 +242,7 @@ for every $m$ and every $c$. The probability does not depend on $m$, so every me
 <p>This is a hard information-theoretic barrier. No clever design avoids it. Any perfectly secret cipher communicating $n$-bit messages requires $n$-bit keys.</p>
 <p><strong>The key reuse attack.</strong> The OTP requires a fresh uniformly random key for every message. If the same key is used twice:
 $$c_1 \oplus c_2 = (m_1 \oplus k) \oplus (m_2 \oplus k) = m_1 \oplus m_2$$</p>
-<p>The attacker who intercepts both ciphertexts immediately obtains $m_1 \oplus m_2$. For English text, this is devastating: the XOR of two English strings carries enough redundancy that both messages can be recovered by a short crib-dragging attack. The Venona project broke Soviet OTP-encrypted traffic from World War II precisely this way - Soviet operators reused key material under pressure, and American cryptanalysts recovered thousands of messages decades later.</p>
+<p>The attacker who intercepts both ciphertexts immediately obtains $m_1 \oplus m_2$. For English text, this is devastating: the XOR of two English strings carries enough redundancy that both messages can be recovered by a short crib-dragging attack. The Venona project broke Soviet OTP-encrypted traffic from World War II precisely this way. Under wartime pressure in 1942, the Soviet office producing the pads duplicated tens of thousands of pages, so some key material was used twice. Starting in 1946, American cryptanalysts exploited that reuse and over the following decades recovered, at least in part, about 3,000 messages.</p>
 <p><strong>The full picture.</strong> Perfect secrecy requires keys as long as messages (impractical for large data), true randomness (genuinely hard to generate and securely store), and single use (every message needs a new key). Perhaps most crucially: the key must be distributed to both parties before communication begins, through some secure channel. But establishing a shared secret is the very problem cryptography is supposed to solve. Perfect secrecy defers the problem rather than solving it.</p>
 <hr>
 <h2 id="symmetric-vs-public-key-the-preview">Symmetric vs. Public Key: The Preview</h2>
