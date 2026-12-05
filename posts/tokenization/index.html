@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -20,11 +23,11 @@
 
 <meta name="twitter:title" content="Tokenization - Breaking Language Into Pieces a Model Can Learn From"/>
 <meta name="twitter:description" content="Helpful context:
- Transformers From First Principles - Why Attention Changed Everything  Probability Distributions - The Shapes That Randomness Takes    Consider the expression &ldquo;1 &#43; 1 = 2&rdquo;. How many tokens is that in GPT-4&rsquo;s tokenizer? Seven: &quot;1&quot;, &quot; &#43;&quot;, &quot; 1&quot;, &quot; =&quot;, &quot; 2&quot;. The spaces are part of the tokens. Now try &quot;2024&quot; - that&rsquo;s one token. What about &quot;100,000&quot;? Three tokens: &quot;100&quot;, &quot;,&quot;, &quot;000&quot;."/>
+ Transformers From First Principles - Why Attention Changed Everything  Probability Distributions - The Shapes That Randomness Takes    Consider the expression &ldquo;1 &#43; 1 = 2&rdquo;. How many tokens is that in GPT-4&rsquo;s tokenizer? Seven: &quot;1&quot;, &quot; &#43;&quot;, &quot; &quot;, &quot;1&quot;, &quot; =&quot;, &quot; &quot;, &quot;2&quot;. The space before an operator is glued onto it, but a space before a digit becomes its own token, because GPT-4&rsquo;s pre-tokenizer never lets digits share a token with anything else."/>
 
     <meta property="og:title" content="Tokenization - Breaking Language Into Pieces a Model Can Learn From" />
 <meta property="og:description" content="Helpful context:
- Transformers From First Principles - Why Attention Changed Everything  Probability Distributions - The Shapes That Randomness Takes    Consider the expression &ldquo;1 &#43; 1 = 2&rdquo;. How many tokens is that in GPT-4&rsquo;s tokenizer? Seven: &quot;1&quot;, &quot; &#43;&quot;, &quot; 1&quot;, &quot; =&quot;, &quot; 2&quot;. The spaces are part of the tokens. Now try &quot;2024&quot; - that&rsquo;s one token. What about &quot;100,000&quot;? Three tokens: &quot;100&quot;, &quot;,&quot;, &quot;000&quot;." />
+ Transformers From First Principles - Why Attention Changed Everything  Probability Distributions - The Shapes That Randomness Takes    Consider the expression &ldquo;1 &#43; 1 = 2&rdquo;. How many tokens is that in GPT-4&rsquo;s tokenizer? Seven: &quot;1&quot;, &quot; &#43;&quot;, &quot; &quot;, &quot;1&quot;, &quot; =&quot;, &quot; &quot;, &quot;2&quot;. The space before an operator is glued onto it, but a space before a digit becomes its own token, because GPT-4&rsquo;s pre-tokenizer never lets digits share a token with anything else." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/tokenization/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2022-03-06T00:00:00+00:00" />
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -166,12 +169,12 @@
 </li>
 </ul>
 <hr>
-<p>Consider the expression &ldquo;1 + 1 = 2&rdquo;. How many tokens is that in GPT-4&rsquo;s tokenizer? Seven: <code>&quot;1&quot;</code>, <code>&quot; +&quot;</code>, <code>&quot; 1&quot;</code>, <code>&quot; =&quot;</code>, <code>&quot; 2&quot;</code>. The spaces are part of the tokens. Now try <code>&quot;2024&quot;</code> - that&rsquo;s one token. What about <code>&quot;100,000&quot;</code>? Three tokens: <code>&quot;100&quot;</code>, <code>&quot;,&quot;</code>, <code>&quot;000&quot;</code>. None of this is arbitrary. These choices cascade into whether your language model can do arithmetic, how many words of context it can actually hold, and why the same model might be twice as capable in English as in Swahili.</p>
+<p>Consider the expression &ldquo;1 + 1 = 2&rdquo;. How many tokens is that in GPT-4&rsquo;s tokenizer? Seven: <code>&quot;1&quot;</code>, <code>&quot; +&quot;</code>, <code>&quot; &quot;</code>, <code>&quot;1&quot;</code>, <code>&quot; =&quot;</code>, <code>&quot; &quot;</code>, <code>&quot;2&quot;</code>. The space before an operator is glued onto it, but a space before a digit becomes its own token, because GPT-4&rsquo;s pre-tokenizer never lets digits share a token with anything else. Now try <code>&quot;2024&quot;</code> - that&rsquo;s two tokens, <code>&quot;202&quot;</code> and <code>&quot;4&quot;</code>: digits are chunked in groups of at most three, from the left. What about <code>&quot;100,000&quot;</code>? Three tokens: <code>&quot;100&quot;</code>, <code>&quot;,&quot;</code>, <code>&quot;000&quot;</code>. None of this is arbitrary. These choices cascade into whether your language model can do arithmetic, how many words of context it can actually hold, and why the same model might be twice as capable in English as in Swahili.</p>
 <p>Tokenization is the step that converts a raw string into the integer IDs that a language model actually sees. It happens before any neural network computation, and it shapes almost everything downstream.</p>
 <hr>
 <h2 id="why-not-just-use-characters">Why Not Just Use Characters?</h2>
-<p>The first obvious choice: one token per character. ASCII gives 128 symbols. Unicode gives 144,000+. This seems appealingly simple and handles every possible input.</p>
-<p>The problem is sequence length. The sentence &ldquo;The quick brown fox&rdquo; is 19 characters. Every word takes 4-10 times more steps to encode than it would as a word token. A transformer with a 4,096-token context window can hold roughly 4,096 characters - about two paragraphs. The same window with word-level tokens holds a full page of text.</p>
+<p>The first obvious choice: one token per character. ASCII gives 128 symbols. Unicode defines about 155,000 characters. This seems appealingly simple and handles every possible input.</p>
+<p>The problem is sequence length. The sentence &ldquo;The quick brown fox&rdquo; is 19 characters. Every word takes 4-10 times more steps to encode than it would as a word token. A transformer with a 4,096-token context window can hold roughly 4,096 characters - about 700 words, a page and a half. The same window with word-level tokens holds around 4,000 words, more than 5 times as much.</p>
 <p>More critically, the model has to learn language from scratch at the character level. &ldquo;quick&rdquo;, &ldquo;quickly&rdquo;, and &ldquo;quicker&rdquo; share the same root concept - but at the character level they&rsquo;re just different sequences of integers. The model can learn that <code>q-u-i-c-k</code> and <code>q-u-i-c-k-l-y</code> are related, but it has to deduce this from examples. Every morphological relationship, every suffix and prefix, must be learned by observing patterns across characters. This is possible - character-level language models exist - but they require much more data and compute to reach the same quality as models that operate on longer units.</p>
 <hr>
 <h2 id="why-not-just-use-words">Why Not Just Use Words?</h2>
@@ -192,7 +195,7 @@
 <p>Three algorithms dominate this space. They share the same goal but differ in how they decide what to merge.</p>
 <hr>
 <h2 id="bpe-byte-pair-encoding">BPE: Byte-Pair Encoding</h2>
-<p>Byte-Pair Encoding (Sennrich et al., 2016) is the algorithm that produces the tokenizer used in GPT-2, GPT-3, and most GPT-family models.</p>
+<p>Byte-Pair Encoding began as a 1994 data-compression algorithm (Philip Gage); Sennrich et al. (2016) adapted it to build subword vocabularies for machine translation. Variants of it produce the tokenizers of the GPT family and most current LLMs.</p>
 <p>The algorithm is strikingly simple:</p>
 <ol>
 <li><strong>Initialize:</strong> the vocabulary is the set of individual characters (plus a special end-of-word symbol).</li>
@@ -207,23 +210,22 @@
 <li><strong>Stop</strong> when the vocabulary reaches the target size (e.g., 50,000 tokens).</li>
 </ol>
 <p>The result: the most common sequences in your training corpus become single tokens. <code>&quot;the&quot;</code> gets merged early. <code>&quot;ing&quot;</code>, <code>&quot;tion&quot;</code>, <code>&quot;pre&quot;</code> get merged. Rare words end up as sequences of shorter pieces. And critically, every input can always be represented - even if a word is completely novel, it can be split down to individual characters.</p>
-<p>Let&rsquo;s trace a tiny example. Suppose your corpus contains only these words:</p>
-<pre tabindex="0"><code>low, lower, lowest, new, newer
-</code></pre><p>Start with individual characters. The most frequent pair might be <code>e, r</code> (appearing in lower, newer). Merge to <code>er</code>. Then <code>l, o</code> merges to <code>lo</code>. Then <code>lo, w</code> merges to <code>low</code>. Eventually <code>low</code> itself becomes a token. This mirrors the actual frequency structure of the corpus.</p>
+<p>Let&rsquo;s trace a tiny example. Suppose your corpus contains these words, with these counts: low ×5, lower ×2, lowest ×3, new ×4, newer ×2. Start with individual characters plus an end-of-word marker. Pairs are counted across the whole corpus, weighted by word frequency, so <code>l, o</code> (10 occurrences) beats <code>e, r</code> (4). The first merges build <code>lo</code>, then <code>low</code>, then <code>ne</code> and <code>new</code>: the most frequent words become single tokens first. This mirrors the actual frequency structure of the corpus.</p>
+<div class="sf" data-sf="player" data-src="/data/tokenization/bpe.json"></div>
 <p>BPE is deterministic given the training corpus. Given the same data, you always get the same tokenizer.</p>
 <hr>
 <h2 id="wordpiece-and-sentencepiece">WordPiece and SentencePiece</h2>
 <p><strong>WordPiece</strong> (Schuster &amp; Nakamura 2012, used in BERT) uses the same iterative merging idea as BPE, but the criterion for which pair to merge is different. Instead of raw frequency, WordPiece picks the pair whose merge maximizes the likelihood of the training corpus under a language model. This produces slightly different splits - you&rsquo;ll see tokens like <code>&quot;##ing&quot;</code> in BERT, where <code>&quot;##&quot;</code> signals a word-internal continuation.</p>
 <p>The difference matters in practice: WordPiece tends to create tokens that work well for the specific pre-training objective (masked language modeling), while BPE is more purely frequency-driven.</p>
-<p><strong>SentencePiece</strong> (Kudo &amp; Richardson 2018, used in LLaMA, T5) takes a different approach to the input. Rather than assuming the text has already been split into words (by whitespace), SentencePiece treats the raw text stream - including spaces - as a sequence of Unicode characters. It then applies either BPE or a unigram language model on this stream.</p>
-<p>Why does this matter? Because whitespace-based pre-tokenization is English-centric. Chinese and Japanese don&rsquo;t separate words with spaces. Arabic morphology doesn&rsquo;t align neatly with whitespace. SentencePiece handles all of these uniformly, encoding the space character as a special symbol <code>&quot;▁&quot;</code> (so <code>&quot;▁hello&quot;</code> means &ldquo;hello with a preceding space&rdquo;). LLaMA&rsquo;s tokenizer uses this approach, which is part of why it handles multilingual input more gracefully than GPT-2-style tokenizers.</p>
+<p><strong>SentencePiece</strong> (Kudo &amp; Richardson 2018, used in LLaMA 1 and 2, T5) takes a different approach to the input. Rather than assuming the text has already been split into words (by whitespace), SentencePiece treats the raw text stream - including spaces - as a sequence of Unicode characters. It then applies either BPE or a unigram language model on this stream.</p>
+<p>Why does this matter? Because whitespace-based pre-tokenization is English-centric. Chinese and Japanese don&rsquo;t separate words with spaces. Arabic morphology doesn&rsquo;t align neatly with whitespace. SentencePiece handles all of these uniformly, encoding the space character as a special symbol <code>&quot;▁&quot;</code> (so <code>&quot;▁hello&quot;</code> means &ldquo;hello with a preceding space&rdquo;). LLaMA 1 and 2 used this approach, with a fallback to raw bytes for characters outside the vocabulary. (LLaMA 3 switched to a tiktoken-style byte-level BPE with 128,000 tokens.)</p>
 <hr>
-<h2 id="byte-level-bpe-the-gpt-4-approach">Byte-Level BPE: The GPT-4 Approach</h2>
-<p>GPT-4 uses tiktoken, which implements byte-level BPE. The idea: before doing anything with characters or words, convert all input to UTF-8 bytes. This gives a base vocabulary of exactly 256 symbols (one per byte value, 0 - 255).</p>
+<h2 id="byte-level-bpe-the-gpt-approach">Byte-Level BPE: The GPT Approach</h2>
+<p>GPT-2 introduced byte-level BPE, and GPT-4&rsquo;s tokenizer (<code>cl100k_base</code>, implemented in OpenAI&rsquo;s tiktoken library) and GPT-4o&rsquo;s (<code>o200k_base</code>) use it too. The idea: before doing anything with characters or words, convert all input to UTF-8 bytes. This gives a base vocabulary of exactly 256 symbols (one per byte value, 0 - 255).</p>
 <p>BPE then merges these bytes into larger units, exactly as before. The result: any Unicode character can always be represented - at worst, as a sequence of its raw bytes. No unknown tokens. Ever.</p>
 <p>This elegantly handles:</p>
 <ul>
-<li>Emoji: <code>&quot;😀&quot;</code> is 4 UTF-8 bytes, and will often be merged into a single token after BPE.</li>
+<li>Emoji: <code>&quot;😀&quot;</code> is 4 UTF-8 bytes. GPT-4&rsquo;s tokenizer encodes it as 2 tokens, one covering the first 3 bytes and one the last, neither of which is a valid character on its own.</li>
 <li>Rare scripts: <code>&quot;日本語&quot;</code> encodes into bytes first, then BPE may or may not find merged tokens.</li>
 <li>Typos and novel words: always representable, always encodeable.</li>
 </ul>
@@ -245,20 +247,24 @@
 </ul>
 <p>Modern LLMs have settled around 32,000 - 100,000 tokens:</p>
 <ul>
-<li>LLaMA-2: 32,000 (SentencePiece BPE)</li>
-<li>GPT-4 (tiktoken): ~100,256</li>
-<li>Gemma: 256,000 (includes more multilingual coverage)</li>
+<li>LLaMA 2: 32,000 (SentencePiece BPE)</li>
+<li>GPT-4 (<code>cl100k_base</code>): ~100,000</li>
+<li>LLaMA 3: ~128,000</li>
+<li>GPT-4o (<code>o200k_base</code>): ~200,000</li>
+<li>Gemma: ~256,000 (includes more multilingual coverage)</li>
 </ul>
+<p>The trend is toward larger vocabularies, mostly to serve more languages and code efficiently.</p>
 <p>There&rsquo;s no universal optimum - it depends on the languages covered, the training data mixture, and the intended use case.</p>
 <hr>
 <h2 id="tokenization-pathologies">Tokenization Pathologies</h2>
 <p>The choices made during tokenization have surprising consequences for what models can and cannot do well.</p>
 <p><strong>Numbers and arithmetic.</strong> The number <code>1,000,000</code> might tokenize as <code>[&quot;1&quot;, &quot;,&quot;, &quot;000&quot;, &quot;,&quot;, &quot;000&quot;]</code> - five tokens with no structure that reflects place value. The model has to learn that <code>&quot;000&quot;</code> followed by a comma followed by <code>&quot;000&quot;</code> is a million, purely from examples. This is one of the core reasons that LLMs struggle with exact arithmetic. The numeric structure is destroyed before the model ever sees the input. Models that perform better on arithmetic (like those trained with special number tokenizers or tool use) often bypass this by calling a calculator.</p>
-<p><strong>Rare languages.</strong> A concept that takes one token in English might take 6 - 10 tokens in Swahili, Tamil, or Yoruba, because those languages have fewer merges in the tokenizer&rsquo;s training data (which was English-heavy). This has two concrete effects: the effective context window is shorter for those languages, and inference is more expensive. An English sentence of 100 tokens might require 300 tokens to say the same thing in a lower-resource language. Research on tokenizer fairness across languages has quantified this disparity extensively.</p>
-<p><strong>Code.</strong> Code tokenization is sensitive to indentation (Python), bracket matching (Lisp, JSON), and operator sequences. Good code tokenizers handle leading spaces carefully - in Python, the indentation level carries syntactic meaning, and if spaces get merged unpredictably, the model sees garbled syntax. This is why GitHub Copilot and Code Llama use modified tokenizers.</p>
-<p><strong>The &ldquo;SolidGoldMagikarp&rdquo; problem.</strong> Some tokens exist in the vocabulary because they appeared in BPE training data, but appear almost never in language model training data. The embeddings for these tokens are nearly random (never updated). When you prompt a model with these tokens, behavior is unpredictable - the model has no learned behavior for them. This was discovered by probing for unusual tokens in GPT models and finding that certain very long strings of repeated characters produce bizarre outputs.</p>
+<p><strong>Rare languages.</strong> A concept that takes one token in English might take 6 - 10 tokens in Swahili, Tamil, or Yoruba, because those languages have fewer merges in the tokenizer&rsquo;s training data (which was English-heavy). This has two concrete effects: the effective context window is shorter for those languages, and inference is more expensive. An English sentence of 100 tokens might require 300 tokens to say the same thing in a lower-resource language. Research on tokenizer fairness across languages (for example Petrov et al., 2023) has quantified this disparity extensively.</p>
+<div class="sf" data-sf="player" data-src="/data/tokenization/languages.json"></div>
+<p><strong>Code.</strong> Code tokenization is sensitive to indentation (Python), bracket matching (Lisp, JSON), and operator sequences. Good code tokenizers handle leading spaces carefully - in Python, the indentation level carries syntactic meaning, and if spaces get merged unpredictably, the model sees garbled syntax. This is why OpenAI&rsquo;s Codex added dedicated tokens for runs of spaces, and why later tokenizers such as GPT-4&rsquo;s include many whitespace tokens.</p>
+<p><strong>The &ldquo;SolidGoldMagikarp&rdquo; problem.</strong> Some tokens exist in the vocabulary because they appeared in BPE training data, but appear almost never in language model training data. The embeddings for these tokens are nearly random (never updated). When you prompt a model with these tokens, behavior is unpredictable - the model has no learned behavior for them. Rumbelow and Watkins found these &ldquo;glitch tokens&rdquo; in 2023 by looking for embeddings clustered unusually close to the center. <code>&quot; SolidGoldMagikarp&quot;</code> was the username of a prolific Reddit poster in a counting forum: frequent in the tokenizer&rsquo;s training data, nearly absent from the model&rsquo;s. Asked to repeat it, GPT-3 would say something else entirely. GPT-4&rsquo;s tokenizer splits it into five ordinary pieces.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> Tokenization happens before the model and is not differentiable. The tokenizer is not trained end-to-end with the language model - it&rsquo;s a preprocessing step designed and fixed before training begins. This means the model cannot &ldquo;learn&rdquo; to fix tokenization mistakes. It receives integer IDs and has no way to recover the original bytes unless the tokenizer maps back. Some research tries to bypass tokenization entirely - CANINE (Clark et al., 2022) operates directly on Unicode characters, and MegaByte (Yu et al., 2023) processes raw bytes - but these approaches have not yet matched subword-based models on standard benchmarks at scale. The tokenization bottleneck is real and not yet solved.</p>
+<p><strong>Discomfort check.</strong> Tokenization happens before the model and is not differentiable. The tokenizer is not trained end-to-end with the language model - it&rsquo;s a preprocessing step designed and fixed before training begins. This means the model cannot &ldquo;learn&rdquo; to fix tokenization mistakes. It receives integer IDs and has no way to recover the original bytes unless the tokenizer maps back. Some research tries to bypass tokenization entirely - CANINE (Clark et al., 2022) operates directly on Unicode characters, and MegaByte (Yu et al., 2023) processes raw bytes - and Meta&rsquo;s Byte Latent Transformer (2024), which groups bytes into variable-size patches, reported matching a tokenized Llama 3 model at the 8-billion-parameter scale. Tokenizer-free models are catching up, but nearly every production model still uses subword tokens.</p>
 </blockquote>
 <hr>
 <h2 id="the-token-budget">The Token Budget</h2>
@@ -285,7 +291,7 @@
 <tr>
 <td>BPE</td>
 <td>Merge most-frequent pairs iteratively</td>
-<td>GPT-2, GPT-3</td>
+<td>Original subword MT systems</td>
 </tr>
 <tr>
 <td>WordPiece</td>
@@ -293,14 +299,14 @@
 <td>BERT, DistilBERT</td>
 </tr>
 <tr>
-<td>SentencePiece BPE</td>
-<td>BPE on raw byte stream, language-agnostic</td>
-<td>LLaMA, T5</td>
+<td>SentencePiece</td>
+<td>BPE or unigram on raw text, spaces included</td>
+<td>LLaMA 1 and 2, T5</td>
 </tr>
 <tr>
 <td>Byte-level BPE</td>
 <td>BPE on UTF-8 bytes; 256-symbol base vocabulary</td>
-<td>GPT-4 (tiktoken)</td>
+<td>GPT-2 through GPT-4o, LLaMA 3</td>
 </tr>
 <tr>
 <td>Unigram LM</td>
