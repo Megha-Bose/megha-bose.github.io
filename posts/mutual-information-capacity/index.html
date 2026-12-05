@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -180,7 +183,7 @@
 <p><strong>Examples.</strong></p>
 <p>If $Y = X$ (perfect knowledge), then $H(X \mid Y) = 0$ and $I(X; Y) = H(X)$. Learning $X$ perfectly removes all uncertainty.</p>
 <p>If $X \perp Y$ (independence), then $H(X \mid Y) = H(X)$ and $I(X; Y) = 0$.</p>
-<p>If $X$ is a bit and $Y = X \oplus N$ where $N \sim \text{Bernoulli}(p)$ is an independent noise bit, then $I(X; Y) = 1 - H_b(p)$ where $H_b(p) = -p\log p - (1-p)\log(1-p)$ is the binary entropy function. At $p = 0$ (no noise), $I = 1$ bit. At $p = 1/2$ (pure noise), $I = 0$.</p>
+<p>If $X$ is a uniformly random bit and $Y = X \oplus N$ where $N \sim \text{Bernoulli}(p)$ is an independent noise bit, then $I(X; Y) = 1 - H_b(p)$ where $H_b(p) = -p\log p - (1-p)\log(1-p)$ is the binary entropy function. At $p = 0$ (no noise), $I = 1$ bit. At $p = 1/2$ (pure noise), $I = 0$.</p>
 <hr>
 <h2 id="the-data-processing-inequality">The Data Processing Inequality</h2>
 <p>If $X \to Y \to Z$ is a Markov chain - meaning $Z$ is conditionally independent of $X$ given $Y$ - then</p>
@@ -207,6 +210,8 @@
 <p>Therefore:</p>
 <p>$$C = \max_{P(X)} I(X;Y) = 1 - H_b(p).$$</p>
 <p><strong>Sanity checks:</strong> At $p = 0$ (no flips), $H_b(0) = 0$ so $C = 1$ bit per use. At $p = 1/2$ (flips are pure noise), $H_b(1/2) = 1$ so $C = 0$. At $p = 1$ (every bit flipped), $H_b(1) = 0$ so $C = 1$ again - you know every output is flipped, so you can correct. The channel is most useless at $p = 1/2$, not $p = 1$.</p>
+<p>The symmetry of the BSC is what puts the optimum at a fair coin. For an asymmetric channel the best input distribution is genuinely something to solve for:</p>
+<div class="sf" data-sf="player" data-src="/data/mutual-information-capacity/inputs.json"></div>
 <hr>
 <h2 id="the-gaussian-channel-and-shannon-hartley">The Gaussian Channel and Shannon-Hartley</h2>
 <p>The <strong>additive white Gaussian noise (AWGN) channel</strong> is</p>
@@ -219,9 +224,10 @@
 <p><strong>What the formula tells you:</strong></p>
 <ul>
 <li>Doubling the power ($P \to 2P$) adds approximately $\frac{1}{2}\log_2(1 + 2P/\sigma^2) - \frac{1}{2}\log_2(1 + P/\sigma^2)$, which at high SNR is roughly $\frac{1}{2}$ bit per channel use.</li>
-<li>Doubling the bandwidth: with bandwidth $B$ Hz, the channel supports $2B$ independent uses per second (Nyquist), giving capacity $B\log_2(1 + P/(\sigma^2))$ bits/second. Doubling $B$ doubles capacity proportionally.</li>
-<li>This is why bandwidth is more precious than power in wireless systems: you get more from doubling bandwidth than from doubling power.</li>
+<li>Bandwidth: with bandwidth $B$ Hz, the channel supports $2B$ independent uses per second (Nyquist). With white noise of density $N_0$ per hertz, the noise power is $N_0 B$, so the capacity is $C = B\log_2(1 + P/(N_0 B))$ bits/second. Widening the band adds uses but also lets in more noise, so doubling $B$ less than doubles capacity.</li>
+<li>At high SNR, doubling bandwidth still beats doubling power: it nearly doubles $C$, while doubling power adds only about $B$ bits/second. That is why spectrum is so valuable. But at fixed power, capacity is bounded however wide the band: $C \to P/(N_0 \ln 2)$ as $B \to \infty$. In that wideband regime, power is the scarce resource.</li>
 </ul>
+<div class="sf" data-sf="player" data-src="/data/mutual-information-capacity/bandwidth.json"></div>
 <p>The Shannon-Hartley theorem sets the theoretical maximum throughput for every WiFi connection, 5G link, and optical fiber cable. Modern codes (LDPC, turbo, polar) approach within a fraction of a dB of this limit.</p>
 <hr>
 <h2 id="shannons-channel-coding-theorem">Shannon&rsquo;s Channel Coding Theorem</h2>
@@ -231,8 +237,8 @@
 <li>For any rate $R &gt; C$, the error probability of any code is bounded away from zero.</li>
 </ul>
 <p>This theorem has two parts, and both matter. The achievability part says reliable communication at any rate below capacity is possible - you just need long enough codewords. The converse says rates above capacity are fundamentally impossible, not just hard.</p>
-<p>The proof of achievability uses random coding: draw codewords i.i.d. from $P(X)^n$ and show that, with high probability, the nearest-neighbor decoder succeeds. The proof of the converse uses Fano&rsquo;s inequality.</p>
-<p><strong>The practical gap.</strong> For decades after 1948, the best known codes were far below capacity. In the 1990s, turbo codes (Berrou and Glavieux, 1993) and LDPC codes (rediscovered from Gallager, 1963) were found to approach capacity within a fraction of a dB. Polar codes (Arikan, 2009) are provably capacity-achieving with efficient encoding and decoding. The gap between Shannon&rsquo;s theorem and practical codes was an engineering frontier for 50 years.</p>
+<p>The proof of achievability uses random coding: draw codewords i.i.d. from $P(X)^n$ and show that, averaged over this random choice, a decoder that looks for the unique codeword jointly typical with the received sequence succeeds with high probability - so some fixed code must do at least as well. The proof of the converse uses Fano&rsquo;s inequality.</p>
+<p><strong>The practical gap.</strong> For decades after 1948, the best known codes were far below capacity. In the 1990s, turbo codes (Berrou, Glavieux and Thitimajshima, 1993) and LDPC codes (invented by Gallager in 1963, rediscovered by MacKay and Neal in 1996) were found to approach capacity within a fraction of a dB. Polar codes (Arikan, 2009) are provably capacity-achieving on binary-input symmetric memoryless channels, with efficient encoding and decoding. The gap between Shannon&rsquo;s theorem and practical codes was an engineering frontier for 50 years.</p>
 <hr>
 <h2 id="the-information-bottleneck">The Information Bottleneck</h2>
 <p>A powerful application of mutual information to representation learning: you want to learn a compressed representation $Z$ of input $X$ that is maximally predictive of target $Y$. The data processing inequality says $I(Z; Y) \leq I(X; Y)$, so you cannot do better than the raw features. But you want to find the minimal $Z$ that preserves as much relevant information as possible.</p>
@@ -280,7 +286,7 @@
 <tr>
 <td>Gaussian channel</td>
 <td>$C = \frac{1}{2}\log_2(1 + P/\sigma^2)$</td>
-<td>Bandwidth beats power at high SNR</td>
+<td>Bandwidth beats power at high SNR; power limits the wideband regime</td>
 </tr>
 <tr>
 <td>Shannon coding theorem</td>
