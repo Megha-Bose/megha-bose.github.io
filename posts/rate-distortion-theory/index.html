@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -185,8 +188,8 @@
 <p><strong>Properties:</strong></p>
 <ul>
 <li>$R(D)$ is <strong>non-increasing</strong>: more distortion tolerance means fewer bits needed.</li>
-<li>$R(D)$ is <strong>convex</strong>: the function curves downward; there are diminishing returns to accepting more distortion.</li>
-<li>$R(0) = H(X)$ for discrete sources (zero distortion requires lossless coding).</li>
+<li>$R(D)$ is <strong>convex</strong>: a decreasing, bowl-shaped curve, steep at small $D$ and flattening out toward $D_{\max}$.</li>
+<li>$R(0) = H(X)$ for discrete sources with Hamming distortion (zero distortion requires lossless coding).</li>
 <li>$R(D) = 0$ for $D \geq D_{\max}$, where $D_{\max} = \min_{\hat{x}} E[d(X, \hat{x})]$ is the distortion achievable by ignoring the source entirely and outputting the best constant reconstruction.</li>
 </ul>
 <p>The convexity of $R(D)$ has a practical meaning: the first bits you save (by tolerating small distortion) come cheaply, but pushing to very low rate requires accepting disproportionately large distortion.</p>
@@ -199,18 +202,21 @@
 <ul>
 <li>At $D = \sigma^2$ (allowed distortion equals the variance), $R = 0$: outputting the mean (zero) achieves distortion $\sigma^2$ at zero rate.</li>
 <li>As $D \to 0$, $R \to \infty$: arbitrarily accurate reconstruction requires arbitrarily many bits.</li>
-<li><strong>Halving the distortion</strong> ($D \to D/2$) costs exactly 1 extra bit per sample: $R(D/2) = R(D) + \frac{1}{2}\log_2 2 = R(D) + \frac{1}{2}$.</li>
+<li><strong>Halving the distortion</strong> ($D \to D/2$) costs exactly half a bit per sample: $R(D/2) = R(D) + \frac{1}{2}\log_2 2 = R(D) + \frac{1}{2}$. Equivalently, each extra bit divides the distortion by 4, a gain of about 6.02 dB in signal-to-noise ratio.</li>
 </ul>
 <p>This $+\frac{1}{2}$ bit per halving is the rate-distortion analog of Shannon-Hartley&rsquo;s relationship between power and capacity.</p>
 <p><strong>The optimal encoder</strong> for a Gaussian source is a quantizer that maps $X$ to the nearest point in a codebook drawn from $\mathcal{N}(0, \sigma^2 - D)$. The reconstruction error is $\hat{X} - X$, which has variance $D$ and is independent of $\hat{X}$ when the code achieves $R(D)$ exactly. This independence - the &ldquo;innovation&rdquo; is orthogonal to the reconstruction - is the Gaussian version of sufficiency.</p>
+<p>Real codecs do not reach this curve. Quantizing each sample on its own, even with ideal entropy coding afterward, loses a fixed amount at high rate:</p>
+<div class="sf" data-sf="player" data-src="/data/rate-distortion-theory/rdcurve.json"></div>
 <hr>
 <h2 id="water-filling-for-non-iid-sources">Water-Filling for Non-i.i.d. Sources</h2>
-<p>For a Gaussian source with spectral density $S(f)$ (not white noise), the optimal rate allocation across frequencies follows the <strong>water-filling</strong> principle.</p>
-<p>Imagine the spectral density $S(f)$ as the floor of a container. You &ldquo;pour water&rdquo; to a uniform level $\lambda$. Each frequency component $f$ gets rate allocation</p>
-<p>$$R(f) = \max\left(0, \frac{1}{2}\log_2 \frac{\lambda}{S(f)}\right),$$</p>
-<p>where $\lambda$ is chosen so the total rate equals the target $R$. High-power components (tall $S(f)$) get more bits; components with $S(f) &gt; \lambda$ get zero bits (not worth encoding).</p>
+<p>For a Gaussian source with spectral density $S(f)$ (not white noise), the optimal rate allocation across frequencies follows the <strong>reverse water-filling</strong> principle.</p>
+<p>Picture the spectrum $S(f)$ as a landscape and fix a water level $\lambda$. Every component sticking out above the water is described, with rate</p>
+<p>$$R(f) = \max\left(0, \frac{1}{2}\log_2 \frac{S(f)}{\lambda}\right),$$</p>
+<p>where $\lambda$ is chosen so the total rate equals the target $R$. High-power components (tall $S(f)$) get more bits; components with $S(f) &lt; \lambda$, entirely under water, get zero bits (not worth encoding).</p>
 <p>The total distortion is $D = \int \min(S(f), \lambda) df$: frequencies coded at rate $R(f) &gt; 0$ contribute distortion $\lambda$; frequencies not coded contribute their full power $S(f)$.</p>
-<p><strong>Why this appears in practice.</strong> JPEG implicitly performs water-filling: the DCT decomposes the image into frequency components (the $8 \times 8$ block coefficients), and quantization allocates more bits to low-frequency components (large $S(f)$, carrying most of the image energy) and fewer to high-frequency components (small $S(f)$, fine detail). Audio codecs like MP3 do the same explicitly in the frequency domain.</p>
+<p><strong>Why this appears in practice.</strong> JPEG implicitly performs water-filling: the DCT decomposes the image into frequency components (the $8 \times 8$ block coefficients), and quantization allocates more bits to low-frequency components (large $S(f)$, carrying most of the image energy) and fewer to high-frequency components (small $S(f)$, fine detail). Audio codecs like MP3 do the same explicitly in the frequency domain, with a perceptual model deciding how much error each band can hide.</p>
+<div class="sf" data-sf="player" data-src="/data/rate-distortion-theory/waterfill.json"></div>
 <hr>
 <h2 id="shannons-lossy-source-coding-theorem">Shannon&rsquo;s Lossy Source Coding Theorem</h2>
 <p><strong>Theorem.</strong> For a source $X$ with rate-distortion function $R(D)$:</p>
@@ -254,9 +260,9 @@
 <hr>
 <h2 id="applications-jpeg-and-neural-image-compression">Applications: JPEG and Neural Image Compression</h2>
 <p><strong>JPEG</strong> operates on an $R$-$D$ trade-off. The &ldquo;quality&rdquo; parameter controls quantization step sizes in the DCT domain. A coarser quantization step means more reconstruction error (higher $D$) but fewer bits after entropy coding (lower $R$). Choosing a quality parameter is choosing a point on the $R(D)$ curve - though JPEG does not explicitly compute $R(D)$ and does not achieve it optimally.</p>
-<p><strong>Neural image compression</strong> (Balle et al., Google, 2017 onwards) directly optimizes the rate-distortion Lagrangian. The encoder $f_\theta$ compresses image $X$ to a latent $Z = f_\theta(X)$; a quantizer and entropy model estimate the rate $R = -\log P(Z)$; the decoder $g_\phi$ reconstructs $\hat{X} = g_\phi(Z)$. Training minimizes</p>
+<p><strong>Neural image compression</strong> (Ballé, Laparra and Simoncelli, 2017, followed by Ballé and colleagues' hyperprior models at Google) directly optimizes the rate-distortion Lagrangian. The encoder $f_\theta$ compresses image $X$ to a latent $Z = f_\theta(X)$; a quantizer and entropy model estimate the rate $R = -\log P(Z)$; the decoder $g_\phi$ reconstructs $\hat{X} = g_\phi(Z)$. Training minimizes</p>
 <p>$$\mathcal{L} = R + \lambda D = -\log P(Z) + \lambda  d(X, g_\phi(Z))$$</p>
-<p>jointly over encoder, decoder, and entropy model parameters. Different values of $\lambda$ trace out different points on the $R$-$D$ curve. At high enough quality (low $\lambda$), neural codecs now outperform HEVC on standard benchmarks, achieving lower distortion at the same rate. They approach the true $R(D)$ more closely than handcrafted codecs because the encoder and decoder are jointly optimized.</p>
+<p>jointly over encoder, decoder, and entropy model parameters. Different values of $\lambda$ trace out different points on the $R$-$D$ curve. Larger $\lambda$ weights distortion more and gives higher quality. The best neural codecs now outperform HEVC, and in some studies even VVC, on standard benchmarks, achieving lower distortion at the same rate, though at far higher decoding cost. They approach the true $R(D)$ more closely than handcrafted codecs because the encoder and decoder are jointly optimized.</p>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>
@@ -276,7 +282,7 @@
 <tr>
 <td>Gaussian source, squared error</td>
 <td>$R(D) = \frac{1}{2}\log_2(\sigma^2/D)$</td>
-<td>Halving distortion costs 1 bit</td>
+<td>Halving distortion costs ½ bit</td>
 </tr>
 <tr>
 <td>Properties</td>
@@ -284,8 +290,8 @@
 <td>First bits cheapest; zero rate at $D_{\max}$</td>
 </tr>
 <tr>
-<td>Water-filling</td>
-<td>$R(f) = \frac{1}{2}\log_2(\lambda/S(f))$</td>
+<td>Reverse water-filling</td>
+<td>$R(f) = \max(0, \frac{1}{2}\log_2(S(f)/\lambda))$</td>
 <td>Allocate bits to high-power components</td>
 </tr>
 <tr>
