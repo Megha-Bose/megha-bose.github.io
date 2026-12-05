@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -151,7 +154,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -192,15 +195,16 @@ $$\text{Sign}_{sk}(m) = H(m)^d \bmod N, \quad \text{Vrfy}_{pk}(m, \sigma) = [\si
 <p>If $H$ is a collision-resistant hash function:</p>
 <ul>
 <li>The no-message attack produces $m = H^{-1}(\sigma^e)$, which requires inverting $H$ - hard.</li>
-<li>Multiplication of signatures on $H(m_1)$ and $H(m_2)$ gives a signature on $H(m_1) \cdot H(m_2) \bmod N$, which is not $H(m)$ for any obvious $m$ - collision resistance makes finding such $m$ hard.</li>
+<li>Multiplication of signatures on $H(m_1)$ and $H(m_2)$ gives a signature on $H(m_1) \cdot H(m_2) \bmod N$, which is useful only if the forger can find an $m$ with $H(m) = H(m_1) \cdot H(m_2) \bmod N$. Collision resistance alone does not rule this out - it is a different property - which is why the proofs model $H$ as a random oracle.</li>
 </ul>
-<p>More carefully: in the <strong>random oracle model</strong>, RSA-PKCS1-v1.5 signatures and RSA-PSS are proved EUF-CMA secure. RSA-PSS (Probabilistic Signature Scheme) is the standardized scheme.</p>
+<p>More carefully: in the <strong>random oracle model</strong>, RSA full-domain hash (FDH, where $H$ outputs a whole element of $\mathbb{Z}_N$, not just 256 bits) and RSA-PSS (Probabilistic Signature Scheme) are proved EUF-CMA secure, with PSS having the tighter proof. The older PKCS#1 v1.5 signature padding is still the most widely deployed, and a proof for it only arrived in 2018. Today most new systems use elliptic-curve signatures instead (ECDSA, or Ed25519, a Schnorr variant described below).</p>
 <p><strong>Generic hash-and-sign.</strong> If $\Pi$ is a signature scheme secure for messages in $\{0,1\}^n$ and $H: \{0,1\}^* \to \{0,1\}^n$ is collision-resistant, then sign $H(m)$ instead of $m$. Security reduction: a forger for the composed scheme implies either a forger for $\Pi$ on $n$-bit messages (with the same signature query translated through $H$) or a collision in $H$.</p>
 <hr>
-<h2 id="impossibility-sources">Impossibility Sources</h2>
-<p><strong>Cannot sign without a key.</strong> Any secure signature scheme requires a secret key. If the signer and verifier share no secret information, an adversary with access to the verification algorithm can simply simulate it to find a valid forgery.</p>
-<p><strong>No deterministic EUF-CMA-secure signature scheme.</strong> Actually this is FALSE - RSA-based deterministic schemes can be secure. But a key limitation: the signer must know the secret key even to produce consistent signatures; without the key, no forger can produce valid signatures, by definition.</p>
-<p><strong>Signature schemes cannot provide perfect security.</strong> Because $pk$ is public and the verification algorithm is public, an unbounded adversary can always find $sk$ by exhaustive search over all key pairs. Signatures are computationally secure only.</p>
+<h2 id="what-signatures-need">What Signatures Need</h2>
+<p><strong>Signatures need only one-way functions.</strong> Public key encryption seems to need algebraic structure such as factoring or discrete logs, but signatures do not: Rompel (1990) showed that EUF-CMA-secure signatures exist if and only if one-way functions exist. Lamport&rsquo;s one-time signatures, built from nothing but a hash function, are the starting point, and the NIST post-quantum standard SLH-DSA (SPHINCS+) is a modern descendant.</p>
+<p><strong>Deterministic signing is fine.</strong> Randomness is not required for security: RSA-FDH and Ed25519 are deterministic. Ed25519 derives its per-signature nonce by hashing the secret key with the message, precisely to avoid the failure below.</p>
+<p><strong>Nonce reuse is fatal.</strong> In Schnorr-style schemes and ECDSA, each signature uses a secret nonce $r$. Reusing one across two messages lets anyone solve for the secret key from the two signatures - the Schnorr section below shows the algebra.</p>
+<p><strong>No perfect security.</strong> Because $pk$ and the verification algorithm are public, an unbounded adversary can always find a valid $sk$ by exhaustive search over key pairs. Signatures are computationally secure only.</p>
 <hr>
 <h2 id="oblivious-transfer">Oblivious Transfer</h2>
 <p><strong>Protocol (1-out-of-2 OT).</strong> Sender has two messages $m_0, m_1$. Receiver has a choice bit $b$. At the end:</p>
@@ -208,7 +212,7 @@ $$\text{Sign}_{sk}(m) = H(m)^d \bmod N, \quad \text{Vrfy}_{pk}(m, \sigma) = [\si
 <li>Receiver learns $m_b$ and nothing about $m_{1-b}$.</li>
 <li>Sender learns nothing about $b$.</li>
 </ul>
-<p><strong>Why this is important.</strong> OT is a foundational primitive: it is complete for secure computation (any two-party function can be computed using OT as the only primitive). It is also impossible to achieve without computational assumptions - information-theoretically, the sender can always learn something about $b$.</p>
+<p><strong>Why this is important.</strong> OT is a foundational primitive: it is complete for secure computation (any two-party function can be computed using OT as the only primitive). It is also impossible to achieve with information-theoretic security from scratch between two parties: without a computational assumption (or a physical resource such as a noisy channel), either the sender can learn $b$ or the receiver can learn both messages.</p>
 <p><strong>ElGamal-based OT.</strong> Receiver generates two public keys $pk_0, pk_1$, one of which is a &ldquo;valid&rdquo; key (receiver knows $sk_b$) and the other is an &ldquo;indistinguishable garbage&rdquo; key (receiver doesn&rsquo;t know its secret key). Receiver sends both. Sender encrypts $m_i$ under $pk_i$. Receiver can decrypt only $m_b$.</p>
 <hr>
 <h2 id="secret-sharing">Secret Sharing</h2>
@@ -217,7 +221,8 @@ $$\text{Sign}_{sk}(m) = H(m)^d \bmod N, \quad \text{Vrfy}_{pk}(m, \sigma) = [\si
 $$f(x) = s + a_1 x + a_2 x^2 + \cdots + a_{t-1} x^{t-1}, \quad a_i \leftarrow \mathbb{F}_q$$
 Give party $i$ the share $f(i)$. Any $t$ parties can reconstruct $f$ by polynomial interpolation (Lagrange interpolation on $t$ points of a degree-$t-1$ polynomial). Any $t-1$ parties see a polynomial with $t-1$ constraints and one free coefficient - consistent with any value of $f(0)$.</p>
 <p><strong>Perfect secrecy of secret sharing.</strong> Shamir&rsquo;s scheme is information-theoretically secure: the shares of any $t-1$ parties are identically distributed regardless of $s$. No computational assumption is needed.</p>
-<p><strong>General access structures.</strong> A $(t,n)$-threshold is a special case. A <strong>general access structure</strong> defines a collection $\mathcal{A}$ of &ldquo;authorized sets&rdquo; (subsets of parties that can reconstruct) and &ldquo;forbidden sets&rdquo; (subsets that must learn nothing). A secret sharing scheme for $\mathcal{A}$ ensures: any authorized set can reconstruct $s$; any forbidden set learns nothing. Monotone span programs characterize which access structures have efficient secret sharing schemes.</p>
+<div class="sf" data-sf="player" data-src="/data/digital-signatures-advanced-crypto/shamir.json"></div>
+<p><strong>General access structures.</strong> A $(t,n)$-threshold is a special case. A <strong>general access structure</strong> defines a collection $\mathcal{A}$ of &ldquo;authorized sets&rdquo; (subsets of parties that can reconstruct) and &ldquo;forbidden sets&rdquo; (subsets that must learn nothing). A secret sharing scheme for $\mathcal{A}$ ensures: any authorized set can reconstruct $s$; any forbidden set learns nothing. Every monotone access structure has some scheme, but generic constructions can need exponentially long shares. Monotone span programs characterize exactly which access structures have efficient <em>linear</em> schemes, the kind Shamir&rsquo;s is.</p>
 <hr>
 <h2 id="zero-knowledge-proofs">Zero-Knowledge Proofs</h2>
 <p><strong>Goal.</strong> Prover $P$ wants to convince verifier $V$ that it knows a secret $x$ satisfying some relation $R(x, y)$ (e.g., $y = g^x$ in a group, i.e., $P$ knows the discrete log of $y$) - without revealing $x$.</p>
@@ -235,18 +240,20 @@ Give party $i$ the share $f(i)$. Any $t$ parties can reconstruct $f$ by polynomi
 <li>$P$ sends response $s = r + ex \bmod q$.</li>
 <li>$V$ accepts if $g^s = c \cdot y^e$.</li>
 </ol>
-<p>Completeness: $g^s = g^{r+ex} = g^r \cdot (g^x)^e = c \cdot y^e$. Soundness: if two valid responses $s, s'$ to the same commitment $c$ but different challenges $e \neq e'$ are given, then $x = (s - s')/(e - e')$ - extractable. Zero-knowledge: simulator chooses random $e, s$, computes $c = g^s \cdot y^{-e}$; produces $(c, e, s)$ - a valid-looking transcript without knowing $x$.</p>
+<p>Completeness: $g^s = g^{r+ex} = g^r \cdot (g^x)^e = c \cdot y^e$. Soundness: if two valid responses $s, s'$ to the same commitment $c$ but different challenges $e \neq e'$ are given, then $x = (s - s')/(e - e')$ - extractable. Zero-knowledge: simulator chooses random $e, s$, computes $c = g^s \cdot y^{-e}$; produces $(c, e, s)$ - a valid-looking transcript without knowing $x$. Strictly, this shows <em>honest-verifier</em> zero knowledge: it covers a verifier who picks $e$ at random, independent of $c$. (With challenges drawn from a small set, rewinding gives full zero knowledge; with challenges from all of $\mathbb{Z}_q$, Schnorr is not known to be zero-knowledge against cheating verifiers.)</p>
+<p><strong>Schnorr signatures.</strong> Replace the verifier&rsquo;s random challenge with a hash, $e = H(c \| m)$ (the Fiat-Shamir transform), and the transcript $(c, s)$ becomes a non-interactive signature on $m$, secure in the random oracle model. Ed25519 and Bitcoin&rsquo;s Taproot signatures are Schnorr signatures; ECDSA is a less elegant cousin designed around Schnorr&rsquo;s patent, which expired in 2008.</p>
+<div class="sf" data-sf="player" data-src="/data/digital-signatures-advanced-crypto/schnorr.json"></div>
 <hr>
 <h2 id="noise-based-encryption-lwe">Noise-Based Encryption (LWE)</h2>
 <p><strong>Learning With Errors (LWE).</strong> Given many samples $(a_i, b_i)$ where $a_i \leftarrow \mathbb{Z}_q^n$ and $b_i = \langle a_i, s \rangle + e_i \bmod q$ (with small noise $e_i$), find $s$.</p>
-<p>LWE is believed hard even for quantum computers. This is the basis of <strong>post-quantum cryptography</strong>. Regev (2005) showed that LWE is as hard as worst-case lattice problems (e.g., GapSVP). LWE-based encryption (Regev&rsquo;s scheme) and key exchange (Kyber, the NIST-selected post-quantum standard) are built on this hardness.</p>
+<p>LWE is believed hard even for quantum computers. This is the basis of <strong>post-quantum cryptography</strong>. Regev (2005) showed that LWE is as hard as worst-case lattice problems (e.g., GapSVP) for quantum algorithms; Peikert (2009) gave a classical reduction for some parameters. LWE-based encryption (Regev&rsquo;s scheme) and key encapsulation (Kyber, standardized by NIST in 2024 as ML-KEM, using the module-LWE variant) are built on this hardness, as is the signature standard ML-DSA (Dilithium).</p>
 <hr>
 <h2 id="multi-party-computation">Multi-Party Computation</h2>
 <p><strong>Goal.</strong> $n$ parties each have a private input $x_i$. They want to jointly compute $f(x_1, \ldots, x_n)$ without any party revealing its input to any other party.</p>
 <p><strong>TTP (Trusted Third Party).</strong> The trivial solution: everyone sends their input to a trusted third party; TTP computes $f$ and sends the result. Secure, but requires a trustworthy party that doesn&rsquo;t exist in practice.</p>
 <p><strong>Private MPC.</strong> Without a TTP, can the parties compute $f$ themselves? Yes, in general:</p>
 <p><strong>Yao&rsquo;s garbled circuits (1986).</strong> For two parties: the function $f$ is represented as a boolean circuit. One party &ldquo;garbles&rdquo; the circuit (encrypts gate truth tables with double keys) and sends it to the other. The other party obliviously evaluates the circuit using OT to receive the right keys for its inputs. At the end, only the output is learned. This achieves secure computation for any two-party function.</p>
-<p><strong>GMW protocol.</strong> Generalizes to $n$ parties using secret sharing and OT. Each wire value is additively shared among all parties; gate computation uses local XOR (free) and OT for AND gates.</p>
+<p><strong>GMW protocol (Goldreich, Micali, Wigderson, 1987).</strong> Generalizes to $n$ parties using secret sharing and OT. Each wire value is additively shared among all parties; gate computation uses local XOR (free) and OT for AND gates.</p>
 <p><strong>Security:</strong> semi-honest (parties follow the protocol honestly but try to extract information) vs. malicious (parties can deviate arbitrarily). Malicious security requires additional techniques (commitments, ZKPs of correct execution).</p>
 <hr>
 <h2 id="complexity-p-np-bpp-and-zkp">Complexity: P, NP, BPP, and ZKP</h2>
@@ -254,12 +261,12 @@ Give party $i$ the share $f(i)$. Any $t$ parties can reconstruct $f$ by polynomi
 <ul>
 <li><strong>P:</strong> problems solvable in deterministic polynomial time.</li>
 <li><strong>NP:</strong> problems where a polynomial-length witness can be verified in polynomial time. Most hard problems in cryptography (factoring, DLP) are in NP but not known to be in P.</li>
-<li><strong>BPP (Bounded-error Probabilistic Polynomial time):</strong> problems solvable by a randomized polynomial-time algorithm with error probability $\leq 1/3$. Primality testing (before AKS, with Miller-Rabin) is in BPP; it is now known to be in P.</li>
-<li><strong>BPNP = MA:</strong> problems where a probabilistic polynomial-time verifier can check a witness. Merlin-Arthur games.</li>
+<li><strong>BPP (Bounded-error Probabilistic Polynomial time):</strong> problems solvable by a randomized polynomial-time algorithm with error probability $\leq 1/3$. Primality testing was known to be in BPP (Miller-Rabin) long before the 2002 AKS algorithm put it in P.</li>
+<li><strong>MA (Merlin-Arthur):</strong> problems where a probabilistic polynomial-time verifier checks a witness sent by an all-powerful prover. It contains both NP and BPP.</li>
 <li><strong>IP (Interactive Proofs):</strong> problems where an interactive protocol between a PPT verifier and an unbounded prover convinces the verifier. $\text{IP} = \text{PSPACE}$.</li>
-<li><strong>ZKP (as complexity class):</strong> the class of languages with zero-knowledge proofs. Under certain assumptions, every NP language has a ZKP (via Blum&rsquo;s three-coloring ZKP: any NP-complete problem&rsquo;s ZKP gives ZKPs for all of NP). This means: if you can prove you know a satisfying assignment for any boolean formula, you can prove knowledge of any NP witness in zero knowledge.</li>
+<li><strong>ZKP (as complexity class):</strong> the class of languages with zero-knowledge proofs. If one-way functions exist, every NP language has a computational ZKP (Goldreich, Micali and Wigderson&rsquo;s 1986 proof for graph 3-coloring; Blum gave one for Hamiltonian cycles. Since these problems are NP-complete, a ZKP for one gives ZKPs for all of NP). This means: if you can prove you know a satisfying assignment for any boolean formula, you can prove knowledge of any NP witness in zero knowledge.</li>
 </ul>
-<p>The hierarchy: $\text{P} \subseteq \text{BPP} \subseteq \text{NP} \subseteq \text{IP} = \text{PSPACE}$. The class ZKP (languages with ZKPs) contains NP under computational assumptions (OWF).</p>
+<p>The known inclusions: $\text{P} \subseteq \text{NP} \subseteq \text{MA} \subseteq \text{IP} = \text{PSPACE}$, and $\text{P} \subseteq \text{BPP} \subseteq \text{MA}$. Whether BPP is inside NP is open, though most researchers believe $\text{BPP} = \text{P}$. The class ZKP (languages with ZKPs) contains NP under computational assumptions (OWF).</p>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>
@@ -280,7 +287,7 @@ Give party $i$ the share $f(i)$. Any $t$ parties can reconstruct $f$ by polynomi
 </tr>
 <tr>
 <td>Hash-and-sign</td>
-<td>Sign $H(m)$; collision resistance prevents forgery on related messages</td>
+<td>Sign $H(m)$; secure with full-domain hash or PSS in the random oracle model</td>
 </tr>
 <tr>
 <td>Oblivious transfer</td>
@@ -296,7 +303,7 @@ Give party $i$ the share $f(i)$. Any $t$ parties can reconstruct $f$ by polynomi
 </tr>
 <tr>
 <td>Schnorr protocol</td>
-<td>ZKP for discrete log; commitment-challenge-response</td>
+<td>Honest-verifier ZKP for discrete log; Fiat-Shamir gives Schnorr signatures; nonce reuse leaks the key</td>
 </tr>
 <tr>
 <td>LWE / post-quantum</td>
