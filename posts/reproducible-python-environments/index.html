@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -155,7 +158,7 @@ You trace the issue. Somewhere in the dependency tree, numpy updated from 1.24.3
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -168,12 +171,13 @@ You trace the issue. Somewhere in the dependency tree, numpy updated from 1.24.3
 <hr>
 <h2 id="the-production-bug-that-wasnt">The Production Bug That Wasn&rsquo;t</h2>
 <p>Six months after shipping a machine learning model, a colleague opens a bug report: the model&rsquo;s outputs have changed. The code hasn&rsquo;t been touched. The data hasn&rsquo;t changed. But the numbers are different.</p>
-<p>You trace the issue. Somewhere in the dependency tree, <code>numpy</code> updated from <code>1.24.3</code> to <code>1.26.0</code>. A transitive dependency - one you didn&rsquo;t directly depend on, one you probably didn&rsquo;t even know was in your stack - pulled in the new version. NumPy&rsquo;s random number generation behavior changed subtly between those versions. The model&rsquo;s results are now unreproducible against the original baseline.</p>
-<p>This is not a pathological edge case. It happens constantly, in every team that doesn&rsquo;t actively manage dependencies. The Python packaging ecosystem&rsquo;s default behavior is to install the latest compatible version of everything, every time. &ldquo;Compatible&rdquo; means many things; &ldquo;latest&rdquo; means time-dependent; and the combination means that <code>pip install my-project</code> next week produces a different environment than <code>pip install my-project</code> today.</p>
+<p>You trace the issue. Somewhere in the dependency tree, <code>numpy</code> updated from <code>1.24.3</code> to <code>1.26.0</code>. A transitive dependency - one you didn&rsquo;t directly depend on, one you probably didn&rsquo;t even know was in your stack - pulled in the new version. Somewhere between those versions, a numerical code path changed - a reduction vectorized differently, a library linked against a different BLAS - and floating-point results moved in the last few digits, enough to flip a few thresholded predictions. The model&rsquo;s results are now unreproducible against the original baseline.</p>
+<p>This is not a pathological edge case. It happens constantly, in every team that doesn&rsquo;t actively manage dependencies. The Python packaging ecosystem&rsquo;s default behavior is to install the latest compatible version of everything, every time.</p>
+<div class="sf" data-sf="player" data-src="/data/reproducible-python-environments/drift.json"></div> "Compatible" means many things; "latest" means time-dependent; and the combination means that `pip install my-project` next week produces a different environment than `pip install my-project` today.
 <p>Reproducible environments are the solution. The philosophy is simple: every dependency, direct and transitive, pinned to an exact version, stored in version control, installed identically everywhere.</p>
 <h2 id="a-brief-history-of-python-packaging">A Brief History of Python Packaging</h2>
 <p>Understanding how Python packaging evolved explains why it&rsquo;s still fragmented and why the &ldquo;right&rdquo; answer changes every few years.</p>
-<p><strong>pip</strong> arrived in 2008 as a replacement for <code>easy_install</code>. It introduced the concept of packages hosted on PyPI, installable with a single command. A miraculous improvement at the time. But pip&rsquo;s resolver, for most of its history, was not a real dependency resolver - it installed things greedily and hoped for the best. Conflicts were your problem to discover.</p>
+<p><strong>pip</strong> arrived in 2008 as a replacement for <code>easy_install</code>, installing packages from PyPI (which had existed since 2003) with a single command and, crucially, the ability to uninstall them. A big improvement at the time. But pip&rsquo;s resolver, for most of its history, was not a real dependency resolver - it installed things greedily and hoped for the best. Conflicts were your problem to discover.</p>
 <p><strong>virtualenv</strong> (2007, standardized as <code>venv</code> in Python 3.3) solved the isolation problem: each project gets its own Python installation, isolated from system Python and from other projects. This was essential but orthogonal to reproducibility.</p>
 <p><strong><code>requirements.txt</code></strong> became the lingua franca for pinning: run <code>pip freeze &gt; requirements.txt</code>, commit the file, have others <code>pip install -r requirements.txt</code>. This worked, mostly. The problems were subtle: <code>pip freeze</code> captures everything in your environment, including tools you installed interactively, and it provides no signal about which packages are direct dependencies vs. transitive ones.</p>
 <p><strong>pipenv</strong> (2017) tried to solve this by introducing a <code>Pipfile</code> for direct dependencies and <code>Pipfile.lock</code> for the full pinned tree. It was the right idea. The execution was troubled - a slow resolver, confusing behavior, and eventually slow maintenance.</p>
@@ -182,10 +186,11 @@ You trace the issue. Somewhere in the dependency tree, numpy updated from 1.24.3
 <p>The fragmentation is real and frustrating. Ask five experienced Python engineers what toolchain you should use, and you&rsquo;ll get five confident but different answers. The ecosystem has never agreed on a single standard, and each generation of tools has tried to paper over the limitations of the previous one.</p>
 <h2 id="the-dependency-resolution-problem">The Dependency Resolution Problem</h2>
 <p>When you install package A (which requires B&gt;=1.0) and package C (which requires B&lt;2.0), a resolver must find a version of B that satisfies both constraints. This is an instance of the Boolean satisfiability problem - NP-complete in the worst case.</p>
-<p>pip&rsquo;s original greedy resolver would install the latest B, then sometimes fail at install time if a constraint was violated. Modern pip uses a backtracking resolver (added in pip 20.3) that actually walks the constraint graph, but it&rsquo;s slow for complex graphs and still occasionally produces suboptimal solutions.</p>
-<p><strong>Poetry</strong> uses a custom resolver that produces a lockfile guaranteeing that the installed environment is exactly as specified. The lockfile includes every transitive dependency, pinned to its exact version, along with checksums for the distribution files. Installing from <code>poetry.lock</code> on any machine produces a byte-identical environment (modulo platform differences for compiled packages).</p>
-<p><strong>uv</strong> uses a resolver derived from PubGrub, a modern dependency resolution algorithm that produces human-readable error messages when resolution fails - a notable improvement over pip&rsquo;s cryptic conflict errors.</p>
-<p><strong>conda</strong> uses a SAT solver (previously GLPK, now libmamba). SAT solvers guarantee a globally consistent solution if one exists, making conda&rsquo;s resolution more reliable for complex scientific stacks. The cost is solver time: conda environments with many packages can take minutes to solve.</p>
+<p>pip&rsquo;s original greedy resolver would install the latest B, then sometimes leave a broken environment with only a warning. Modern pip uses a backtracking resolver (the default since pip 20.3, in 2020) that actually searches the constraint graph, though it can be slow for complex graphs.</p>
+<div class="sf" data-sf="player" data-src="/data/reproducible-python-environments/resolve.json"></div>
+<p><strong>Poetry</strong> uses its own implementation of the PubGrub algorithm and produces a lockfile guaranteeing that the installed environment is exactly as specified. The lockfile includes every transitive dependency, pinned to its exact version, along with checksums for the distribution files. Installing from <code>poetry.lock</code> on any machine produces a byte-identical environment (modulo platform differences for compiled packages).</p>
+<p><strong>uv</strong> also uses PubGrub (via the Rust <code>pubgrub</code> crate). PubGrub&rsquo;s strength is that when resolution fails, it can explain why in human-readable terms - a notable improvement over older resolvers' conflict errors.</p>
+<p><strong>conda</strong> treats resolution as a SAT problem: its classic solver used the PicoSAT library, and since 2023 the default is the much faster libmamba solver, built on libsolv. These solvers search for a globally consistent solution, which matters for complex scientific stacks. The cost is solver time: conda environments with many packages can take minutes to solve.</p>
 <h2 id="virtual-environments-isolation-without-reproducibility">Virtual Environments: Isolation Without Reproducibility</h2>
 <p>A virtual environment creates an isolated Python installation for a project. Installing packages inside it doesn&rsquo;t affect the system Python or other virtual environments.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">python -m venv .venv
@@ -201,7 +206,7 @@ pip install numpy pandas
 <p>Third, <code>requirements.txt</code> has no built-in mechanism for separating production dependencies from development dependencies (test runners, linters, type checkers). Separating them requires multiple files with <code>-r other-file.txt</code> includes - workable but messy.</p>
 <p><strong>pip-tools</strong> is a middle ground that addresses some of this. You write a <code>requirements.in</code> with just your direct dependencies (unpinned), run <code>pip-compile</code> to generate a fully pinned <code>requirements.txt</code>, and commit both. The <code>.in</code> file is readable and maintainable; the generated <code>.txt</code> file is what gets installed.</p>
 <h2 id="poetry-and-pyprojecttoml">Poetry and pyproject.toml</h2>
-<p><code>pyproject.toml</code> is the modern standard for Python project metadata, introduced by PEP 517/518. It replaces <code>setup.py</code>, <code>setup.cfg</code>, and every other project metadata format. All serious modern tools use it.</p>
+<p><code>pyproject.toml</code> is the modern standard for Python project configuration: PEP 518 introduced the file, and PEP 621 standardized the <code>[project]</code> table for metadata. It replaces <code>setup.cfg</code> and most uses of <code>setup.py</code>. All serious modern tools read it.</p>
 <p>Poetry&rsquo;s model is clean: <code>pyproject.toml</code> declares direct dependencies with version constraints; <code>poetry.lock</code> pins the full resolution to exact versions and checksums. You commit both. On any machine:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">poetry install            <span style="color:#75715e"># installs exactly what&#39;s in poetry.lock</span>
 poetry add requests       <span style="color:#75715e"># adds to pyproject.toml, updates poetry.lock</span>
@@ -238,7 +243,7 @@ uv run python train.py
 uv lock --upgrade-package numpy
 </code></pre></div><p><code>uv.lock</code> is committed to version control. <code>uv sync</code> on any machine installs exactly those versions. The resolver is fast enough that <code>uv sync</code> in CI completes in seconds rather than minutes.</p>
 <p>uv also replaces <code>pyenv</code> for Python version management: <code>uv python install 3.11</code> downloads and installs a specific Python version without touching the system.</p>
-<p>The main risk: uv is young (2024). Its lockfile format is not yet stable across major versions. For projects that need long-term stability guarantees, Poetry&rsquo;s more established ecosystem may be preferable. For new projects where you can track the tooling, uv is the right choice.</p>
+<p>The main risk: uv is young (first released in 2024) and still moves fast. For projects that need long-term stability guarantees, Poetry&rsquo;s more established ecosystem may be preferable. For new projects where you can track the tooling, uv is the right choice.</p>
 <h2 id="conda-when-pip-is-not-enough">conda: When pip Is Not Enough</h2>
 <p>For scientific computing and ML, pip alone is insufficient. <code>numpy</code>, <code>scipy</code>, <code>PyTorch</code>, and their dependencies link against native libraries - BLAS, LAPACK, CUDA, cuDNN - that live outside Python&rsquo;s package management. <code>pip install numpy</code> installs the Python package, but which BLAS implementation is linked? What CUDA version?</p>
 <p>conda manages both Python packages and native libraries in a single coherent environment. <code>conda install pytorch -c pytorch</code> installs PyTorch along with the correct CUDA and cuDNN versions, resolved together.</p>
@@ -255,17 +260,18 @@ conda env export &gt; environment.yml
 </span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">WORKDIR</span><span style="color:#e6db74"> /app</span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">COPY</span> pyproject.toml uv.lock ./<span style="color:#960050;background-color:#1e0010">
-</span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">RUN</span> pip install uv <span style="color:#f92672">&amp;&amp;</span> uv sync --frozen --no-dev<span style="color:#960050;background-color:#1e0010">
+</span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">RUN</span> pip install uv <span style="color:#f92672">&amp;&amp;</span> uv sync --locked --no-dev<span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">COPY</span> src/ ./src/<span style="color:#960050;background-color:#1e0010">
+</span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">ENV</span> PATH<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;/app/.venv/bin:</span>$PATH<span style="color:#e6db74">&#34;</span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">CMD</span> [<span style="color:#e6db74">&#34;python&#34;</span>, <span style="color:#e6db74">&#34;-m&#34;</span>, <span style="color:#e6db74">&#34;src.serve&#34;</span>]<span style="color:#960050;background-color:#1e0010">
-</span></code></pre></div><p>The <code>--frozen</code> flag tells uv to refuse to update the lockfile and fail if <code>uv.lock</code> doesn&rsquo;t satisfy <code>pyproject.toml</code>. This is the correct behavior in production: if the lockfile is out of date with the manifest, the build fails explicitly rather than silently resolving to different versions.</p>
+</span></code></pre></div><p><code>uv sync</code> installs into a <code>.venv</code> inside the project, so the <code>PATH</code> line makes <code>python</code> mean that environment&rsquo;s interpreter. The <code>--locked</code> flag tells uv to fail if <code>uv.lock</code> is out of date with <code>pyproject.toml</code> instead of quietly re-resolving. (<code>--frozen</code> is different: it installs from the lockfile without checking it against <code>pyproject.toml</code> at all.) Failing is the correct behavior in production: if the lockfile is out of date with the manifest, the build stops explicitly rather than silently resolving to different versions.</p>
 <p>Multi-stage builds keep images small:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-dockerfile" data-lang="dockerfile"><span style="color:#66d9ef">FROM</span><span style="color:#e6db74"> python:3.11.9-slim-bookworm AS builder</span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">WORKDIR</span><span style="color:#e6db74"> /build</span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">RUN</span> pip install uv<span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">COPY</span> pyproject.toml uv.lock ./<span style="color:#960050;background-color:#1e0010">
-</span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">RUN</span> uv export --frozen --no-dev -o requirements.txt<span style="color:#960050;background-color:#1e0010">
+</span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">RUN</span> uv export --locked --no-dev -o requirements.txt<span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">RUN</span> pip install --user --no-cache-dir -r requirements.txt<span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">FROM</span><span style="color:#e6db74"> python:3.11.9-slim-bookworm AS runtime</span><span style="color:#960050;background-color:#1e0010">
@@ -274,13 +280,13 @@ conda env export &gt; environment.yml
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">COPY</span> src/ ./src/<span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">ENV</span> PATH<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;/root/.local/bin:</span>$PATH<span style="color:#e6db74">&#34;</span><span style="color:#960050;background-color:#1e0010">
 </span><span style="color:#960050;background-color:#1e0010"></span><span style="color:#66d9ef">CMD</span> [<span style="color:#e6db74">&#34;python&#34;</span>, <span style="color:#e6db74">&#34;-m&#34;</span>, <span style="color:#e6db74">&#34;src.serve&#34;</span>]<span style="color:#960050;background-color:#1e0010">
-</span></code></pre></div><p>The builder stage installs compilers and build tools; the runtime stage has none of them. The final image is smaller and has a smaller attack surface.</p>
+</span></code></pre></div><p>Anything the builder stage needs only for installing - uv itself, compilers for packages without prebuilt wheels - stays out of the runtime stage. The final image is smaller and has a smaller attack surface.</p>
 <p>In the context of <a href="/posts/cicd-devops/" target="_blank" rel="noopener noreferrer">CI/CD - Deploying Early, Deploying Often, Deploying Without Fear</a>
-, &ldquo;same image everywhere&rdquo; is significantly more reproducible than virtual environments. The CI pipeline, staging environment, and production all run the exact same Docker image. There&rsquo;s no &ldquo;works in CI but not in prod&rdquo; class of failure because there&rsquo;s nothing different between the two environments.</p>
+, &ldquo;same image everywhere&rdquo; is significantly more reproducible than virtual environments. The CI pipeline, staging environment, and production all run the exact same Docker image. That eliminates the whole class of &ldquo;works in CI but not in prod&rdquo; failures caused by different installed software; what remains are differences in configuration, data and hardware.</p>
 <h2 id="lambda-layers-and-serverless">Lambda Layers and Serverless</h2>
-<p>AWS Lambda has a 50 MB deployment package limit (250 MB unzipped). A PyTorch-based inference function easily exceeds this. The solution is Lambda Layers: separately versioned packages that are mounted into the Lambda execution environment at runtime.</p>
-<p>A common pattern: build a Lambda Layer for your heavy dependencies (numpy, scipy, scikit-learn) once, publish it as a versioned layer, and reference that layer ARN in your function definition. The function package contains only your application code. Layer pinning by ARN is reliable - a layer version is immutable.</p>
-<p>For very large models, Lambda&rsquo;s size limits make it impractical regardless of packaging. ECS or EKS with container-based deployment is the correct solution - and with container images as the artifact, Docker&rsquo;s full reproducibility applies.</p>
+<p>AWS Lambda limits a zip deployment to 50 MB zipped for direct upload and 250 MB unzipped - and that 250 MB includes all of the function&rsquo;s layers. Lambda Layers are separately versioned packages mounted into the execution environment at runtime, which helps with sharing and versioning dependencies but not with size.</p>
+<p>A common pattern: build a Lambda Layer for your shared dependencies (numpy, scikit-learn) once, publish it as a versioned layer, and reference that layer ARN in your function definition. The function package contains only your application code. Layer pinning by ARN is reliable - a layer version is immutable.</p>
+<p>A PyTorch inference function easily exceeds 250 MB. For that, Lambda also accepts container images up to 10 GB, which brings Docker&rsquo;s reproducibility with it. For very large models or GPU inference, Lambda is impractical regardless of packaging. ECS or EKS with container-based deployment is the correct solution - and with container images as the artifact, Docker&rsquo;s full reproducibility applies.</p>
 <h2 id="the-lockfile-maintenance-problem">The Lockfile Maintenance Problem</h2>
 <p>Lockfiles solve reproducibility but introduce a maintenance burden: security updates require explicit dependency bumps. If <code>cryptography</code> releases a security patch, you must update your lockfile to pick it up. It doesn&rsquo;t happen automatically.</p>
 <p>This is the correct behavior from a reproducibility standpoint - you never want dependencies changing without explicit action. But it means:</p>
@@ -349,9 +355,9 @@ conda env export &gt; environment.yml
 </tr>
 <tr>
 <td>Lambda Layers</td>
-<td>Large deps in serverless</td>
-<td>Very large models</td>
-<td>Serverless ML inference</td>
+<td>Shared, versioned deps in serverless</td>
+<td>The 250 MB unzipped limit (use container images)</td>
+<td>Serverless functions with common dependencies</td>
 </tr>
 </tbody>
 </table>
