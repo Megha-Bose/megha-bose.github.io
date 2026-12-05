@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -21,12 +24,12 @@
 <meta name="twitter:title" content="Word Embeddings - Meaning as Position in Space"/>
 <meta name="twitter:description" content="Helpful context:
  Neural Networks &amp; Perceptrons - Function Approximation, Layer by Layer  Probability as a Language - The Grammar of Uncertainty  Linear Transformations - Geometry Encoded as Arithmetic    king $-$ man $&#43;$ woman $\approx$ queen.
-This arithmetic works. In a well-trained word embedding space, if you take the vector for &ldquo;king,&rdquo; subtract the vector for &ldquo;man,&rdquo; and add the vector for &ldquo;woman,&rdquo; the result is close to the vector for &ldquo;queen."/>
+This arithmetic works, mostly. In a well-trained word embedding space, if you take the vector for &ldquo;king,&rdquo; subtract the vector for &ldquo;man,&rdquo; and add the vector for &ldquo;woman,&rdquo; the nearest other word to the result is usually &ldquo;queen."/>
 
     <meta property="og:title" content="Word Embeddings - Meaning as Position in Space" />
 <meta property="og:description" content="Helpful context:
  Neural Networks &amp; Perceptrons - Function Approximation, Layer by Layer  Probability as a Language - The Grammar of Uncertainty  Linear Transformations - Geometry Encoded as Arithmetic    king $-$ man $&#43;$ woman $\approx$ queen.
-This arithmetic works. In a well-trained word embedding space, if you take the vector for &ldquo;king,&rdquo; subtract the vector for &ldquo;man,&rdquo; and add the vector for &ldquo;woman,&rdquo; the result is close to the vector for &ldquo;queen." />
+This arithmetic works, mostly. In a well-trained word embedding space, if you take the vector for &ldquo;king,&rdquo; subtract the vector for &ldquo;man,&rdquo; and add the vector for &ldquo;woman,&rdquo; the nearest other word to the result is usually &ldquo;queen." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/word-embeddings/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2022-03-06T00:00:00+00:00" />
@@ -171,7 +174,7 @@ This arithmetic works. In a well-trained word embedding space, if you take the v
 </ul>
 <hr>
 <p>king $-$ man $+$ woman $\approx$ queen.</p>
-<p>This arithmetic works. In a well-trained word embedding space, if you take the vector for &ldquo;king,&rdquo; subtract the vector for &ldquo;man,&rdquo; and add the vector for &ldquo;woman,&rdquo; the result is close to the vector for &ldquo;queen.&rdquo; Not approximately, not usually - reliably, with cosine similarity above 0.8.</p>
+<p>This arithmetic works, mostly. In a well-trained word embedding space, if you take the vector for &ldquo;king,&rdquo; subtract the vector for &ldquo;man,&rdquo; and add the vector for &ldquo;woman,&rdquo; the nearest other word to the result is usually &ldquo;queen.&rdquo; On the standard analogy benchmark, the original Word2Vec vectors got roughly 60-70% of such questions right - with one caveat worth knowing: the search excludes the three input words, and without that rule the nearest word to king − man + woman is typically &ldquo;king&rdquo; itself.</p>
 <p>That words have geometry - that language has spatial structure, that analogical relationships correspond to linear transformations in a high-dimensional space - is one of the most surprising empirical findings in the history of NLP. How did we get there? And more importantly: why does it work?</p>
 <hr>
 <h2 id="the-input-representation-problem">The Input Representation Problem</h2>
@@ -219,8 +222,9 @@ This arithmetic works. In a well-trained word embedding space, if you take the v
 <h2 id="why-word2vec-works">Why Word2Vec Works</h2>
 <p>The embeddings capture distributional information because the model is forced to encode it. To predict that &ldquo;food&rdquo; appears in the context of &ldquo;dog,&rdquo; the model must encode something about &ldquo;dog&rdquo; that makes it predict food-related words. That something, compressed into a $d$-dimensional vector, is the word&rsquo;s distributional fingerprint.</p>
 <p>Words that appear in similar contexts will end up with similar vectors because they must predict similar sets of context words. The model cannot afford to give &ldquo;cat&rdquo; and &ldquo;dog&rdquo; very different vectors if they appear in nearly identical contexts - it would have to learn separate prediction functions for nearly identical problems.</p>
-<p>The reason word arithmetic works is deeper. Consider the relationship &ldquo;is the capital of&rdquo;: Paris is to France as Berlin is to Germany. In the training corpus, &ldquo;Paris&rdquo; appears with &ldquo;France&rdquo; in many of the same syntactic patterns as &ldquo;Berlin&rdquo; appears with &ldquo;Germany&rdquo; (&ldquo;the capital of France,&rdquo; &ldquo;fly to Paris from France,&rdquo; etc.). These similar syntactic relationships push the vector offsets to be similar: $v_{\text{Paris}} - v_{\text{France}} \approx v_{\text{Berlin}} - v_{\text{Germany}}$.</p>
+<p>The reason word arithmetic works is deeper. Consider the relationship &ldquo;is the capital of&rdquo;: Paris is to France as Berlin is to Germany. In the training corpus, &ldquo;Paris&rdquo; appears with &ldquo;France&rdquo; in many of the same syntactic patterns as &ldquo;Berlin&rdquo; appears with &ldquo;Germany&rdquo; (&ldquo;the capital of France,&rdquo; &ldquo;fly to Paris from France,&rdquo; etc.). These similar syntactic relationships push the vector offsets to be similar: $v_{\text{Paris}} - v_{\text{France}} \approx v_{\text{Berlin}} - v_{\text{Germany}}$. Levy and Goldberg (2014) made this precise: skip-gram with negative sampling implicitly factorizes a matrix of (shifted) pointwise mutual information between words and contexts, so the geometry is the geometry of co-occurrence statistics.</p>
 <p>Analogical relationships become linear transformations because analogies are encoded as consistent syntactic patterns in text, and syntactic patterns produce consistent distributional patterns, and distributional patterns get compressed into consistent vector offsets.</p>
+<div class="sf" data-sf="player" data-src="/data/word-embeddings/analogy.json"></div>
 <hr>
 <h2 id="glove-global-co-occurrence-statistics">GloVe: Global Co-occurrence Statistics</h2>
 <p>Word2Vec uses local context windows: it sees a narrow window around each word. GloVe (Global Vectors, Pennington et al. 2014) uses global statistics: the full word-word co-occurrence matrix across the corpus.</p>
@@ -231,6 +235,7 @@ This arithmetic works. In a well-trained word embedding space, if you take the v
 <blockquote>
 <p><strong>Discomfort check.</strong> Word embeddings are not semantic. They are distributional. &ldquo;Good&rdquo; and &ldquo;bad&rdquo; often have similar embeddings - not because they mean the same thing, but because they appear in identical syntactic environments: &ldquo;the movie was ___,&rdquo; &ldquo;it was really ___,&rdquo; &ldquo;I feel ___.&rdquo; Distributional similarity is a proxy for semantic similarity that works well on average but fails badly for antonyms, negation, and sarcasm. When you use word embeddings for a downstream task, you are importing this limitation. If your task requires distinguishing good from bad, you need a model that goes beyond distributional co-occurrence - which is exactly what contextual language models (BERT, GPT) provide.</p>
 </blockquote>
+<div class="sf" data-sf="player" data-src="/data/word-embeddings/cosines.json"></div>
 <hr>
 <h2 id="subword-embeddings">Subword Embeddings</h2>
 <p>Word2Vec and GloVe assign one vector per word. This creates problems:</p>
@@ -241,7 +246,7 @@ This arithmetic works. In a well-trained word embedding space, if you take the v
 </ul>
 <p><strong>Byte-pair encoding (BPE)</strong> addresses this by splitting words into subword units. Start with individual characters; repeatedly merge the most frequent adjacent pair into a new subword unit. After enough merges, frequent words become single tokens, rare words are split into subwords, and unknown words are split all the way to character sequences.</p>
 <p>FastText (Bojanowski et al. 2017) takes this further: each word is represented as the sum of embeddings of its character $n$-grams. The embedding of &ldquo;unhappy&rdquo; is influenced by the embeddings of &ldquo;un&rdquo;, &ldquo;happy&rdquo;, &ldquo;hap&rdquo;, &ldquo;app&rdquo;, etc. This allows morphological information to be shared across words, and handles rare and unknown words gracefully.</p>
-<p>SentencePiece is a language-independent subword tokenization algorithm used in many modern models (including T5 and multilingual BERT) that learns subword units from raw text without relying on whitespace.</p>
+<p>SentencePiece is a language-independent subword tokenization algorithm used in many modern models (including T5, XLM-R and Llama 2) that learns subword units from raw text without relying on whitespace. (Multilingual BERT uses WordPiece instead.)</p>
 <hr>
 <h2 id="static-vs-contextual-embeddings">Static vs. Contextual Embeddings</h2>
 <p>The fundamental limitation of Word2Vec, GloVe, and FastText is that each word gets exactly one vector. The word &ldquo;bank&rdquo; has one embedding, whether it appears as a riverbank or a financial institution. The word &ldquo;light&rdquo; has one embedding whether it means a physical lamp or &ldquo;not heavy.&rdquo; These are completely different senses that happen to share a spelling.</p>
