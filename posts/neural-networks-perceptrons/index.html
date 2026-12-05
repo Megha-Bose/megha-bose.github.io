@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -155,7 +158,7 @@ No straight line separates the 0-labeled points from the 1-labeled points. Draw 
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -170,7 +173,7 @@ No straight line separates the 0-labeled points from the 1-labeled points. Draw 
 <hr>
 <p>Four points. $(0,0) \to 0$. $(1,0) \to 1$. $(0,1) \to 1$. $(1,1) \to 0$. This is XOR - output 1 when exactly one input is 1, output 0 otherwise.</p>
 <p>No straight line separates the 0-labeled points from the 1-labeled points. Draw it: the 0s sit at opposite corners of a square, the 1s at the other two corners. Any line that separates one 0 from the 1s will include the other 0 in the wrong region. A single linear model - no matter how you choose its weights - cannot solve XOR.</p>
-<p>In 1969, Minsky and Papert proved this formally and used it to argue that the entire neural network research program was fundamentally limited. Funding dried up. The first &ldquo;AI winter&rdquo; began.</p>
+<p>In their 1969 book <em>Perceptrons</em>, Minsky and Papert proved results like this formally - single-layer perceptrons cannot compute XOR, parity, or whether a figure is connected - and were pessimistic about multi-layer extensions. Neural network research lost most of its funding and momentum for over a decade; the broader &ldquo;AI winter&rdquo; of the 1970s followed, driven also by the 1973 Lighthill report and DARPA&rsquo;s cuts.</p>
 <p>What they didn&rsquo;t emphasize: connect two linear models in a specific way, and suddenly XOR is solvable. Chain enough of them together and you get GPT.</p>
 <hr>
 <h2 id="the-perceptron">The Perceptron</h2>
@@ -180,7 +183,8 @@ No straight line separates the 0-labeled points from the 1-labeled points. Draw 
 <p>Training uses the <strong>perceptron learning rule</strong>. For each misclassified example $(x^{(i)}, y^{(i)})$ where $y^{(i)} \in \{-1, +1\}$:</p>
 <p>$$w \leftarrow w + y^{(i)} x^{(i)}$$</p>
 <p>The intuition: if the perceptron predicted $-1$ but the true label is $+1$, adding $x^{(i)}$ to $w$ makes $w^T x^{(i)}$ larger, nudging the prediction toward $+1$. If it predicted $+1$ but the truth is $-1$, subtracting $x^{(i)}$ nudges it back.</p>
-<p><strong>Perceptron Convergence Theorem.</strong> If the training data is linearly separable - if there exists a hyperplane that perfectly separates the positive from negative examples - then the perceptron learning rule converges to a separating hyperplane in a finite number of steps. The bound depends on the margin (how wide the separation is) and the magnitude of the examples, but it is always finite.</p>
+<p><strong>Perceptron Convergence Theorem (Novikoff, 1962).</strong> If the training data is linearly separable - if there exists a hyperplane that perfectly separates the positive from negative examples - then the perceptron learning rule converges to a separating hyperplane in a finite number of steps. If every example has norm at most $R$ and some separator has margin $\gamma$, the rule makes at most $(R/\gamma)^2$ updates.</p>
+<div class="sf" data-sf="player" data-src="/data/neural-networks-perceptrons/perceptron.json"></div>
 <p>This is a clean theoretical guarantee. The algorithm works when the problem is solvable by a linear classifier.</p>
 <p>The problem: XOR is not linearly separable. The perceptron cannot learn it, ever, no matter how long you run it. Minsky and Papert proved this and generalized the argument to a wide class of functions. The conclusion felt devastating: if a single neuron can&rsquo;t do XOR, what hope does the whole approach have?</p>
 <p>The answer required one more idea.</p>
@@ -192,11 +196,16 @@ No straight line separates the 0-labeled points from the 1-labeled points. Draw 
 <p>where $\sigma$ is a nonlinear activation function applied elementwise, $W_1 \in \mathbb{R}^{d_1 \times n}$ and $W_2 \in \mathbb{R}^{d_2 \times d_1}$ are weight matrices, and $b_1, b_2$ are bias vectors.</p>
 <p>The hidden layer $h$ is a new representation of the input. The output layer is a linear classifier on top of this representation. The nonlinearity $\sigma$ is what makes the first layer more than just another linear transformation.</p>
 <p><strong>Solving XOR.</strong> Let&rsquo;s do this explicitly. Inputs $x = (x_1, x_2)$, labels $y = x_1 \oplus x_2$.</p>
-<p>Use two hidden neurons with sigmoid activation. Set:</p>
-<p>$$W_1 = \begin{pmatrix} 1 &amp; 1 \\ 1 &amp; 1 \end{pmatrix}, \quad b_1 = \begin{pmatrix} -0.5 \\ -1.5 \end{pmatrix}$$</p>
-<p>$$W_2 = \begin{pmatrix} 1 &amp; -2 \end{pmatrix}, \quad b_2 = 0$$</p>
-<p>For $(x_1, x_2) = (0, 0)$: $W_1 x + b_1 = (-0.5, -1.5)$. After sigmoid: $h \approx (0.38, 0.18)$. Output: $W_2 h + b_2 \approx 0.38 - 0.36 = 0.02 \approx 0$. Correct.</p>
-<p>For $(x_1, x_2) = (1, 1)$: $W_1 x + b_1 = (0.5 - 0.5 + 1 - 0.5, 0.5 - 1.5 + 1 - 1.5) = (1.5 - 0.5, ...) $. Let&rsquo;s think more carefully. $W_1 x = (x_1 + x_2, x_1 + x_2) = (2, 2)$. Add $b_1$: $(1.5, 0.5)$. After sigmoid: $h \approx (0.82, 0.62)$. Output: $0.82 - 2(0.62) = 0.82 - 1.24 = -0.42 \approx 0$. Correct.</p>
+<p>Use two hidden neurons with ReLU activation. Set:</p>
+<p>$$W_1 = \begin{pmatrix} 1 &amp; 1 \\ 1 &amp; 1 \end{pmatrix}, \quad b_1 = \begin{pmatrix} 0 \\ -1 \end{pmatrix}, \qquad W_2 = \begin{pmatrix} 1 &amp; -2 \end{pmatrix}, \quad b_2 = 0.$$</p>
+<p>So $h_1 = \text{ReLU}(x_1 + x_2)$, $h_2 = \text{ReLU}(x_1 + x_2 - 1)$, and $\hat{y} = h_1 - 2h_2$. Check all four inputs:</p>
+<ul>
+<li>$(0, 0)$: $h = (0, 0)$, $\hat{y} = 0$.</li>
+<li>$(1, 0)$ and $(0, 1)$: $h = (1, 0)$, $\hat{y} = 1$.</li>
+<li>$(1, 1)$: $h = (2, 1)$, $\hat{y} = 2 - 2 = 0$.</li>
+</ul>
+<p>Exactly XOR. The hidden layer maps the two inputs labeled 1 to the same point, and the remaining three points in hidden space are separable by a line.</p>
+<div class="sf" data-sf="player" data-src="/data/neural-networks-perceptrons/xor.json"></div>
 <p>The general principle is what matters: a two-layer network can separate XOR by first learning a new feature representation where the classes become linearly separable, then doing linear classification on that representation. Adding a hidden layer breaks the linearity constraint.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> This might feel like magic. If one layer can&rsquo;t do it, why can two? The nonlinearity is the key - without it, composing linear transformations gives you another linear transformation. Two linear layers with no activation is just $W_2(W_1 x + b_1) + b_2 = (W_2 W_1)x + (W_2 b_1 + b_2)$, which is still linear. The activation function $\sigma$ is what allows the network to &ldquo;bend&rdquo; the feature space. With enough bending, any shape of decision boundary becomes possible.</p>
@@ -219,7 +228,7 @@ No straight line separates the 0-labeled points from the 1-labeled points. Draw 
 <hr>
 <h2 id="universal-approximation">Universal Approximation</h2>
 <p>Here is one of the most striking theorems in all of machine learning.</p>
-<p><strong>Universal Approximation Theorem (Hornik, 1991).</strong> Let $\sigma$ be any continuous, non-constant, bounded activation function. Then for any continuous function $f: [0,1]^n \to \mathbb{R}$ and any $\varepsilon &gt; 0$, there exists a single hidden layer network with $N$ neurons (for some finite $N$) that approximates $f$ to within $\varepsilon$ everywhere on $[0,1]^n$.</p>
+<p><strong>Universal Approximation Theorem (Cybenko, 1989; Hornik, 1991).</strong> Let $\sigma$ be any continuous, non-constant, bounded activation function. (Leshno et al., 1993, extended this to any continuous activation that is not a polynomial, which covers ReLU.) Then for any continuous function $f: [0,1]^n \to \mathbb{R}$ and any $\varepsilon &gt; 0$, there exists a single hidden layer network with $N$ neurons (for some finite $N$) that approximates $f$ to within $\varepsilon$ everywhere on $[0,1]^n$.</p>
 <p>In plain terms: a one-hidden-layer network with enough neurons can approximate any continuous function on a compact set, to arbitrary precision. Neural networks are universal function approximators.</p>
 <p>This is remarkable. It says that linear regression&rsquo;s fundamental limitation - it can only represent linear functions - is completely resolved by adding a single hidden layer with enough units.</p>
 <p>Three important caveats:</p>
@@ -252,7 +261,7 @@ No straight line separates the 0-labeled points from the 1-labeled points. Draw 
 <p>$$W_L(W_{L-1}(\cdots(W_1 x + b_1)\cdots)) = (W_L W_{L-1} \cdots W_1) x + \text{const}$$</p>
 <p>This is a single linear transformation. A 100-layer network with no activations is equivalent to a single linear layer. The depth is meaningless. The nonlinearity is what makes depth useful.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> &ldquo;Neural networks are inspired by the brain.&rdquo; Barely. A biological neuron receives inputs from thousands of other neurons via dendrites, integrates them with complex nonlinear dynamics, generates action potentials with timing that encodes information, modulates its behavior based on neuromodulators, and forms synapses that change on multiple timescales. An artificial neuron computes a dot product and applies a fixed scalar function. The biological analogy is a historical artifact from when researchers were trying to sell their ideas to funding agencies. It is not a useful guide to understanding or designing modern neural networks. Think of them as layered function composition - that&rsquo;s what they are.</p>
+<p><strong>Discomfort check.</strong> &ldquo;Neural networks are inspired by the brain.&rdquo; Barely. A biological neuron receives inputs from thousands of other neurons via dendrites, integrates them with complex nonlinear dynamics, generates action potentials with timing that encodes information, modulates its behavior based on neuromodulators, and forms synapses that change on multiple timescales. An artificial neuron computes a dot product and applies a fixed scalar function. The analogy is a historical inheritance: McCulloch and Pitts (1943) and Rosenblatt were genuinely modeling neurons, but the field has drifted far from biology since. It is not a useful guide to understanding or designing modern neural networks. Think of them as layered function composition - that&rsquo;s what they are.</p>
 </blockquote>
 <hr>
 <h2 id="summary">Summary</h2>
