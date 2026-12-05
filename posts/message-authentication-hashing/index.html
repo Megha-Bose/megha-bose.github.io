@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -185,7 +188,7 @@
 <p>Before building a secure MAC, it helps to see what breaks.</p>
 <p><strong>Issue 1: Fixed-prefix extension.</strong> Tag $m$ by computing $t = F_k(m)$ (one PRF evaluation). For variable-length messages, append blocks: $t = F_k(m_1) \| F_k(m_2) \| \cdots$. Attack: the adversary queries $\text{Mac}$ on separate single-block messages $m_1$ and $m_2$, getting $t_1 = F_k(m_1)$ and $t_2 = F_k(m_2)$. It then forges a tag for the two-block message $m_1 \| m_2$ as $(t_1, t_2)$ - a valid concatenated tag it never queried.</p>
 <p><strong>Issue 2: Length extension.</strong> Many naive hash-based MACs suffer from length extension: given $H(k \| m)$, an adversary can compute $H(k \| m \| \text{pad} \| m')$ without knowing $k$, simply by continuing the hash computation from the internal state. This breaks any MAC of the form $H(k \| m)$.</p>
-<p><strong>Issue 3: Prefix reuse in CBC-MAC.</strong> If the adversary knows $\text{Mac}_k(m) = t$, and the MAC is computed by running a CBC chain, it can often forge a tag for a related message by XOR-ing the first block with $t$ - because that cancels out the chaining and reuses the MAC computation.</p>
+<p><strong>Issue 3: Chaining reuse in CBC-MAC.</strong> If the adversary knows $\text{Mac}_k(m) = t$ for a CBC-chained MAC, it can forge a tag for a longer message by XOR-ing the next block with $t$, which cancels the chaining value and restarts the computation where it wants. The next two sections work this out.</p>
 <hr>
 <h2 id="cbc-mac">CBC-MAC</h2>
 <p><strong>Construction.</strong> For a fixed-length message $m = m_1 \| m_2 \| \cdots \| m_\ell$ of $\ell$ blocks:
@@ -204,10 +207,10 @@ Apply the block cipher in CBC mode, starting from the all-zeros IV, and output t
 <p>The root cause: the chaining structure means a one-block MAC output perfectly predicts where the two-block computation will land.</p>
 <hr>
 <h2 id="secure-cbc-mac-for-variable-lengths">Secure CBC-MAC for Variable Lengths</h2>
-<p><strong>Fix 1: Prepend the length.</strong> Mac the message $\ell \| m_1 \| m_2 \| \cdots \| m_\ell$ (prepend the block count). Now the attack above fails: $m_1$ is tagged as $(1 \| m_1)$ while the two-block message is tagged as $(2 \| m_1 \| t \oplus m_1)$ - different starting blocks, different computations.</p>
+<p><strong>Fix 1: Prepend the length.</strong> Mac the message $\ell \| m_1 \| m_2 \| \cdots \| m_\ell$ (prepend the block count). Now the attack above fails: $m_1$ is tagged as $(1 \| m_1)$ while the two-block message is tagged as $(2 \| m_1 \| t \oplus m_1)$ - different starting blocks, different computations. The length must go first: appending it at the end is still insecure, and prepending means the length must be known before processing starts.</p>
 <p><strong>Fix 2: ECBC-MAC (encrypted CBC-MAC).</strong> Use two independent keys $k_1, k_2$. Compute the raw CBC-MAC under $k_1$, then encrypt the final tag with $F_{k_2}$: $\text{Mac} = F_{k_2}(\text{CBC-MAC}_{k_1}(m))$. The extra encryption destroys the algebraic structure that the variable-length attack exploits. ECBC-MAC is provably secure for variable-length messages.</p>
-<p><strong>Fix 3: CMAC (standardized variant).</strong> Use the length prefix approach with a specific padding scheme: pad the last block with 1 followed by zeros ($10^*$ padding) to make it distinguishable, then XOR with one of two subkeys derived from $k$ depending on whether the message was already block-aligned. CMAC is the NIST standard.</p>
-<p>The general requirement: the MAC over messages of different lengths must ensure that a valid $(\ell, m)$ pair cannot help forge a tag for any different $(\ell', m')$. The internal prefix trick ($\| \ell \| m \|$ or $\| i \| m \|$) ensures this by making each call to the MAC function structurally distinct.</p>
+<p><strong>Fix 3: CMAC (standardized variant).</strong> CMAC needs neither a length prefix nor a second encryption. It runs ordinary CBC-MAC but XORs a secret subkey into the last block before the final encryption. If the message is block-aligned it uses subkey $k_1$; otherwise it pads with a 1 followed by zeros ($10^*$ padding) and uses subkey $k_2$. Both subkeys are derived from $k$ by encrypting $0^n$ and doubling in $GF(2^n)$. The secret tweak on the last block is what stops the forger from predicting where a longer chain lands. CMAC is the NIST standard (SP 800-38B).</p>
+<p>The general requirement: a tag on a message of one length must not help forge a tag for a message of another length. Each fix ensures this by making the final step of the chain depend on something the forger cannot control: the length up front, a second key, or a secret subkey on the last block.</p>
 <hr>
 <h2 id="collision-resistant-hash-functions">Collision-Resistant Hash Functions</h2>
 <p>A hash function $H: \{0,1\}^* \to \{0,1\}^n$ is <strong>collision-resistant</strong> if no PPT algorithm can find $x \neq x'$ with $H(x) = H(x')$ except with negligible probability.</p>
@@ -220,30 +223,32 @@ Apply the block cipher in CBC mode, starting from the all-zeros IV, and output t
 </ul>
 <hr>
 <h2 id="birthday-attack">Birthday Attack</h2>
-<p><strong>The birthday paradox.</strong> If we evaluate $H$ on $q$ random inputs, the expected number of collisions becomes $\approx q^2 / 2^n$. A collision occurs with probability $\approx 1/2$ when $q \approx 2^{n/2}$.</p>
+<p><strong>The birthday paradox.</strong> If we evaluate $H$ on $q$ random inputs, the expected number of colliding pairs is $\binom{q}{2}/2^n \approx q^2 / 2^{n+1}$, and the probability of at least one collision is about $1 - e^{-q^2/2^{n+1}}$. This reaches $1/2$ at $q \approx 1.18 \cdot 2^{n/2}$.</p>
 <p><strong>Birthday attack on hash functions.</strong> An adversary finding a collision:</p>
 <ol>
 <li>Sample $q = 2^{n/2}$ random messages.</li>
 <li>Compute $H(m_i)$ for each.</li>
 <li>By birthday bound, with probability $\approx 1/2$, two messages have the same hash.</li>
 </ol>
-<p>This means an $n$-bit hash function gives only $n/2$ bits of collision resistance. SHA-256 (256-bit output) has 128-bit collision resistance; this is why MD5 (128-bit output, only 64-bit collision resistance) is broken for collision resistance.</p>
+<p>This means an $n$-bit hash function gives at most $n/2$ bits of collision resistance. SHA-256 (256-bit output) has 128-bit collision resistance. MD5&rsquo;s 128-bit output caps it at 64 bits, already uncomfortably low, but MD5 is broken for a worse reason: Wang and Yu&rsquo;s 2004 cryptanalysis finds MD5 collisions in seconds, far below the birthday bound. SHA-1 (160 bits) fell the same way: the first public collision, SHAttered, came in 2017 at about $2^{63}$ work instead of $2^{80}$.</p>
+<div class="sf" data-sf="player" data-src="/data/message-authentication-hashing/birthday.json"></div>
 <hr>
 <h2 id="merkle-damgård-transform">Merkle-Damgård Transform</h2>
 <p>The MD transform builds a collision-resistant hash over arbitrary-length inputs from a collision-resistant <strong>compression function</strong> $h: \{0,1\}^{n+t} \to \{0,1\}^n$ (fixed input size).</p>
-<p><strong>Construction.</strong> Pad the message to a multiple of $t$ blocks. Append the length in the final padding block. Then:
+<p><strong>Construction.</strong> Pad the message to a multiple of $t$ bits, with the message length encoded in the final block (this is called MD strengthening). Then:
 $$z_0 = \text{IV}, \quad z_i = h(z_{i-1} \| m_i), \quad H(m) = z_\ell$$</p>
 <p><strong>Theorem.</strong> If $h$ is collision-resistant, then the MD hash is collision-resistant.</p>
-<p><em>Proof sketch.</em> Any collision $H(m) = H(m')$ with $m \neq m'$ implies a collision in $h$: trace back the chains to find the first block where they diverge. $\square$</p>
+<p><em>Proof sketch.</em> Take a collision $H(m) = H(m')$ with $m \neq m'$ and compare the two chains from the end. If the lengths differ, the final blocks differ (they encode the lengths) while the outputs agree: a collision in $h$. Otherwise walk backward; at the last step where the inputs $(z_{i-1}, m_i)$ differ, the outputs $z_i$ still agree, which is a collision in $h$. $\square$</p>
 <p>SHA-1, SHA-2 (SHA-256, SHA-512) all use Merkle-Damgård. The weakness: MD hashes are vulnerable to <strong>length extension attacks</strong> - given $H(m)$, one can compute $H(m \| \text{pad} \| m')$ for any $m'$ by continuing the computation from the final state $z_\ell$. This is why $H(k \| m)$ is not a secure MAC (the adversary can extend without knowing $k$).</p>
-<p>SHA-3 (Keccak) uses a sponge construction instead of MD, eliminating length extension.</p>
+<p>Truncated variants such as SHA-512/256 and SHA-384 resist length extension because they do not publish the whole final state. SHA-3 (Keccak) uses a sponge construction instead of MD, which also eliminates length extension: part of its state is never output.</p>
+<div class="sf" data-sf="player" data-src="/data/message-authentication-hashing/lengthext.json"></div>
 <hr>
 <h2 id="hmac">HMAC</h2>
 <p><strong>Construction.</strong> Given a hash function $H$ and a key $k$:
 $$\text{HMAC}_k(m) = H\bigl((k \oplus \text{opad}) \| H((k \oplus \text{ipad}) \| m)\bigr)$$
 where $\text{opad} = 0x5c5c\ldots$ and $\text{ipad} = 0x3636\ldots$ are fixed constants (the outer and inner padding).</p>
-<p><strong>Why this works.</strong> The inner hash $H((k \oplus \text{ipad}) \| m)$ commits to both the key and the message. The outer hash $H((k \oplus \text{opad}) \| \cdot)$ with a different key-derived value prevents length extension: even if an adversary can extend the inner hash, the outer key makes that useless. HMAC is provably secure under the assumption that $H$ is a PRF (or under weaker assumptions about the compression function).</p>
-<p>HMAC-SHA256 is the standard MAC in TLS, SSH, and most modern protocols. It inherits SHA-256&rsquo;s 128-bit collision resistance and, crucially, is not vulnerable to length extension.</p>
+<p><strong>Why this works.</strong> The inner hash $H((k \oplus \text{ipad}) \| m)$ commits to both the key and the message. The outer hash $H((k \oplus \text{opad}) \| \cdot)$ with a different key-derived value prevents length extension: even if an adversary can extend the inner hash, the outer key makes that useless. HMAC is provably a PRF, and therefore a secure MAC, assuming the underlying compression function is a PRF (Bellare 2006). Notably, the proof does not need collision resistance.</p>
+<p>HMAC-SHA256 is the standard MAC in SSH, IPsec, JWTs and most APIs, and TLS 1.3 uses it inside HKDF for key derivation (TLS 1.3 record protection itself uses AEAD ciphers). Because the security proof does not rest on collision resistance, even HMAC-MD5 has no practical forgery attack despite MD5&rsquo;s broken collisions, though nobody should choose it today. Crucially, HMAC is not vulnerable to length extension.</p>
 <hr>
 <h2 id="bit-commitment-protocol">Bit Commitment Protocol</h2>
 <p>A <strong>commitment scheme</strong> lets a sender commit to a value without revealing it, then reveal it later - with two properties:</p>
@@ -253,7 +258,7 @@ where $\text{opad} = 0x5c5c\ldots$ and $\text{ipad} = 0x3636\ldots$ are fixed co
 </ul>
 <p><strong>Hash-based construction.</strong> To commit to a bit $b$: choose random $r \leftarrow \{0,1\}^n$; send $c = H(b \| r)$. To reveal: send $(b, r)$. The receiver checks $H(b \| r) = c$.</p>
 <ul>
-<li><em>Hiding:</em> $H(b \| r)$ is computationally indistinguishable from random (pseudorandom output of $H$).</li>
+<li><em>Hiding:</em> collision resistance alone does not imply hiding. We need the extra assumption that $H(b \| r)$ looks random when $r$ is random, which holds if $H$ is modeled as a random oracle.</li>
 <li><em>Binding:</em> opening to a different $b'$ requires finding $r'$ with $H(b' \| r') = H(b \| r)$ - a collision in $H$.</li>
 </ul>
 <p>Bit commitment is a foundational primitive for zero-knowledge proofs, coin-flipping protocols, and contract signing.</p>
@@ -269,7 +274,7 @@ where $\text{opad} = 0x5c5c\ldots$ and $\text{ipad} = 0x3636\ldots$ are fixed co
 <tbody>
 <tr>
 <td>MAC (EUF-CMA)</td>
-<td>Adversary with encryption oracle cannot forge a new tag</td>
+<td>Adversary with a tagging oracle cannot forge a tag on a new message</td>
 </tr>
 <tr>
 <td>CBC-MAC (fixed length)</td>
