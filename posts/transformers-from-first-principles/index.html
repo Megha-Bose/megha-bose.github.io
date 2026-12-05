@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -169,7 +172,7 @@
 </ul>
 <hr>
 <p>In 2017, a paper titled &ldquo;Attention Is All You Need&rdquo; proposed replacing the dominant sequence modeling architecture - RNNs with attention - with something that used only attention and feedforward layers. The idea was radical: throw out the recurrence entirely.</p>
-<p>Seven years later, this architecture - the transformer - runs GPT-4, Gemini, Claude, Llama, and every significant language model. It has also invaded image processing, protein folding, code generation, speech recognition, and reinforcement learning. No single deep learning architecture has ever spread so fast or so far.</p>
+<p>Within a few years, this architecture - the transformer - was running GPT-4, Gemini, Claude, Llama, and nearly every significant language model. It has also invaded image processing, protein folding, code generation, speech recognition, and reinforcement learning. No single deep learning architecture has ever spread so fast or so far.</p>
 <p>Why did it win? Not because of a single clever trick, but because several design decisions happened to compose beautifully - each one making the others more effective. This post assembles the pieces we have built and shows how they fit together.</p>
 <hr>
 <h2 id="the-pieces-we-have-assembled">The Pieces We Have Assembled</h2>
@@ -204,14 +207,14 @@ $$x'' = x' + \text{FFN}(\text{LayerNorm}(x'))$$</p>
 <h2 id="the-ffn-what-it-does">The FFN: What It Does</h2>
 <p>The feedforward network in each transformer block is applied identically and independently to every token position:</p>
 <p>$$\text{FFN}(x) = W_2 \cdot \text{ReLU}(W_1 x + b_1) + b_2.$$</p>
-<p>The weight matrices $W_1 \in \mathbb{R}^{d_{\text{ff}} \times d}$ and $W_2 \in \mathbb{R}^{d \times d_{\text{ff}}}$ expand and then contract the representation. The standard choice is $d_{\text{ff}} = 4 \cdot d_{\text{model}}$: if the model dimension is 512, the FFN expands to 2048, applies ReLU, and projects back to 512.</p>
+<p>The weight matrices $W_1 \in \mathbb{R}^{d_{\text{ff}} \times d}$ and $W_2 \in \mathbb{R}^{d \times d_{\text{ff}}}$ expand and then contract the representation. The standard choice is $d_{\text{ff}} = 4 \cdot d_{\text{model}}$: if the model dimension is 512, the FFN expands to 2048, applies ReLU, and projects back to 512. Modern models mostly use a gated variant, SwiGLU, with three matrices instead of two and a hidden size around $\frac{8}{3} d_{\text{model}}$, which keeps the parameter count about the same (Llama 2 7B: $d = 4096$, hidden size 11008).</p>
 <p>Note what the FFN does not do: it does not mix information across positions. Each token&rsquo;s representation is transformed in isolation. This is in direct contrast to attention, which computes a mixture across all positions.</p>
 <p>The functional division is:</p>
 <ul>
 <li><strong>Attention</strong>: decides which positions to collect information from. Mixes across the sequence.</li>
 <li><strong>FFN</strong>: transforms what was collected. Operates token-by-token.</li>
 </ul>
-<p>Evidence from mechanistic interpretability studies supports this division. Attention heads track syntactic and semantic relationships; FFN layers appear to store factual associations (the kind of knowledge tested by &ldquo;Paris is the capital of ___&quot;). Editing factual knowledge in LLMs typically targets FFN weights, not attention weights.</p>
+<p>Evidence from mechanistic interpretability studies supports this division. Attention heads track syntactic and semantic relationships; FFN layers appear to store factual associations (the kind of knowledge tested by &ldquo;Paris is the capital of ___&quot;). Editing factual knowledge in LLMs, as in the ROME method (Meng et al., 2022), typically targets FFN weights, not attention weights.</p>
 <hr>
 <h2 id="encoder-decoder-encoder-decoder">Encoder, Decoder, Encoder-Decoder</h2>
 <p>Not all transformers are the same. There are three architectural variants, each suited to different tasks.</p>
@@ -228,7 +231,9 @@ $$x'' = x' + \text{FFN}(\text{LayerNorm}(x'))$$</p>
 <p>BERT (Devlin et al. 2018) is the canonical encoder-only transformer. It is pre-trained with masked language modeling: randomly mask 15% of tokens and predict the masked tokens from context. This forces bidirectional contextual representations.</p>
 <h3 id="decoder-only-gpt-and-most-llms">Decoder-Only (GPT and Most LLMs)</h3>
 <p>A decoder-only transformer uses <strong>causal (masked) attention</strong>: each token can only attend to previous tokens and itself. The attention matrix is lower-triangular.</p>
-<p>This constraint is crucial: it means the model can be trained and evaluated on next-token prediction without cheating. At position $t$, the model predicts $w_{t+1}$ using only $w_1, \ldots, w_t$. During training, you compute the loss at all $T$ positions in parallel - no sequential processing needed - because the mask ensures each position only sees valid context.</p>
+<p>This constraint is crucial: it means the model can be trained and evaluated on next-token prediction without cheating.</p>
+<div class="sf" data-sf="player" data-src="/data/transformers-from-first-principles/attention.json"></div>
+ At position $t$, the model predicts $w\_{t+1}$ using only $w\_1, \ldots, w\_t$. During training, you compute the loss at all $T$ positions in parallel - no sequential processing needed - because the mask ensures each position only sees valid context.
 <p>Decoder-only models are the dominant architecture for language generation. GPT, GPT-2, GPT-3, LLaMA, Mistral, Qwen, Gemma - all decoder-only. They are pre-trained with next-token prediction on vast corpora and then fine-tuned (via RLHF or instruction tuning) to follow instructions.</p>
 <p>The causal mask is what makes this architecture suitable for generation: at inference, you autoregressively extend the sequence one token at a time.</p>
 <h3 id="encoder-decoder-t5-original-transformer">Encoder-Decoder (T5, Original Transformer)</h3>
@@ -307,13 +312,14 @@ $$x'' = x' + \text{FFN}(\text{LayerNorm}(x'))$$</p>
 <p><strong>Across $L$ layers</strong>: $12 d^2 L$.</p>
 <p>For GPT-3 ($d = 12288$, $L = 96$):</p>
 <p>$$12 \times 12288^2 \times 96 \approx 12 \times 1.51 \times 10^8 \times 96 \approx 1.74 \times 10^{11} \approx 174 \text{ billion.}$$</p>
-<p>This matches the reported 175B parameter count (the discrepancy is the token embedding matrix and output projection).</p>
+<p>This matches the reported 175B parameter count; the remaining 0.6B is the token embedding matrix, which GPT-3 shares with its output projection.</p>
+<div class="sf" data-sf="player" data-src="/data/transformers-from-first-principles/params.json"></div>
 <hr>
 <h2 id="training-next-token-prediction">Training: Next-Token Prediction</h2>
 <p>A decoder-only transformer is trained on next-token prediction. For a sequence of length $T$ with tokens $w_1, \ldots, w_T$:</p>
 <ol>
 <li>Embed: $x_t = E[w_t]$ where $E \in \mathbb{R}^{V \times d}$ is the token embedding matrix.</li>
-<li>Add positional encoding: $\tilde{x}_t = x_t + \text{PE}(t)$.</li>
+<li>Add positional encoding: $\tilde{x}_t = x_t + \text{PE}(t)$. (Most current models instead apply rotary position embeddings, RoPE, to the queries and keys inside each attention layer.)</li>
 <li>Pass through $N$ transformer blocks (with causal mask).</li>
 <li>At each position $t$, compute logits: $\ell_t = \tilde{x}_t^{(N)} W_{\text{vocab}}$ where $W_{\text{vocab}} \in \mathbb{R}^{d \times V}$.</li>
 <li>Compute cross-entropy loss at all positions simultaneously:</li>
@@ -322,7 +328,7 @@ $$x'' = x' + \text{FFN}(\text{LayerNorm}(x'))$$</p>
 <p>The critical point: steps 1 through 5 are computed at all $T$ positions in parallel, in one forward pass. No sequential dependency. This is the fundamental reason transformers replaced RNNs for language modeling: you can use the full parallel power of modern hardware (GPUs with thousands of cores) to process an entire sequence at once.</p>
 <p>The gradient computation (backpropagation through all $T$ positions, all $N$ layers) is similarly parallel. Training a transformer on a corpus of a trillion tokens is feasible because of this parallelism; training an RNN on the same corpus would be thousands of times slower.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> &ldquo;Attention is $O(n^2)$ - how do GPT-4 and Claude handle 100,000 or 200,000 tokens?&rdquo; The honest answer involves several layers. First, the quadratic cost is real: a full $n \times n$ attention matrix for $n = 100{,}000$ positions, over 96 layers, 96 heads, at 4 bytes per float, is $100{,}000^2 \times 96 \times 96 \times 4 \approx 3.7$ petabytes - obviously impossible to materialize. In practice: (1) <strong>FlashAttention</strong> computes attention in tiled blocks that fit in GPU SRAM, never materializing the full matrix. The computation is still $O(n^2)$ but the memory is $O(n)$, and the hardware efficiency is dramatically better. (2) At very long contexts, some models use <strong>sparse attention</strong> patterns (sliding window, global tokens) that are $O(n \cdot w)$ where $w$ is the window size. (3) KV-cache reduces inference cost by reusing previously computed keys and values. The quadratic cost is the central engineering constraint of modern LLMs - it is why &ldquo;extending context&rdquo; is a research problem, not a default configuration.</p>
+<p><strong>Discomfort check.</strong> &ldquo;Attention is $O(n^2)$ - how do GPT-4 and Claude handle 100,000 or 200,000 tokens?&rdquo; The honest answer involves several layers. First, the quadratic cost is real: a full $n \times n$ attention matrix for $n = 100{,}000$ positions, over 96 layers, 96 heads, at 4 bytes per float, is $100{,}000^2 \times 96 \times 96 \times 4 \approx 370$ terabytes - obviously impossible to materialize. In practice: (1) <strong>FlashAttention</strong> computes attention in tiled blocks that fit in GPU SRAM, never materializing the full matrix. The computation is still $O(n^2)$ but the memory is $O(n)$, and the hardware efficiency is dramatically better. (2) At very long contexts, some models use <strong>sparse attention</strong> patterns (sliding window, global tokens) that are $O(n \cdot w)$ where $w$ is the window size. (3) KV-cache reduces inference cost by reusing previously computed keys and values. The quadratic cost is the central engineering constraint of modern LLMs - it is why &ldquo;extending context&rdquo; is a research problem, not a default configuration.</p>
 </blockquote>
 <hr>
 <h2 id="why-transformers-beat-rnns">Why Transformers Beat RNNs</h2>
