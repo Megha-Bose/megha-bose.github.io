@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -183,28 +186,30 @@
 <p>The canonical early evidence: <strong>Word2Vec</strong> (Mikolov et al., 2013). Train word embeddings on a text corpus. Then:</p>
 <p>$$\text{king} - \text{man} + \text{woman} \approx \text{queen}$$</p>
 <p>The gender direction (man → woman) can be added to the king direction to produce the queen direction. Analogy relationships - capital cities, verb tenses, comparatives - all appear as linear offsets in embedding space. This was widely replicated and extended.</p>
-<p><strong>Probing classifiers</strong> provide a more systematic test. Take the activations of a model at some layer, and train a linear classifier to predict a linguistic property (part of speech, syntactic role, named entity type). If the linear classifier succeeds - which it does, consistently, for many properties - then those properties are linearly encoded in the activations. Nonlinear probes don&rsquo;t typically do better, suggesting the representations are genuinely linear.</p>
+<p><strong>Probing classifiers</strong> provide a more systematic test. Take the activations of a model at some layer, and train a linear classifier to predict a linguistic property (part of speech, syntactic role, named entity type). If the linear classifier succeeds - which it does, consistently, for many properties - then those properties are linearly decodable from the activations. (Probes need care: a probe can succeed by learning the task itself rather than reading what the model uses, so results are checked against control tasks, and decodable is not the same as used by the model.)</p>
 <p><strong>Logit lens</strong> (nostalgebraist, 2020): at each intermediate layer of a language model, project the residual stream directly onto the vocabulary using the final unembedding matrix. This gives you a &ldquo;prediction&rdquo; at each layer - the model&rsquo;s best guess at the next token if it had to stop there. You can watch the prediction evolve: early layers often predict words in the same syntactic category, middle layers narrow to semantically similar words, late layers converge to the specific correct word. This visualization makes the incremental refinement process legible.</p>
 <hr>
 <h2 id="circuits-algorithms-inside-networks">Circuits: Algorithms Inside Networks</h2>
 <p>The circuits program (Olah et al., 2020, and subsequent work from Anthropic and others) takes a more surgical approach: identify specific subgraphs of neurons and attention heads that implement specific algorithms.</p>
 <p><strong>Induction heads</strong> are the cleanest and most important example (Olsson et al., 2022).</p>
-<p>An induction head implements the following operation: given a sequence that contains a repeated pattern <code>[A][B]...[A]</code>, predict <code>[B]</code> at the second occurrence of <code>[A]</code>. In English: if the text has said &ldquo;John went to the store. John went to the&hellip;&rdquo; then the induction head detects that <code>went</code> followed <code>John</code> before, and it boosts the probability of <code>went</code> now.</p>
-<p>This is in-context learning in its most basic form: the model is using information from earlier in the context to make predictions. The remarkable finding from Olsson et al.: induction heads are present in every transformer examined (across scales, across architectures, across training setups). They appear early in training - often within the first 10% of training steps - in a sudden transition associated with a phase change in training loss. And they are causally responsible for much of the in-context learning that language models exhibit.</p>
+<p>An induction head implements the following operation: given a sequence that contains a repeated pattern <code>[A][B]...[A]</code>, predict <code>[B]</code> at the second occurrence of <code>[A]</code>. In English: if the text has said &ldquo;John went to the store,&rdquo; and later &ldquo;John&rdquo; appears again, the induction head finds that <code>went</code> followed <code>John</code> before, and boosts the probability of <code>went</code> now.</p>
+<p>This is in-context learning in its most basic form: the model is using information from earlier in the context to make predictions. The remarkable finding from Olsson et al.: induction heads appeared in every model they studied with more than one layer, from small attention-only models to large ones. They form early in training, in a sudden transition visible as a bump in the training loss, at the same moment in-context learning abruptly improves. The authors give several lines of evidence that induction heads account for most in-context learning: strong causal evidence in small attention-only models, more circumstantial evidence in large ones.</p>
 <p>The circuit implementing induction behavior requires two attention heads working together across two layers:</p>
 <ul>
 <li><strong>Previous token head</strong> (layer $\ell$): for token at position $i$, attends to the token at position $i-1$. This writes information about &ldquo;what came before this token&rdquo; into the residual stream.</li>
 <li><strong>Induction head</strong> (layer $\ell+1$): uses the information from the previous token head to attend back to wherever that &ldquo;preceding token&rdquo; appeared before. Then it copies the token that followed that earlier occurrence into the current prediction.</li>
 </ul>
-<p>This is a two-hop lookup: &ldquo;who came before me&rdquo; → &ldquo;find where that token appeared before&rdquo; → &ldquo;what came after it.&rdquo; It&rsquo;s implemented by two attention heads with a specific communication pattern between them.</p>
-<p><strong>Indirect object identification</strong> (Wang et al., 2022): In a sentence like &ldquo;Mary and John went to the store; Mary gave ___&rdquo;, the model must identify &ldquo;John&rdquo; (the indirect object) as the correct completion. The researchers found a circuit spanning multiple layers and attention heads, with identifiable roles: subject-finding heads that locate &ldquo;Mary&rdquo;, backup name heads, S-inhibition heads that suppress the subject from being predicted as the indirect object, and name mover heads that copy the remaining name.</p>
-<p>The circuit was identified by ablating attention heads (setting their output to zero or to mean activations) and measuring the effect on model accuracy. Heads whose ablation caused the largest accuracy drop were assigned to the circuit.</p>
+<p>This is a two-hop lookup: &ldquo;who came before me&rdquo; → &ldquo;find where that token appeared before&rdquo; → &ldquo;what came after it.&rdquo; It&rsquo;s implemented by two attention heads with a specific communication pattern between them (the second head&rsquo;s keys read what the first head wrote, which Elhage et al. call K-composition).</p>
+<div class="sf" data-sf="player" data-src="/data/mechanistic-interpretability/induction.json"></div>
+<p><strong>Indirect object identification</strong> (Wang et al., 2022): In a sentence like &ldquo;When Mary and John went to the store, Mary gave a drink to ___&rdquo;, GPT-2 small must complete &ldquo;John&rdquo; (the indirect object). The researchers found a circuit of 26 attention heads in several classes: duplicate-token and induction heads that notice &ldquo;Mary&rdquo; appears twice, S-inhibition heads that pass on &ldquo;don&rsquo;t predict the repeated name&rdquo;, name mover heads that copy the remaining name to the output, plus backup and negative name movers that only reveal themselves when others are knocked out.</p>
+<p>The circuit was found mainly by path patching - replacing activations along specific paths with ones from a run on a different prompt and measuring the effect - with mean ablation to test the circuit&rsquo;s completeness.</p>
 <hr>
 <h2 id="the-superposition-hypothesis">The Superposition Hypothesis</h2>
 <p>If every concept were encoded in its own dedicated neuron, interpretability would be easy: find the &ldquo;Paris neuron,&rdquo; the &ldquo;plural noun neuron,&rdquo; the &ldquo;code neuron.&rdquo; But this is not what happens.</p>
 <p>The superposition hypothesis (Elhage et al., 2022) proposes something more nuanced: a neural network with $d$ dimensions can represent more than $d$ features, by encoding multiple features in an overlapping (superimposed) way, at the cost of interference.</p>
 <p>Here&rsquo;s the key idea. Suppose features are sparse - most features are &ldquo;off&rdquo; (zero) at any given time. For example, in a typical sentence, the &ldquo;referring to Paris&rdquo; feature is off for 99% of tokens. If features are sparse, then packing multiple features into the same subspace causes only occasional interference (when multiple features happen to be active simultaneously).</p>
 <p>The geometry: a set of $n &gt; d$ vectors in $\mathbb{R}^d$ can have low average pairwise inner product if they&rsquo;re approximately orthogonal, but you can pack more near-orthogonal vectors into $\mathbb{R}^d$ than you might expect. Specifically, in high dimensions you can fit exponentially many near-orthogonal vectors. This is the Johnson-Lindenstrauss phenomenon. A network exploits this to pack many features into a small number of dimensions.</p>
+<div class="sf" data-sf="player" data-src="/data/mechanistic-interpretability/superposition.json"></div>
 <p>Implication: <strong>individual neurons are not the right unit of analysis.</strong> A neuron that &ldquo;activates for Paris&rdquo; might also activate (slightly) for &ldquo;museum,&rdquo; &ldquo;tower,&rdquo; and &ldquo;French city&rdquo; - because all of these concepts are stored as nearby directions. When you probe individual neurons, you find polysemantic behavior: the same neuron responding to apparently unrelated inputs.</p>
 <p>This makes interpretability much harder. You can&rsquo;t just look at the neuron with the highest activation and say what it represents. You need to find the actual directions (features) in the high-dimensional space.</p>
 <hr>
@@ -216,27 +221,27 @@
 <p>with a loss:</p>
 <p>$$\mathcal{L} = \|x - \hat{x}\|^2 + \lambda \|\text{hidden}\|_1$$</p>
 <p>The $L_1$ penalty encourages sparsity: most hidden units are zero for any given activation $x$. The dictionary vectors (columns of $W_{\text{dec}}$) become the &ldquo;features.&rdquo;</p>
-<p>If the superposition hypothesis is correct, the SAE should decompose each activation into a small number of active, interpretable features. Anthropic&rsquo;s recent work (Templeton et al., 2024) applied SAEs to a large language model and found millions of interpretable features: the feature for &ldquo;the Eiffel Tower,&rdquo; the feature for &ldquo;DNA base pairs,&rdquo; the feature for &ldquo;code inside a Python function,&rdquo; the feature for &ldquo;a specific Supreme Court justice.&rdquo; These features had clear semantic interpretations when probed by finding the text examples that maximally activated them.</p>
+<p>If the superposition hypothesis is correct, the SAE should decompose each activation into a small number of active, interpretable features. After demonstrating the method on a one-layer transformer (Bricken et al., 2023), Anthropic applied SAEs to Claude 3 Sonnet (Templeton et al., 2024) and found millions of features, many with clear interpretations when probed by finding the text examples that most strongly activated them: features for the Golden Gate Bridge, for code errors, for sycophantic praise, for specific people and places, often responding to the same concept across languages and in images. Amplifying the Golden Gate Bridge feature produced a model that steered every conversation toward the bridge. OpenAI and Google DeepMind have published similar large-scale SAE work.</p>
 <p>This is striking: the network has rich, inspectable internal representations, but they were hidden in superposition. The SAE is the lens that makes them visible.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> The mechanistic interpretability results we have are mostly from small, well-controlled models: GPT-2 (1.5B parameters), simple two-layer transformers, or specific components of larger models. Whether the same circuits exist in GPT-4 or Claude 3 - and whether the circuits are the same type of computation or something more complex - is not established. The circuits found so far are existence proofs: they show that transformers <em>can</em> implement clean algorithms. They don&rsquo;t show that every capability in a large model is implemented this way. We don&rsquo;t have a complete mechanistic explanation of any non-trivial computation in any capable model. The field is young, the tools are primitive, and the models being studied are tiny relative to frontier models.</p>
+<p><strong>Discomfort check.</strong> The detailed circuit-level results are mostly from small, well-controlled models: GPT-2 small (124M parameters), simple attention-only transformers, or specific components of larger models. SAE features have been extracted from production models, and attribution-graph methods (Anthropic, 2025) have traced parts of individual computations in Claude 3.5 Haiku, but whether large models' capabilities decompose into clean circuits in general - and whether SAE features are the model&rsquo;s true units of computation - is not established. The circuits found so far are existence proofs: they show that transformers <em>can</em> implement clean algorithms. They don&rsquo;t show that every capability in a large model is implemented this way. We don&rsquo;t have a complete mechanistic explanation of any non-trivial computation in any capable model. The field is young, the tools are primitive, and the models being studied are tiny relative to frontier models.</p>
 </blockquote>
 <hr>
 <h2 id="activation-patching-and-causal-tracing">Activation Patching and Causal Tracing</h2>
-<p>To move from correlation (&ldquo;this component activates for this input&rdquo;) to causation (&ldquo;this component is responsible for this output&rdquo;), mechanistic interpretability uses <strong>activation patching</strong> (also called causal tracing, Meng et al., 2022).</p>
+<p>To move from correlation (&ldquo;this component activates for this input&rdquo;) to causation (&ldquo;this component is responsible for this output&rdquo;), mechanistic interpretability uses <strong>activation patching</strong> (Meng et al., 2022, call their variant causal tracing).</p>
 <p>The protocol:</p>
 <ol>
 <li>Run the model on a clean input (e.g., &ldquo;The Eiffel Tower is in Paris&rdquo;) and record all intermediate activations.</li>
-<li>Run the model on a corrupted input (e.g., &ldquo;The Colosseum is in Paris&rdquo;) that changes the answer.</li>
+<li>Run the model on a corrupted input that destroys the answer: either a different prompt (&ldquo;The Colosseum is in the city of&rdquo;), or, as Meng et al. did, the same prompt with noise added to the subject&rsquo;s embeddings.</li>
 <li>For each component (attention head, MLP layer, residual stream position), &ldquo;patch&rdquo; the corrupted run by replacing its activation with the clean-run value.</li>
 <li>Measure how much this single patch restores the correct output (&ldquo;Paris&rdquo;).</li>
 </ol>
 <p>The component whose patching most restores the output is causally responsible for storing or computing that information.</p>
 <p>Meng et al. applied this to GPT models to find where factual associations are stored. For a prompt like &ldquo;The Eiffel Tower is located in the city of ___&rdquo;, they found that the answer &ldquo;Paris&rdquo; is primarily stored in the MLP layers of the middle layers (roughly 60% through the depth), in the residual stream at the position of the subject token (&ldquo;Eiffel Tower&rdquo;). This is consistent across many different factual associations.</p>
-<p>They used this to build <strong>ROME</strong> (Rank-One Model Editing): a method to surgically edit a model&rsquo;s factual knowledge by modifying a small number of weight entries in those MLP layers, without retraining. You can change &ldquo;the Eiffel Tower is in Paris&rdquo; to &ldquo;the Eiffel Tower is in Rome&rdquo; in the model&rsquo;s outputs, while leaving other knowledge intact.</p>
+<p>They used this to build <strong>ROME</strong> (Rank-One Model Editing): a method to edit a model&rsquo;s factual knowledge by adding a rank-one update to the weight matrix of one MLP layer, without retraining. You can change &ldquo;the Eiffel Tower is in Paris&rdquo; to &ldquo;the Eiffel Tower is in Rome&rdquo; in the model&rsquo;s outputs while leaving most other knowledge intact. (Later work found the picture messier: edits can have side effects, and Hase et al., 2023, showed that where causal tracing localizes a fact does not reliably predict which layer is best to edit.)</p>
 <hr>
 <h2 id="connection-to-safety">Connection to Safety</h2>
-<p>Mechanistic interpretability is not purely an academic exercise. It&rsquo;s a central part of AI safety research, particularly at Anthropic.</p>
+<p>Mechanistic interpretability is not purely an academic exercise. It&rsquo;s a central part of AI safety research at Anthropic, Google DeepMind and elsewhere.</p>
 <p>If you understand what a model computes, you can in principle:</p>
 <p><strong>Detect deception.</strong> If a model is behaving differently than its outputs suggest - giving misleading answers while &ldquo;knowing&rdquo; they&rsquo;re wrong - interpretability tools might detect the discrepancy between the model&rsquo;s internal representations and its outputs. A model that claims &ldquo;I don&rsquo;t know&rdquo; but whose residual stream contains the answer could in principle be caught this way.</p>
 <p><strong>Identify harmful capabilities.</strong> Rather than probing model outputs for dangerous knowledge, you could inspect the internal representations directly. If &ldquo;how to synthesize a pathogen&rdquo; is a direction in activation space, you might be able to detect this without generating the output.</p>
@@ -261,7 +266,7 @@
 <tr>
 <td>Induction heads</td>
 <td>Attention heads implement in-context copy</td>
-<td>Found in all transformers; appear in phase transition during training</td>
+<td>Found in every multi-layer model studied; form in a phase change during training</td>
 </tr>
 <tr>
 <td>Superposition</td>
@@ -271,7 +276,7 @@
 <tr>
 <td>Sparse autoencoders</td>
 <td>SAE decoder columns are interpretable features</td>
-<td>Millions of interpretable features found in Claude</td>
+<td>Millions of features extracted from Claude 3 Sonnet, many interpretable</td>
 </tr>
 <tr>
 <td>Activation patching</td>
