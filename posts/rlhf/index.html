@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -155,7 +158,7 @@ Ask it a question and it will produce text that looks like it might follow that 
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -172,7 +175,7 @@ Ask it a question and it will produce text that looks like it might follow that 
 <hr>
 <p>A language model trained only on next-token prediction is, strictly speaking, a document completion machine.</p>
 <p>Ask it a question and it will produce text that looks like it might follow that question somewhere in its training data. That might be a different question (FAQ pages often list questions back-to-back), a wrong answer stated confidently, an irrelevant continuation, or something harmful. The model has no concept of &ldquo;answering helpfully.&rdquo; It only knows &ldquo;what comes next in text like this.&rdquo;</p>
-<p>InstructGPT (Ouyang et al., 2022) introduced RLHF - Reinforcement Learning from Human Feedback - to teach models not just to produce plausible text, but to produce text that humans prefer. The method worked better than anyone expected, and every major assistant-style language model since (ChatGPT, Claude, Gemini, LLaMA-2-chat) has used some version of it.</p>
+<p>RLHF - Reinforcement Learning from Human Feedback - goes back to Christiano et al. (2017), who trained agents from human comparisons of their behavior, and was applied to language models for summarization (Stiennon et al., 2020). InstructGPT (Ouyang et al., 2022) used it to teach a general-purpose model not just to produce plausible text, but to produce text that humans prefer. The method worked better than anyone expected, and every major assistant-style language model since (ChatGPT, Claude, Gemini, LLaMA-2-chat) has used some version of it.</p>
 <hr>
 <h2 id="the-alignment-problem">The Alignment Problem</h2>
 <p>The challenge has a name: alignment. You want your model to be helpful, harmless, and honest. These are properties you can articulate in English but cannot easily encode as a loss function.</p>
@@ -238,7 +241,8 @@ Ask it a question and it will produce text that looks like it might follow that 
 <li><strong>Superficial correctness:</strong> produce responses that sound authoritative and confident even when the content is wrong.</li>
 </ul>
 <p>This is the fundamental problem with RLHF. The RM is a learned approximation, and any optimization process is good at finding its weaknesses. The KL penalty mitigates this by limiting how far from the SFT model the policy can go - but it&rsquo;s a blunt instrument.</p>
-<p>The solution in practice is careful RM training, limited optimization budget, and human evaluation of the final model (rather than trusting the RM score). This is why the RLHF pipeline often involves multiple rounds: train RM, train policy, collect new preferences on the new policy, retrain RM, repeat.</p>
+<p>The solution in practice is careful RM training, limited optimization budget, and human evaluation of the final model (rather than trusting the RM score). This is why the RLHF pipeline often involves multiple rounds: train RM, train policy, collect new preferences on the new policy, retrain RM, repeat. Gao et al. (2022) measured the pattern systematically: as optimization against a learned reward model increases, the true reward first rises and then falls.</p>
+<div class="sf" data-sf="player" data-src="/data/rlhf/overopt.json"></div>
 <hr>
 <h2 id="why-ppo-is-hard">Why PPO Is Hard</h2>
 <p>Running PPO on a 7B+ parameter language model is not easy.</p>
@@ -249,7 +253,7 @@ Ask it a question and it will produce text that looks like it might follow that 
 <li><strong>Reward model</strong> $R_\phi$: frozen, for computing rewards.</li>
 <li><strong>Value function</strong> $V_\psi$: a critic network for estimating advantages in PPO.</li>
 </ol>
-<p>For a 7B parameter model, that&rsquo;s roughly $4 \times 14$ GB = 56 GB just for the model weights in FP16, before gradients or optimizer states. In practice, LoRA is used for the policy&rsquo;s trainable parameters to keep this tractable.</p>
+<p>For a 7B parameter model, that&rsquo;s roughly $4 \times 14$ GB = 56 GB just for the model weights in FP16, before gradients or optimizer states. Tricks such as LoRA for the trainable models, or sharing one network between policy and value function, help keep this tractable.</p>
 <p>Beyond memory, PPO training is notoriously sensitive:</p>
 <ul>
 <li>The KL coefficient $\beta$ must be tuned carefully. Too small: reward hacking. Too large: the model doesn&rsquo;t improve.</li>
@@ -259,26 +263,26 @@ Ask it a question and it will produce text that looks like it might follow that 
 </ul>
 <p>This instability is one of the primary motivations for DPO (Direct Preference Optimization), which achieves similar alignment without running RL at all.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> &ldquo;Reinforcement learning from human feedback&rdquo; sounds like the model is learning in real time from individual human interactions. It&rsquo;s not. Stages 1 through 3 are an offline training procedure: you collect a dataset, train fixed models, and move on. The &ldquo;RL&rdquo; is an optimization process run against a fixed, pre-trained reward model - not a live feedback loop. Online RLHF, where the model actually interacts with humans in real time and receives live rewards, is a separate and harder research problem. Most deployed RLHF uses the offline procedure described here.</p>
+<p><strong>Discomfort check.</strong> &ldquo;Reinforcement learning from human feedback&rdquo; sounds like the model is learning in real time from individual human interactions. It&rsquo;s not. The human feedback is collected in batches, as comparison datasets. The RL stage is online with respect to the reward model - the policy keeps sampling fresh responses and the reward model scores them - but no human is in that loop. Humans re-enter between rounds, when new comparisons are collected on the latest policy&rsquo;s outputs. Learning live from individual users' reactions is a separate and harder problem.</p>
 </blockquote>
 <hr>
 <h2 id="constitutional-ai-anthropics-variation">Constitutional AI: Anthropic&rsquo;s Variation</h2>
 <p>Anthropic introduced Constitutional AI (CAI) as a variation on RLHF that reduces dependence on human labeling.</p>
-<p>Instead of collecting human preference comparisons for Stage 2, CAI uses a set of written principles - the &ldquo;Constitution&rdquo; - to generate AI-written critiques and revisions of model outputs. The process:</p>
+<p>Instead of relying on human labels for harmlessness, CAI (Bai et al., 2022) uses a set of written principles - the &ldquo;constitution&rdquo; - in two phases:</p>
 <ol>
-<li>The model critiques its own responses according to the principles (&ldquo;Is this response harmful? How could it be improved?&quot;)</li>
-<li>The model revises based on the critique.</li>
-<li>Critiques and revised responses are used to train the reward model (RLAI: RL from AI feedback, rather than human feedback).</li>
+<li><strong>Supervised phase.</strong> The model critiques its own responses according to a principle (&ldquo;Is this response harmful? How could it be improved?&quot;), revises them, and is fine-tuned on the revised responses.</li>
+<li><strong>RL phase.</strong> The model is shown pairs of responses and asked which better follows a principle. These AI-generated comparisons train the preference model, which then drives RL as in standard RLHF. This is RLAIF: RL from AI feedback rather than human feedback. (In the original work, helpfulness comparisons still came from humans; the AI labels covered harmlessness.)</li>
 </ol>
 <p>This scales more readily than human labeling: once the Constitution is written, the AI can generate preference data automatically. The tradeoff is that the quality of the reward model depends on the quality of the AI&rsquo;s self-evaluation, which depends on the quality of the base model.</p>
 <hr>
 <h2 id="rlvr-reinforcement-learning-from-verifiable-rewards">RLVR: Reinforcement Learning from Verifiable Rewards</h2>
 <p>RLHF requires a learned reward model - a neural network trained on human preference data that scores responses. This creates two problems: reward hacking (the policy learns to fool the reward model rather than actually improve) and the cost of human annotation at scale.</p>
-<p><strong>Verifiable rewards</strong> sidestep both problems. For tasks where correctness can be checked automatically - mathematics, code, formal logic - the reward signal is the answer to &ldquo;is this solution correct?&rdquo; A math problem either has the right answer or it doesn&rsquo;t. Code either passes tests or it doesn&rsquo;t. No learned reward model, no reward hacking.</p>
-<p><strong>RLVR setup.</strong> The language model generates a chain-of-thought reasoning trace followed by a final answer. A deterministic verifier checks whether the answer is correct and returns reward 1 (correct) or 0 (incorrect). The policy is updated via GRPO (Group Relative Policy Optimization) or similar on-policy RL: generate $G$ solutions per problem, compute rewards, use the group mean and variance to normalise advantages, update with a clipped policy gradient loss identical in structure to PPO.</p>
+<p><strong>Verifiable rewards</strong> sidestep both problems, at least for the tasks where they apply (the term RLVR comes from the Tülu 3 project, 2024). For tasks where correctness can be checked automatically - mathematics, code, formal logic - the reward signal is the answer to &ldquo;is this solution correct?&rdquo; A math problem either has the right answer or it doesn&rsquo;t. Code either passes tests or it doesn&rsquo;t. No learned reward model to fool. (Verifiers can still be gamed - a model can learn to special-case weak unit tests - but the target is far harder to exploit than a learned reward.)</p>
+<p><strong>RLVR setup.</strong> The language model generates a chain-of-thought reasoning trace followed by a final answer. A deterministic verifier checks whether the answer is correct and returns reward 1 (correct) or 0 (incorrect). The policy is updated via GRPO (Group Relative Policy Optimization) or similar on-policy RL: generate $G$ solutions per problem, compute rewards, use the group mean and variance to normalise advantages, update with a clipped policy gradient loss identical in structure to PPO. GRPO comes from DeepSeekMath (Shao et al., 2024); replacing the value network with the group baseline saves a whole model&rsquo;s worth of memory.</p>
+<div class="sf" data-sf="player" data-src="/data/rlhf/grpo.json"></div>
 <p>$$\mathcal{L}_{\text{GRPO}} = -\mathbb{E}\left[\min\left(\frac{\pi_\theta(o|q)}{\pi_{\theta_{\text{old}}}(o|q)} A, \;\text{clip}\left(\frac{\pi_\theta}{\pi_{\theta_{\text{old}}}}, 1-\varepsilon, 1+\varepsilon\right) A\right)\right]$$</p>
 <p>where $A$ is the advantage normalised within the group of $G$ outputs for the same question, and $o$ is the output sequence.</p>
-<p><strong>Why it works.</strong> The key insight is that the verifiable reward provides a training signal exactly where you want it - at the final answer - without requiring a learned reward model that can be gamed. The chain-of-thought is not directly supervised; the model is free to develop whatever reasoning process leads to correct answers. This is how DeepSeek-R1 and similar &ldquo;reasoning models&rdquo; are trained: start from a base model, apply RLVR on math/code problems with ground-truth verifiers, and the model spontaneously develops longer, more structured reasoning chains.</p>
+<p><strong>Why it works.</strong> The key insight is that the verifiable reward provides a training signal exactly where you want it - at the final answer - without requiring a learned reward model that can be gamed. The chain-of-thought is not directly supervised; the model is free to develop whatever reasoning process leads to correct answers. This is how DeepSeek-R1 and similar &ldquo;reasoning models&rdquo; are trained. DeepSeek-R1-Zero applied RLVR directly to a base model on math and code problems with ground-truth verifiers, and the model spontaneously developed longer, more structured reasoning chains; the released R1 added a small supervised warm-start and further training rounds to make the output readable.</p>
 <p><strong>Limitations.</strong> RLVR only works when correctness is verifiable. Open-ended tasks (writing, summarisation, subjective judgements) have no ground-truth verifier. For these, RLHF with a learned reward model remains necessary. RLVR also requires a base model that already has enough capability to solve some fraction of problems - if the initial success rate is near zero, the RL signal vanishes. &ldquo;Rubric-based&rdquo; RLVR extends verifiable rewards to partially-correct answers using structured rubrics evaluated by a stronger model.</p>
 <hr>
 <h2 id="the-bigger-picture">The Bigger Picture</h2>
@@ -330,7 +334,7 @@ Ask it a question and it will produce text that looks like it might follow that 
 </tr>
 <tr>
 <td>Constitutional AI</td>
-<td>Replaces human comparisons with AI-generated critiques guided by a written constitution</td>
+<td>Self-critique and revision, then AI-labeled comparisons (RLAIF) guided by a written constitution</td>
 </tr>
 <tr>
 <td>Why PPO is hard</td>
