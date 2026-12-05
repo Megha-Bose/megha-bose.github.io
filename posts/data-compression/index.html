@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          3 min read
+          8 min read
         </div>
       </div>
     </header>
@@ -171,16 +174,103 @@
 <p>The second half of the story is lossy compression, where you are willing to accept some distortion in exchange for much higher compression ratios. JPEG images, MP3 audio, and H.265 video all discard information you were not going to notice anyway. The theory behind this trade-off - when you can discard, and how much - is rate-distortion theory. But understanding lossless compression is the prerequisite.</p>
 <hr>
 <h2 id="why-huffman-leaves-a-gap">Why Huffman Leaves a Gap</h2>
-<p>Huffman coding assigns each source symbol an integer-length codeword. If $p(x)$ is the probability of symbol $x$, the ideal codeword length is $-\log_2 p(x)$ bits. But codeword lengths must be integers, so the actual length is $\lceil -\log_2 p(x) \rceil$, which rounds up by at most 1 bit.</p>
+<p>Huffman coding assigns each source symbol an integer-length codeword. If $p(x)$ is the probability of symbol $x$, the ideal codeword length is $-\log_2 p(x)$ bits. But codeword lengths must be integers. Simply rounding up to $\lceil -\log_2 p(x) \rceil$ (a Shannon code) already costs at most 1 extra bit per symbol, and Huffman&rsquo;s code is optimal among all symbol codes, so it does at least as well.</p>
 <p>For a single symbol, the expected length satisfies</p>
 <p>$$H(X) \leq L_{\text{Huffman}} &lt; H(X) + 1.$$</p>
 <p>The upper bound of $H(X) + 1$ is tight. Consider a source with two symbols: $p(a) = 0.01$, $p(b) = 0.99$. Entropy is $H \approx 0.081$ bits, but any binary Huffman code assigns at least 1 bit per symbol - nearly a factor of 12 overhead.</p>
 <p>The fix is to code blocks. If you encode $n$ symbols at a time, treating sequences of $n$ symbols as a single &ldquo;super-symbol,&rdquo; the overhead per symbol drops to less than $1/n$ bits. In the limit $n \to \infty$, Huffman codes on blocks approach $H(X)$. But the alphabet of $n$-symbol blocks has size $|\mathcal{X}|^n$, so the table size explodes. Arithmetic coding avoids this by working directly on infinite-length sequences.</p>
 <hr>
 <h2 id="arithmetic-coding-approaching-the-limit">Arithmetic Coding: Approaching the Limit</h2>
-<p>Arithmetic coding encodes an entire message as a single number in $<a href="/posts/mutual-information-capacity/" target="_blank" rel="noopener noreferrer">Mutual Information &amp; Capacity - What One Variable Tells You About Another</a>
-</p>
+<p>Arithmetic coding encodes an entire message as a single number in $[0, 1)$.</p>
+<p>Start with the interval $[0, 1)$. Split it into pieces whose widths are the symbol probabilities, and keep the piece belonging to the first symbol of the message. Split that piece the same way and keep the piece for the second symbol. After $n$ symbols you hold an interval whose width is exactly the probability of the whole message, $p(x_1)p(x_2)\cdots p(x_n)$.</p>
+<p>Any binary fraction whose range fits inside that final interval identifies the message (the decoder also needs to know where the message ends, via its length or an end-of-message symbol). An interval of width $w$ always contains such a fraction with at most $\lceil -\log_2 w \rceil + 1$ bits, so the whole message costs at most</p>
+<p>$$-\log_2 p(x_1, \ldots, x_n) + 2 \text{ bits}.$$</p>
+<p>That is within 2 bits of the ideal for the entire message, not within 1 bit per symbol. Likely symbols shrink the interval only slightly and cost a fraction of a bit; unlikely ones shrink it a lot and cost several bits. The rounding that hurt Huffman happens once, at the very end.</p>
+<div class="sf" data-sf="player" data-src="/data/data-compression/arith.json"></div>
+<p>Practical implementations cannot keep exact fractions for long messages. They work with fixed-precision integers and <strong>renormalize</strong>: whenever the leading bits of the interval&rsquo;s two ends agree, those bits are settled, so the coder emits them and rescales. This integer form is usually called <strong>range coding</strong> (Martin, 1979). The probabilities can also change from symbol to symbol, which is where arithmetic coding really pays off: an <strong>adaptive model</strong> that predicts each symbol from its context hands the coder a fresh distribution at every step. CABAC, the entropy coder in H.264 and H.265 video, works this way.</p>
+<p>Arithmetic coding was slowed for years by patents, which is why the arithmetic mode in the original JPEG standard was almost never used. A newer family, <strong>asymmetric numeral systems</strong> (ANS, Jarek Duda, 2009-2014), reaches arithmetic coding&rsquo;s compression at speeds close to Huffman&rsquo;s. A table-driven variant (tANS, known as FSE) is used in Zstandard, Apple&rsquo;s LZFSE and JPEG XL.</p>
+<hr>
+<h2 id="universal-coding-lempel-ziv">Universal Coding: Lempel-Ziv</h2>
+<p>Huffman and arithmetic coding both need the probabilities. Where do they come from? For a file you have never seen, you do not know the source distribution.</p>
+<p>Abraham Lempel and Jacob Ziv answered this in two papers. <strong>LZ77</strong> (1977) keeps a sliding window of recently seen text. At each position it looks for the longest match in the window and emits a token: how far back the match starts, how long it is, and the next character. Repeated material becomes a short reference to its earlier occurrence.</p>
+<div class="sf" data-sf="player" data-src="/data/data-compression/lz77.json"></div>
+<p><strong>LZ78</strong> (1978) instead builds an explicit dictionary of phrases as it goes, each new phrase being an old phrase plus one character. Terry Welch&rsquo;s 1984 variant, <strong>LZW</strong>, was used in Unix <code>compress</code> and in GIF images.</p>
+<p>The theoretical punchline is that these schemes are <strong>universal</strong>: for any stationary ergodic source, their compression rate converges to the source&rsquo;s entropy rate as the input grows, without ever being told the distribution. They learn the statistics implicitly, by remembering what they have seen.</p>
+<p>In practice the dictionary step and the entropy-coding step are combined. <strong>DEFLATE</strong> (Phil Katz, early 1990s) runs LZ77 and then Huffman-codes the resulting tokens; it is the format inside gzip, zip and PNG. Its descendants follow the same two-stage pattern with better parts:</p>
 <ul>
+<li><strong>LZMA</strong> (7-Zip, <code>xz</code>): LZ77 with a large window plus an adaptive range coder. Slow to compress, strong ratios.</li>
+<li><strong>Brotli</strong> (Google, 2015): LZ77 plus Huffman coding with context modeling and a built-in dictionary of common web text. Widely used for HTTP compression.</li>
+<li><strong>Zstandard</strong> (Facebook, 2016): LZ77 plus Huffman and FSE, tuned for speed across a wide range of compression levels.</li>
+<li><strong>LZ4</strong> and <strong>Snappy</strong>: LZ77 alone, no entropy stage, for when decompression must run at memory speed.</li>
+</ul>
+<hr>
+<h2 id="prediction-is-compression">Prediction Is Compression</h2>
+<p>The two halves of the story meet in a single principle. If a model assigns probability $p$ to the symbol that actually comes next, an arithmetic coder can encode that symbol in about $-\log_2 p$ bits. The total compressed size is the model&rsquo;s log-loss on the data. A better predictor is, quite literally, a better compressor, and vice versa.</p>
+<p>This is why the strongest lossless compressors are prediction engines: PPM (prediction by partial matching) and the context-mixing family such as PAQ blend many models of the next byte and feed the mixture to an arithmetic coder. It is also why language models can be evaluated in bits per character, and why a language model paired with arithmetic coding is itself a compressor.</p>
+<hr>
+<h2 id="lossy-compression-a-preview">Lossy Compression: A Preview</h2>
+<p>Lossless coding cannot beat the entropy. Lossy coding gets around that by changing the data first: it throws away detail that matters little, then losslessly codes what remains. The typical pipeline has three stages:</p>
+<ol>
+<li><strong>Transform</strong> the signal so that its energy concentrates in a few coefficients - the discrete cosine transform in JPEG and video codecs, a modified DCT in MP3 and AAC, wavelets in JPEG 2000.</li>
+<li><strong>Quantize</strong> those coefficients, coarsely where perception is insensitive (high spatial frequencies, sounds masked by louder ones) and finely elsewhere. This is the only step that loses information.</li>
+<li><strong>Entropy-code</strong> the quantized values with Huffman, arithmetic or ANS coding.</li>
+</ol>
+<p>How much distortion you must accept for a given number of bits is the subject of rate-distortion theory.</p>
+<hr>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Idea</th>
+<th>Gap to entropy</th>
+<th>Used in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Huffman</td>
+<td>Integer-length codeword per symbol</td>
+<td>Under 1 bit per symbol</td>
+<td>DEFLATE, JPEG, MP3</td>
+</tr>
+<tr>
+<td>Arithmetic / range coding</td>
+<td>One interval for the whole message</td>
+<td>Under 2 bits per message</td>
+<td>CABAC (H.264/H.265), LZMA</td>
+</tr>
+<tr>
+<td>ANS (tANS / FSE)</td>
+<td>Arithmetic-quality coding at table speed</td>
+<td>Close to arithmetic</td>
+<td>Zstandard, LZFSE, JPEG XL</td>
+</tr>
+<tr>
+<td>LZ77 / LZ78</td>
+<td>Replace repeats with references</td>
+<td>Asymptotically zero, for stationary ergodic sources</td>
+<td>gzip, PNG, Brotli, Zstandard</td>
+</tr>
+<tr>
+<td>Context mixing (PPM, PAQ)</td>
+<td>Predict each symbol, then arithmetic-code it</td>
+<td>As good as the predictor</td>
+<td>Specialist archivers</td>
+</tr>
+<tr>
+<td>Lossy transform coding</td>
+<td>Transform, quantize, entropy-code</td>
+<td>Trades distortion for rate</td>
+<td>JPEG, MP3, H.265</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<p><strong>Read next:</strong></p>
+<ul>
+<li><a href="/posts/mutual-information-capacity/" target="_blank" rel="noopener noreferrer">Mutual Information &amp; Capacity - What One Variable Tells You About Another</a>
+</li>
 <li><a href="/posts/rate-distortion-theory/" target="_blank" rel="noopener noreferrer">Rate-Distortion Theory - The Fundamental Tradeoff Between Size and Fidelity</a>
 </li>
 </ul>
