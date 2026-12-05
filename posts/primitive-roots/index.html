@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -214,7 +217,8 @@
 </tr>
 </tbody>
 </table>
-<p>Elements 3 and 5 have order 6 = $p - 1$. Their powers hit every nonzero residue mod 7. These are the primitive roots mod 7.</p>
+<p>Elements 3 and 5 have order 6 = $p - 1$. Their powers hit every nonzero residue mod 7. These are the primitive roots mod 7. The same picture mod 11, where $p - 1 = 10$:</p>
+<div class="sf" data-sf="player" data-src="/data/primitive-roots/powers.json"></div>
 <hr>
 <h2 id="primitive-roots">Primitive Roots</h2>
 <p><strong>Definition.</strong> An integer $g$ is a <strong>primitive root</strong> (or <strong>generator</strong>) modulo $p$ if $\text{ord}(g) = p - 1$, i.e., if the sequence $g^1, g^2, g^3, \ldots, g^{p-1}$ is a permutation of $\{1, 2, \ldots, p-1\}$ modulo $p$.</p>
@@ -250,7 +254,7 @@
 <p>Written $x = \log_g y \pmod{p}$.</p>
 <p><strong>Example.</strong> With $g = 3$ and $p = 7$: $\log_3 5 \equiv 5 \pmod 6$ (since $3^5 = 243 \equiv 5 \pmod 7$).</p>
 <p><strong>Forward direction (easy).</strong> Given $g$, $p$, and $x$: compute $y = g^x \bmod p$ in $O(\log x)$ time using fast exponentiation.</p>
-<p><strong>Inverse direction (hard).</strong> Given $g$, $p$, and $y$: find $x$ such that $g^x \equiv y \pmod p$. No polynomial-time algorithm is known for this. The best general algorithm (baby-step giant-step) runs in $O(\sqrt{p})$ time and space. The Number Field Sieve variant runs in sub-exponential time - like factoring - but still far from polynomial.</p>
+<p><strong>Inverse direction (hard).</strong> Given $g$, $p$, and $y$: find $x$ such that $g^x \equiv y \pmod p$. No polynomial-time algorithm is known for this. Generic algorithms that only use the group operations, such as baby-step giant-step and Pollard&rsquo;s rho, need about $\sqrt{p}$ steps, and that is provably the best a generic algorithm can do. Modulo a prime, the Number Field Sieve does better by exploiting the integers' structure: sub-exponential time, like factoring, but still far from polynomial. (Elliptic-curve groups have no known analogue, which is why their keys can be much shorter.)</p>
 <p><strong>The Discrete Logarithm Problem (DLP).</strong> Given $(g, p, y)$, find $\log_g y \pmod p$. This is believed hard (no poly-time algorithm known) for appropriately chosen parameters.</p>
 <hr>
 <h2 id="diffie-hellman-key-exchange">Diffie-Hellman Key Exchange</h2>
@@ -263,7 +267,7 @@
 <li>Bob computes $A^b = g^{ab} \bmod p$.</li>
 </ol>
 <p>Both arrive at the same shared secret $K = g^{ab} \bmod p$.</p>
-<p><strong>Why this is secure.</strong> An eavesdropper sees $g$, $p$, $A = g^a$, $B = g^b$. To compute $K = g^{ab}$, they need either $a$ or $b$. Getting $a$ from $g^a$ is the DLP. This is the <strong>Computational Diffie-Hellman problem (CDH)</strong>, which is at most as hard as DLP and conjectured equivalent for most practical parameters.</p>
+<p><strong>Why this is secure.</strong> An eavesdropper sees $g$, $p$, $A = g^a$, $B = g^b$. The only known general way to compute $K = g^{ab}$ is to recover $a$ or $b$ first, and getting $a$ from $g^a$ is the DLP. This is the <strong>Computational Diffie-Hellman problem (CDH)</strong>, which is at most as hard as DLP and conjectured equivalent for most practical parameters.</p>
 <p><strong>The gap.</strong> Multiplying two things together ($g^a \cdot g^b = g^{a+b}$) is easy. Recovering the pieces (finding $a$ from $g^a$) is hard. This asymmetry is what all DH-based cryptography exploits.</p>
 <hr>
 <h2 id="safe-primes-and-group-structure">Safe Primes and Group Structure</h2>
@@ -281,7 +285,7 @@
 <li>$n = 15$: $\varphi(15) = 8$. The group is $\mathbb{Z}/2\mathbb{Z} \times \mathbb{Z}/4\mathbb{Z}$, not cyclic.</li>
 <li>$n = pq$ for distinct odd primes: $(\mathbb{Z}/pq\mathbb{Z})^\times \cong (\mathbb{Z}/p\mathbb{Z})^\times \times (\mathbb{Z}/q\mathbb{Z})^\times \cong \mathbb{Z}/(p-1)\mathbb{Z} \times \mathbb{Z}/(q-1)\mathbb{Z}$. This is cyclic only if $\gcd(p-1, q-1) = 1$, which fails for any two odd primes (both $p-1$ and $q-1$ are even).</li>
 </ul>
-<p>This is why RSA (which uses $n = pq$) does not use the discrete logarithm directly - the multiplicative group is not cyclic. DH operates mod a prime $p$ precisely because $(\mathbb{Z}/p\mathbb{Z})^\times$ is guaranteed cyclic.</p>
+<p>Classic DH works mod a prime $p$ because $(\mathbb{Z}/p\mathbb{Z})^\times$ is guaranteed cyclic, so a single generator reaches everything. (RSA&rsquo;s security rests on factoring $n = pq$, a different problem; working mod $pq$ would also let anyone who knows $p$ and $q$ split a discrete log into two easier ones mod $p$ and mod $q$.)</p>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>
