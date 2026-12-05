@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -155,7 +158,7 @@ What does &ldquo;it&rdquo; refer to? The animal. Not the street. Your brain figu
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -194,26 +197,28 @@ What does &ldquo;it&rdquo; refer to? The animal. Not the street. Your brain figu
 <hr>
 <h2 id="the-vanishing-gradient-problem">The Vanishing Gradient Problem</h2>
 <p>This is where the fundamental difficulty lives.</p>
-<p>If you multiply any matrix by itself many times, two things can happen depending on the eigenvalues:</p>
+<p>If you multiply any matrix by itself many times, two things can happen depending on its size:</p>
 <ul>
-<li>If the largest eigenvalue of $W_{hh}$ is less than 1, the product $W_{hh}^T$ shrinks exponentially toward zero as $T$ grows. Gradients vanish.</li>
-<li>If the largest eigenvalue is greater than 1, the product $W_{hh}^T$ grows exponentially. Gradients explode.</li>
+<li>If the largest singular value of $W_{hh}$ is less than 1, the $T$-th power $W_{hh}^T$ (and the gradient product, since $\tanh' \leq 1$) shrinks exponentially toward zero as $T$ grows. Gradients vanish. (Pascanu et al., 2013, made this precise.)</li>
+<li>If it is greater than 1, the product <em>can</em> grow exponentially and gradients explode - unless the $\tanh'$ factors, which are small for saturated units, pull it back down.</li>
 </ul>
 <p>For vanilla RNNs, the gradient involves a product of $T$ terms each involving $W_{hh}$. With $T = 100$ steps and a largest eigenvalue of $0.9$:</p>
 <p>$$0.9^{100} \approx 2.7 \times 10^{-5}.$$</p>
-<p>The gradient signal from 100 steps ago has essentially vanished. The network receives almost no information about how to update its weights to better process long-range dependencies. In practice: vanilla RNNs cannot learn to use information from more than roughly 10-20 steps back.</p>
+<p>The gradient signal from 100 steps ago has essentially vanished.</p>
+<div class="sf" data-sf="player" data-src="/data/recurrent-neural-networks/vanishing.json"></div>
+ The network receives almost no information about how to update its weights to better process long-range dependencies. In practice: vanilla RNNs cannot learn to use information from more than roughly 10-20 steps back.
 <p>This is not a pathological edge case - it is the typical behavior. The vanishing gradient problem was identified and formalized by Hochreiter (1991) and Bengio et al. (1994). It explains why, throughout the 1990s and early 2000s, RNNs failed to learn many tasks that required long-range memory.</p>
 <p><strong>Gradient clipping</strong> partially addresses exploding gradients: if the gradient norm exceeds a threshold $c$, rescale the gradient:</p>
 <p>$$g \leftarrow g \cdot \frac{c}{\|g\|} \quad \text{if } \|g\| &gt; c.$$</p>
 <p>This prevents catastrophic updates from gradient explosions. But it does not solve vanishing gradients - those are simply absent, and there is nothing to clip.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> RNNs were the state of the art for NLP until approximately 2018. Many tutorials, textbooks, and courses still teach them as the primary model for sequence processing. But in practice, if you are doing NLP in the mid-2020s, you are using a transformer. RNNs are important to understand not because you will use them, but because they show exactly what problem attention was designed to solve. Every limitation of RNNs listed in this post is directly addressed by the transformer architecture. Understanding RNNs makes transformers legible.</p>
+<p><strong>Discomfort check.</strong> RNNs were the state of the art for NLP until approximately 2018. Many tutorials, textbooks, and courses still teach them as the primary model for sequence processing. But in practice, if you are doing NLP in the mid-2020s, you are using a transformer. RNNs are important to understand partly because they show exactly what problem attention was designed to solve - and partly because recurrence is back: state-space models such as Mamba and linear-attention models such as RWKV are recurrent networks, designed so that training still parallelizes. Every limitation of RNNs listed in this post is directly addressed by the transformer architecture. Understanding RNNs makes transformers legible.</p>
 </blockquote>
 <hr>
 <h2 id="long-short-term-memory-lstm">Long Short-Term Memory (LSTM)</h2>
-<p>Hochreiter and Schmidhuber (1997) introduced the Long Short-Term Memory network to solve the vanishing gradient problem. The insight: the vanilla RNN&rsquo;s hidden state is passed through a nonlinearity at every step, which is why gradients vanish. Replace this with a cell state that flows through time with only additive (not multiplicative) interactions, and gradients can flow without vanishing.</p>
+<p>Hochreiter and Schmidhuber (1997) introduced the Long Short-Term Memory network to solve the vanishing gradient problem. (The original LSTM had no forget gate; its cell state could only accumulate. Gers, Schmidhuber and Cummins added the forget gate in 2000, and the version below, with it, is what everyone now means by LSTM.) The insight: the vanilla RNN&rsquo;s hidden state is passed through a nonlinearity at every step, which is why gradients vanish. Replace this with a cell state that flows through time with only additive (not multiplicative) interactions, and gradients can flow without vanishing.</p>
 <p>The LSTM has two memory structures: a cell state $C_t$ and a hidden state $h_t$. The cell state is the &ldquo;long-term memory&rdquo;; the hidden state is the &ldquo;working memory&rdquo; that is exposed to the output.</p>
-<p>Four learned gates control the flow of information:</p>
+<p>Three learned gates, plus a candidate update, control the flow of information:</p>
 <p><strong>Forget gate</strong> - how much of the previous cell state to discard:</p>
 <p>$$f_t = \sigma(W_f [h_{t-1}, x_t] + b_f).$$</p>
 <p>$f_t \in (0,1)^d$. When $f_t \approx 1$: keep everything. When $f_t \approx 0$: forget everything.</p>
@@ -229,7 +234,7 @@ What does &ldquo;it&rdquo; refer to? The animal. Not the street. Your brain figu
 <p><strong>Hidden state</strong> - the actual output:</p>
 <p>$$h_t = o_t \odot \tanh(C_t).$$</p>
 <p>The $\tanh(C_t)$ squashes the cell state to $(-1, 1)$; the output gate selects which parts to expose.</p>
-<p>Why does this solve vanishing gradients? The gradient of $C_t$ with respect to $C_{t-1}$ is simply $f_t$. If the forget gate is close to 1 (the network decides to remember everything), the gradient passes through unchanged. The forget gate can learn to stay near 1 for a long stretch, creating a gradient highway over hundreds of steps. The cell state acts like a conveyor belt: information is added and removed, but the belt itself has low friction.</p>
+<p>Why does this solve vanishing gradients? Along the direct path through the cell state, the gradient of $C_t$ with respect to $C_{t-1}$ is simply $f_t$ (there are also indirect paths through the gates, which depend on $h_{t-1}$). If the forget gate is close to 1 (the network decides to remember everything), the gradient passes through unchanged. The forget gate can learn to stay near 1 for a long stretch, creating a gradient highway over hundreds of steps. The cell state acts like a conveyor belt: information is added and removed, but the belt itself has low friction.</p>
 <hr>
 <h2 id="gated-recurrent-units-gru">Gated Recurrent Units (GRU)</h2>
 <p>Cho et al. (2014) introduced the Gated Recurrent Unit as a simpler alternative to the LSTM. Instead of separate cell and hidden states, the GRU has a single hidden state and two gates:</p>
@@ -256,7 +261,7 @@ What does &ldquo;it&rdquo; refer to? The animal. Not the street. Your brain figu
 <p>The <strong>encoder</strong> reads the input sequence and compresses it into a fixed-size context vector: the final hidden state $h_T$ (or cell state $C_T$) of the encoder LSTM.</p>
 <p>The <strong>decoder</strong> generates the output sequence autoregressively: at each step, it takes the previous token and the current hidden state, produces the next token, and uses its own hidden state as input to the next step. The decoder is initialized with the encoder&rsquo;s final state.</p>
 <p>This architecture enabled the first practical neural machine translation systems. Its critical limitation: the entire input sequence is compressed into a single fixed-size vector. For long sequences (paragraphs, documents), this bottleneck causes performance to degrade. The longer the input, the more information must be jammed into the same vector size.</p>
-<p>This limitation motivated the attention mechanism: instead of compressing to a single vector, allow the decoder to attend to all encoder states at each decoding step. Attention solves the bottleneck problem and is the key innovation that eventually led to transformers - which eliminated the recurrence entirely.</p>
+<p>This limitation motivated the attention mechanism (Bahdanau, Cho and Bengio, 2014): instead of compressing to a single vector, allow the decoder to attend to all encoder states at each decoding step. Attention solves the bottleneck problem and is the key innovation that eventually led to transformers - which eliminated the recurrence entirely.</p>
 <hr>
 <h2 id="limitations-that-led-to-transformers">Limitations That Led to Transformers</h2>
 <p>By 2017, LSTMs and GRUs had brought sequence modeling a long way. But two fundamental problems remained:</p>
