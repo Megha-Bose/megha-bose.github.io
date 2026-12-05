@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -155,7 +158,7 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          14 min read
         </div>
       </div>
     </header>
@@ -170,7 +173,7 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 <hr>
 <p>GPT-3 has 175 billion parameters. During training, after each forward pass through the network, you need the gradient of the loss with respect to every one of those parameters. All 175 billion partial derivatives.</p>
 <p>If you tried to compute each derivative by hand - perturbing one parameter, measuring how the loss changes, dividing - it would take far longer than the age of the universe.</p>
-<p>Automatic differentiation (autodiff) does it exactly, and in roughly the same time as a single forward pass. It is not numerical approximation. It is not symbolic algebra that produces enormous closed-form expressions. It is something better than both: an algorithm that applies the chain rule systematically to a computation graph, accumulating exact derivatives with minimal overhead.</p>
+<p>Automatic differentiation (autodiff) does it exactly, for a small constant multiple of the cost of one forward pass - typically two to three times. It is not numerical approximation. It is not symbolic algebra that produces enormous closed-form expressions. It is something better than both: an algorithm that applies the chain rule systematically to a computation graph, accumulating exact derivatives with minimal overhead.</p>
 <p>Understanding autodiff means understanding how any modern deep learning framework - PyTorch, JAX, TensorFlow - actually works under the hood.</p>
 <hr>
 <h2 id="three-ways-to-differentiate">Three Ways to Differentiate</h2>
@@ -182,6 +185,7 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 <p>The centered version has error $O(\varepsilon^2)$ rather than $O(\varepsilon)$.</p>
 <p>Problems: floating-point arithmetic introduces cancellation error when $\varepsilon$ is small (the numerator is the difference of two nearly equal numbers). And to compute the gradient of a scalar function of $n$ parameters, you need $n$ evaluations of $f$ - one per parameter. For 175 billion parameters, $175 \times 10^9$ forward passes per gradient step. Completely infeasible.</p>
 <p>Numerical differentiation is useful for gradient checking (verifying that your autodiff implementation is correct) but not for training.</p>
+<div class="sf" data-sf="player" data-src="/data/autodiff-forwardreverse/fdiff.json"></div>
 <p><strong>Symbolic differentiation.</strong> Apply the rules of calculus algebraically: the product rule, chain rule, etc., to a symbolic expression. A computer algebra system (Mathematica, SymPy) can do this.</p>
 <p>Problems: symbolic differentiation suffers from <strong>expression swell</strong>. Differentiating a complex expression can produce an expression exponentially larger than the original. The derivative of $f \circ f \circ \cdots \circ f$ ($n$ times) grows without bound as $n$ increases. More practically, symbolic differentiation doesn&rsquo;t handle loops, conditional statements, or dynamically-constructed programs - which is how all real neural networks are implemented.</p>
 <p><strong>Automatic differentiation.</strong> Record what computations are performed (in what&rsquo;s called a Wengert list or computation graph), then apply the chain rule systematically to that record. Exact (within floating point). Handles loops, conditionals, recursion. Overhead proportional to the number of operations in the forward pass, not the number of parameters.</p>
@@ -233,7 +237,8 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 </ul>
 <p>Final adjoints: $\bar{x} = \sin(x) + (x+y)\cos(x)$ and $\bar{y} = \sin(x)$.</p>
 <p>We&rsquo;ve computed both $\partial f/\partial x$ and $\partial f/\partial y$ in a single forward pass + one backward pass.</p>
-<p><strong>The cost:</strong> one forward pass to compute and store intermediate values, one backward pass to compute all adjoints. Total: $O(1)$ overhead per operation, regardless of the number of input variables $n$.</p>
+<div class="sf" data-sf="player" data-src="/data/autodiff-forwardreverse/modes.json"></div>
+<p><strong>The cost:</strong> one forward pass to compute and store intermediate values, one backward pass to compute all adjoints. Each operation&rsquo;s backward step costs a small constant multiple of its forward step, so the whole gradient costs a few forward passes, regardless of the number of input variables $n$.</p>
 <p><strong>What reverse mode computes:</strong> Given a covector $u \in \mathbb{R}^m$, a single reverse mode pass computes the vector-Jacobian product $u^T J \in \mathbb{R}^n$. For machine learning, $m = 1$ (scalar loss), so we initialize $\bar{L} = 1$ and recover all $n$ partial derivatives in one pass.</p>
 <hr>
 <h2 id="why-reverse-mode-wins-for-ml">Why Reverse Mode Wins for ML</h2>
@@ -242,8 +247,8 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 <li><strong>Forward mode:</strong> $n$ passes to compute the full gradient $\nabla L \in \mathbb{R}^n$.</li>
 <li><strong>Reverse mode:</strong> 1 forward + 1 backward pass to compute the full gradient.</li>
 </ul>
-<p>For neural networks, $n$ is the number of parameters: typically millions to billions. Forward mode requires $n$ passes. Reverse mode requires 2 passes (roughly).</p>
-<p>The speedup factor is $n/2$, which for large models is billions. This is why every neural network library implements reverse mode autodiff. The choice is not a matter of preference - it&rsquo;s a computational necessity.</p>
+<p>For neural networks, $n$ is the number of parameters: typically millions to billions. Forward mode requires $n$ passes. Reverse mode requires one forward and one backward pass, and the backward pass costs roughly twice the forward.</p>
+<p>The speedup factor is on the order of $n/3$, which for large models is billions. This is why every neural network library implements reverse mode autodiff. The choice is not a matter of preference - it&rsquo;s a computational necessity.</p>
 <p>The reason is the shape of the problem: one output (the scalar loss), many inputs (the parameters). Reverse mode is optimal for one-output functions. Forward mode is optimal for one-input functions (or when there are far more outputs than inputs).</p>
 <hr>
 <h2 id="memory-the-cost-of-reverse-mode">Memory: The Cost of Reverse Mode</h2>
@@ -251,9 +256,9 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 <p>For a network computing $h_1 = \sigma(W_1 x)$, $h_2 = \sigma(W_2 h_1)$, $\ldots$, $\hat{y} = W_L h_{L-1}$: to compute $\partial L/\partial W_l$, you need $h_{l-1}$ (the input to layer $l$). This means storing every hidden state from the forward pass.</p>
 <p>Memory cost: proportional to depth × batch size × layer width. For a large model with depth 96, batch size 512, and hidden size 12288 (GPT-3 scale), this is enormous - tens of gigabytes of GPU memory just for activations.</p>
 <p><strong>Gradient checkpointing</strong> trades compute for memory. Instead of storing all intermediate activations, store only activations at every $k$-th layer (called checkpoints). During the backward pass, when you need an activation between checkpoints, recompute it from the nearest stored checkpoint.</p>
-<p>Checkpointing at every $\sqrt{L}$ layers (where $L$ is the total number of layers) reduces memory from $O(L)$ to $O(\sqrt{L})$ at the cost of one additional forward pass per checkpoint segment. For a 96-layer network, checkpointing every 10 layers roughly reduces activation memory by $10\times$ at the cost of $\sim 1.1\times$ extra compute.</p>
+<p>Checkpointing every $\sqrt{L}$ layers (where $L$ is the total number of layers) reduces memory from $O(L)$ to $O(\sqrt{L})$: you keep about $\sqrt{L}$ checkpoints, plus one segment&rsquo;s activations while it is being recomputed. The price is recomputing each segment once, about one extra forward pass in total - roughly 30% more compute, since the backward pass already costs about twice the forward. For a 96-layer network, checkpointing every 10 layers keeps about 10 checkpoints plus 10 layers' activations instead of 96 layers' worth, cutting activation memory by roughly $5\times$.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> &ldquo;Backpropagation&rdquo; and &ldquo;reverse mode autodiff&rdquo; are the same thing. They are two names for the same algorithm, discovered in two different communities. Reverse mode autodiff was developed in the automatic differentiation literature by Linnainmaa (1970) and others, originally for scientific computing. Rumelhart, Hinton, and Williams (1986) independently discovered the same algorithm for training neural networks and called it backpropagation. Their 1986 paper made it famous. The two names coexist in the literature, creating confusion. If you see &ldquo;backprop,&rdquo; think &ldquo;reverse mode autodiff applied to a neural network loss.&rdquo; They are the same.</p>
+<p><strong>Discomfort check.</strong> &ldquo;Backpropagation&rdquo; and &ldquo;reverse mode autodiff&rdquo; are the same thing. They are two names for the same algorithm, discovered in two different communities. Reverse mode autodiff was developed in the automatic differentiation literature by Linnainmaa (1970) and others, originally for scientific computing. Werbos proposed applying it to neural networks in 1974, and Rumelhart, Hinton, and Williams (1986) rediscovered it for training neural networks and called it backpropagation. Their 1986 paper made it famous. The two names coexist in the literature, creating confusion. If you see &ldquo;backprop,&rdquo; think &ldquo;reverse mode autodiff applied to a neural network loss.&rdquo; They are the same.</p>
 </blockquote>
 <hr>
 <h2 id="the-chain-rule-at-the-core">The Chain Rule at the Core</h2>
@@ -262,15 +267,15 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 <p>In the vector case, for $g: \mathbb{R}^n \to \mathbb{R}^m$ and $f: \mathbb{R}^m \to \mathbb{R}^k$:</p>
 <p>$$J_{f \circ g}(x) = J_f(g(x)) \cdot J_g(x)$$</p>
 <p>The Jacobian of the composition is the product of Jacobians. For forward mode, we compute this product left-to-right, multiplying by each Jacobian as we go forward. For reverse mode, we compute it right-to-left (starting from the loss end).</p>
-<p>Matrix multiplication is associative, so both orders give the same result. The efficiency difference is pure cost: multiplying a $1 \times k$ vector by a $k \times n$ matrix costs $O(kn)$; multiplying a $m \times n$ matrix by an $n \times 1$ vector costs $O(mn)$. For our case ($k = 1$, scalar loss), reverse mode&rsquo;s $1 \times m$ times $m \times n$ is much cheaper than forward mode&rsquo;s $m \times n$ times $n \times p$ times $\ldots$.</p>
+<p>Matrix multiplication is associative, so both orders give the same result. The efficiency difference is pure cost. For a chain $J = J_L J_{L-1} \cdots J_1$ ending in a scalar loss, $J_L$ is a single row. Multiplying from the left keeps a single row the whole way: every step is a vector-times-matrix product. Multiplying from the right starts from $J_1$, which has $n$ columns (one per input), so every step is a matrix-times-matrix product carrying all $n$ columns along - $n$ times the work.</p>
 <p>The mathematical content is identical. The cost depends on the shape of the computation.</p>
 <hr>
 <h2 id="higher-order-derivatives">Higher-Order Derivatives</h2>
 <p>Autodiff of autodiff gives higher-order derivatives. If you can compute $\nabla L(w)$, you can differentiate that to get the Hessian $H = \nabla^2 L(w)$ - the matrix of second derivatives.</p>
 <p>For a function with $n$ parameters, the Hessian is $n \times n$. At $n = 10^6$, this is $10^{12}$ entries - far too large to store explicitly.</p>
 <p>But you can compute <strong>Hessian-vector products</strong> $Hv$ without forming $H$. The trick: $Hv = \nabla((\nabla L) \cdot v)$. Compute the dot product of the gradient with a fixed vector $v$, then differentiate that scalar with respect to the weights. One reverse mode pass gives $(\nabla L) \cdot v$ as a scalar for any given $w$; differentiating this scalar gives $Hv$ in another reverse mode pass.</p>
-<p>Total cost: two forward passes + two backward passes per Hessian-vector product. This is efficient enough to use Hessian information in optimization (Newton-CG, natural gradient methods) without ever forming the full Hessian.</p>
-<p>PyTorch&rsquo;s <code>torch.autograd.functional.hvp</code> and JAX&rsquo;s <code>jax.hessian</code> make this easy.</p>
+<p>Total cost: a small constant multiple of one gradient evaluation. A common cheaper variant is forward-over-reverse: push a forward-mode tangent $v$ through the gradient computation, which gives $Hv$ directly. Either way this is efficient enough to use Hessian information in optimization (Newton-CG, natural gradient methods) without ever forming the full Hessian.</p>
+<p>PyTorch provides <code>torch.autograd.functional.hvp</code>; in JAX, <code>jax.jvp(jax.grad(f), (w,), (v,))</code> computes the forward-over-reverse product. (<code>jax.hessian</code> also exists, but it builds the full $n \times n$ matrix.)</p>
 <hr>
 <h2 id="implementation-how-frameworks-build-graphs">Implementation: How Frameworks Build Graphs</h2>
 <p><strong>PyTorch</strong> uses <strong>define-by-run</strong> (also called dynamic graphs). As you write Python code that performs tensor operations, PyTorch records each operation in a computation graph on the fly. When you call <code>.backward()</code>, it traverses the recorded graph in reverse, computing gradients.</p>
@@ -319,7 +324,7 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 </tr>
 <tr>
 <td>Reverse mode autodiff</td>
-<td>$O(1)$ passes</td>
+<td>A few passes' worth, independent of $n$</td>
 <td>Exact</td>
 <td>Yes</td>
 </tr>
@@ -367,7 +372,7 @@ If you tried to compute each derivative by hand - perturbing one parameter, meas
 </tr>
 </tbody>
 </table>
-<p>Autodiff is the infrastructure that makes modern deep learning computationally feasible. Without it, computing the gradient of a 175-billion-parameter model would require 175 billion forward passes per training step. With reverse mode autodiff, it requires two - one forward, one backward. The insight is pure chain rule: propagate derivative information backward through a computation graph, accumulating exact partial derivatives at each node.</p>
+<p>Autodiff is the infrastructure that makes modern deep learning computationally feasible. Without it, computing the gradient of a 175-billion-parameter model would require 175 billion forward passes per training step. With reverse mode autodiff, it requires one forward pass and one backward pass, together costing about three forward passes. The insight is pure chain rule: propagate derivative information backward through a computation graph, accumulating exact partial derivatives at each node.</p>
 <p>Once you have the gradient, you hand it to an optimizer. Once you have an optimizer, you can train any model. This is the complete pipeline that turns a differentiable function and a loss into a trained system.</p>
 <hr>
 <p><strong>Read next:</strong></p>
