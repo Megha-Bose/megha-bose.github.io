@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          15 min read
+          16 min read
         </div>
       </div>
     </header>
@@ -346,7 +349,8 @@
   <text x="300" y="258" text-anchor="middle" font-size="12" fill="#57cc8a">1</text>
   <text x="340" y="285" text-anchor="middle" font-size="11" fill="#666">DFA from subset construction - structurally identical to the original DFA, just renamed.</text>
 </svg>
-<p>This DFA is structurally the same as the one we designed by hand.</p>
+<p>This DFA is structurally the same as the one we designed by hand. You can watch the same thing happen at run time: simulating the NFA means tracking the set of states it could be in, and those sets are exactly A, B and C.</p>
+<div class="sf" data-sf="player" data-src="/data/automata-theory/nfa.json"></div>
 <hr>
 <h2 id="regular-languages">Regular Languages</h2>
 <p>A language is <strong>regular</strong> if some DFA (equivalently, some NFA, equivalently, some regular expression) recognizes it.</p>
@@ -433,7 +437,7 @@
 <p>Modeling something as a finite automaton is the first step. The second step is running algorithms on it to answer questions. The core problems:</p>
 <p><strong>Membership.</strong> Does string $w$ belong to $L(M)$? Simulate the DFA: follow transitions symbol by symbol from $q_0$, check if you land in an accepting state. $O(|w|)$. This is what regex search does on every run.</p>
 <p><strong>Emptiness.</strong> Does $M$ accept anything at all? Run BFS/DFS from the start state - if any accepting state is reachable, the language is non-empty. $O(|Q| + |\delta|)$. Useful in verification: model &ldquo;bad behaviors&rdquo; as an automaton, and emptiness means none can occur.</p>
-<p><strong>Equivalence.</strong> Do two automata $M_1$ and $M_2$ accept exactly the same language? Minimize both and check if the minimal DFAs are isomorphic. Decidable and efficient. Used to check if two token rules in a compiler are redundant.</p>
+<p><strong>Equivalence.</strong> Do two automata $M_1$ and $M_2$ accept exactly the same language? For DFAs: minimize both and check if the minimal DFAs are isomorphic. Decidable and efficient. (For NFAs it is still decidable, but PSPACE-complete, because determinizing can blow up exponentially.) Used to check if two token rules in a compiler are redundant.</p>
 <p><strong>Minimization.</strong> Find the smallest DFA for a given language. Hopcroft&rsquo;s algorithm in $O(n \log n)$. Used in hardware design (fewer flip-flops) and compiler front-ends (faster lexers).</p>
 <p><strong>Intersection / Union / Complement.</strong> Construct a new automaton from two existing ones. Product construction runs both machines in parallel - states are pairs $(q_1, q_2)$, accepting when both accept (intersection) or either accepts (union). Complement just flips accepting and rejecting states on a complete DFA. These let you <em>compose</em> specifications.</p>
 <p><strong>Language containment.</strong> Is $L(A) \subseteq L(B)$? Check whether $L(A) \cap \overline{L(B)} = \emptyset$. This is model checking in disguise: &ldquo;does my system ever produce output that violates the spec?&rdquo;</p>
@@ -472,17 +476,18 @@
 </table>
 <p><strong>State elimination</strong> converts a DFA/NFA to a regex by removing states one at a time and collapsing paths into regex labels on the remaining edges.</p>
 <p><strong>Thompson&rsquo;s construction</strong> converts a regex to an NFA inductively on the regex structure. A regex of size $n$ produces an NFA with at most $2n$ states.</p>
-<p><strong>Minimal DFA.</strong> There is a unique minimum-state DFA for any regular language, obtained by merging states that no string can distinguish. Hopcroft&rsquo;s algorithm finds it in $O(n \log n)$.</p>
+<p><strong>Minimal DFA.</strong> There is a unique minimum-state DFA for any regular language, obtained by merging states that no string can distinguish. The simplest way to find them is table filling: mark pairs of states that differ, round by round, until nothing changes. Hopcroft&rsquo;s algorithm does the same job in $O(n \log n)$.</p>
+<div class="sf" data-sf="player" data-src="/data/automata-theory/minimize.json"></div>
 <hr>
 <h2 id="connections-to-other-fields">Connections to Other Fields</h2>
 <p>Finite automata show up, under different names, across almost every quantitative discipline.</p>
 <p><strong>Sequential digital circuits.</strong> Every synchronous digital circuit with $n$ bits of state is a finite automaton with $2^n$ states. The theory of automata is the mathematical foundation of digital hardware design. State minimization in automata directly corresponds to reducing the number of flip-flops in a circuit.</p>
-<p><strong>Lexical analysis.</strong> Every compiler&rsquo;s front end - the part that breaks source code into tokens - is a DFA. Regular expressions describe the token patterns (identifiers, numbers, keywords), and tools like <code>lex</code> and <code>flex</code> automatically convert them to optimized DFAs. The regex you write in grep or Python is compiled to an NFA and then simulated.</p>
+<p><strong>Lexical analysis.</strong> Every compiler&rsquo;s front end - the part that breaks source code into tokens - is a DFA. Regular expressions describe the token patterns (identifiers, numbers, keywords), and tools like <code>lex</code> and <code>flex</code> automatically convert them to optimized DFAs. Engines like GNU grep and Google&rsquo;s RE2 compile your regex to an automaton and simulate it, in time linear in the input. Python&rsquo;s <code>re</code>, Perl and PCRE instead use backtracking, which supports features like backreferences (which are not regular at all) but can take exponential time on unlucky patterns.</p>
 <p><strong>Natural language processing.</strong> Morphological analysis is often modeled with finite-state transducers - automata that produce output as they consume input. Many linguistic phenomena (regular morphology, shallow parsing) are within the regular languages, though full natural language is not.</p>
 <p><strong>Networks and protocols.</strong> Communication protocols are state machines: a TCP connection is in state SYN_SENT, SYN_RECEIVED, ESTABLISHED, etc., and transitions between them on network events. Formal verification of protocol correctness is done by model-checking, which is automata theory scaled to enormous state spaces.</p>
-<p><strong>Reinforcement learning: Markov Decision Processes.</strong> An MDP is a probabilistic generalization of a DFA. It adds transition probabilities $p(s' \mid s, a)$ and a reward signal $r(s, a)$; strip those away and an MDP collapses to a DFA. A policy $\pi: S \to A$ is the same structural object as a transition function $\delta: Q \times \Sigma \to Q$. The question just changes from <em>does this string get accepted?</em> to <em>what sequence of actions maximizes expected reward?</em></p>
+<p><strong>Reinforcement learning: Markov Decision Processes.</strong> An MDP is a probabilistic generalization of a DFA. It adds transition probabilities $p(s' \mid s, a)$ and a reward signal $r(s, a)$; strip those away and an MDP collapses to a DFA. The input symbols of the DFA play the role of the MDP&rsquo;s actions; a policy $\pi: S \to A$ is then a rule for choosing the next input based on the current state. The question changes from <em>does this string get accepted?</em> to <em>what sequence of actions maximizes expected reward?</em></p>
 <blockquote>
-<p><strong>Wider view.</strong> A DFA, a Markov chain, and an MDP all share one structural property: the next state depends only on the current state (and possibly a current input or action), never on the full history of how you arrived there. This is the <strong>Markov property</strong>. In a DFA it is implicit and deterministic - $\delta(q, a)$ depends on $q$ and $a$, nothing else, which is exactly why the states are described as encoding all &ldquo;relevant history&rdquo;: once you know the current state, knowing the sequence of symbols that led there adds nothing. In a Markov chain the same property holds but transitions are probabilistic: $P(X_{n+1} = j \mid X_n = i)$ depends only on $i$, not on $X_0, \ldots, X_{n-1}$. An MDP adds an agent who chooses an action $a$ at each step, so the transition is $p(s' \mid s, a)$ - still Markov, but now the agent&rsquo;s choice is part of the &ldquo;input.&rdquo; The three form a clean hierarchy: a DFA is a special case of a Markov chain where all transition probabilities are 0 or 1 and the symbol read selects which; a Markov chain is a special case of an MDP where there is no agent and the environment picks the transition. The Markov property is what makes all three tractable: the current state is a sufficient statistic for everything that follows, which is why dynamic programming works for MDPs (Bellman equations), stationary distributions exist for Markov chains, and state minimization is well-defined for DFAs.</p>
+<p><strong>Wider view.</strong> A DFA, a Markov chain, and an MDP all share one structural property: the next state depends only on the current state (and possibly a current input or action), never on the full history of how you arrived there. This is the <strong>Markov property</strong>. In a DFA it is implicit and deterministic - $\delta(q, a)$ depends on $q$ and $a$, nothing else, which is exactly why the states are described as encoding all &ldquo;relevant history&rdquo;: once you know the current state, knowing the sequence of symbols that led there adds nothing. In a Markov chain the same property holds but transitions are probabilistic: $P(X_{n+1} = j \mid X_n = i)$ depends only on $i$, not on $X_0, \ldots, X_{n-1}$. An MDP adds an agent who chooses an action $a$ at each step, so the transition is $p(s' \mid s, a)$ - still Markov, but now the agent&rsquo;s choice is part of the &ldquo;input.&rdquo; The three are related through the MDP: a DFA is like an MDP whose transitions are deterministic (probability 0 or 1) and whose &ldquo;actions&rdquo; are the input symbols, and a Markov chain is an MDP with only one available action, so nobody chooses anything. The Markov property is what makes all three tractable: the current state is a sufficient statistic for everything that follows, which is why dynamic programming works for MDPs (Bellman equations), stationary distributions exist for Markov chains, and state minimization is well-defined for DFAs.</p>
 </blockquote>
 <p>The recurring pattern: whenever a system has a finite memory and processes a sequence of inputs, automata theory is the right lens. The theory tells you what the system can compute, when two systems are equivalent, and how to minimize the representation.</p>
 <hr>
