@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -178,16 +181,16 @@
 <p>The Kaplan et al. (2020) paper measured three such relationships:</p>
 <p>$$L(N) \propto N^{-0.076}$$</p>
 <p>$$L(D) \propto D^{-0.095}$$</p>
-<p>$$L(C) \propto C^{-0.048}$$</p>
+<p>$$L(C) \propto C^{-0.050}$$</p>
 <p>Here $N$ is the number of non-embedding parameters, $D$ is the number of training tokens, and $C$ is compute in FLOPs. These were measured on autoregressive language models (GPT-style, next-token prediction) evaluated on held-out text.</p>
 <hr>
 <h2 id="reading-the-exponents">Reading the Exponents</h2>
 <p>Let&rsquo;s translate these numbers into something concrete.</p>
-<p><strong>Parameters:</strong> $L(N) \propto N^{-0.076}$. Every doubling of parameters multiplies loss by $2^{-0.076} \approx 0.949$ - a 5.1% reduction. To halve the loss from parameters alone, you&rsquo;d need $N$ to increase by a factor of $2^{1/0.076} \approx 8,000\times$.</p>
+<p><strong>Parameters:</strong> $L(N) \propto N^{-0.076}$. Every doubling of parameters multiplies loss by $2^{-0.076} \approx 0.949$ - a 5.1% reduction. To halve the loss from parameters alone, you&rsquo;d need $N$ to increase by a factor of $2^{1/0.076} \approx 9,000\times$.</p>
 <p><strong>Data:</strong> $L(D) \propto D^{-0.095}$. Every doubling of training tokens multiplies loss by $2^{-0.095} \approx 0.936$ - a 6.4% reduction. Marginally more efficient than parameters at this scale.</p>
-<p><strong>Compute:</strong> $L(C) \propto C^{-0.048}$. Compute is the combination of parameters and data (you need compute to process both). This is the frontier efficiency: if you&rsquo;re optimizing total resource spend, a doubling of compute buys you about a 3.2% loss reduction.</p>
+<p><strong>Compute:</strong> $L(C) \propto C^{-0.050}$. Compute is the combination of parameters and data (you need compute to process both). This is the frontier efficiency: if you&rsquo;re optimizing total resource spend, a doubling of compute buys you about a 3.4% loss reduction.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> A 5% improvement in loss doesn&rsquo;t sound impressive. But remember that loss is cross-entropy on a log scale. Improvements in perplexity - $e^L$ - compound. A loss reduction of 0.05 nats on a baseline of $\ln(100) \approx 4.6$ nats reduces perplexity from 100 to 95. More importantly, these relationships hold over 6+ orders of magnitude. Small exponents on large multipliers produce very large absolute improvements. A 10,000× increase in parameters - which is the difference between a 1M-parameter toy model and a 10B-parameter production model - corresponds to a loss reduction of roughly $10000^{0.076} \approx 1.75\times$.</p>
+<p><strong>Discomfort check.</strong> A 5% improvement in loss doesn&rsquo;t sound impressive. But remember that loss is cross-entropy on a log scale. Improvements in perplexity - $e^L$ - compound. A loss reduction of 0.05 nats on a baseline of $\ln(100) \approx 4.6$ nats reduces perplexity from 100 to 95. More importantly, these relationships hold over 6+ orders of magnitude. Small exponents on large multipliers produce very large absolute improvements. A 10,000× increase in parameters - which is the difference between a 1M-parameter toy model and a 10B-parameter production model - corresponds to the loss falling by a factor of roughly $10000^{0.076} \approx 2$.</p>
 </blockquote>
 <p>These laws were measured with the implicit assumption that $N$ and $D$ are in balance - specifically, that there&rsquo;s enough training data to realize the parameter count&rsquo;s potential. What happens when they&rsquo;re out of balance? That&rsquo;s where Chinchilla comes in.</p>
 <hr>
@@ -197,7 +200,7 @@
 <p>$$C \approx 6ND$$</p>
 <p>The factor of 6 comes from the forward pass (approximately $2ND$ FLOPs), the backward pass (approximately $4ND$ FLOPs, since gradients for both activations and weights are computed). This is approximate but correct to within a factor of 2 for most architectures.</p>
 <p>Given a budget of $C$ FLOPs, you choose $N$ and $D$ subject to $6ND = C$. What&rsquo;s optimal?</p>
-<p>Kaplan et al. (2020) argued: scale parameters much more aggressively than data. Their reasoning was that parameters show stronger returns, and you can always train with slightly less data than ideal and still get most of the benefit. This led to GPT-3: 175 billion parameters trained on 300 billion tokens.</p>
+<p>Kaplan et al. (2020) argued: scale parameters much more aggressively than data, with the optimal model size growing as about $C^{0.73}$ and the data as only $C^{0.27}$. Large models were found to be more sample-efficient, so it seemed better to stop training big models early than to train small ones long. GPT-3, trained the same year with 175 billion parameters on 300 billion tokens, fits that philosophy.</p>
 <hr>
 <h2 id="chinchilla-a-correction">Chinchilla: A Correction</h2>
 <p>Hoffmann et al. (2022), &ldquo;Training Compute-Optimal Large Language Models,&rdquo; revisited this question with a more careful experimental design. They trained hundreds of models of varying sizes and token counts, measured their losses, and fitted the optimal allocation directly.</p>
@@ -212,18 +215,19 @@
 <p>$$L(N, D) = \frac{A}{N^\alpha} + \frac{B}{D^\beta} + L_{\infty}$$</p>
 <p>where $L_\infty$ is the irreducible loss (the minimum achievable, even with infinite model and data), and $A$, $B$, $\alpha$, $\beta$ are fitted constants. Their best estimates: $\alpha \approx 0.34$, $\beta \approx 0.28$.</p>
 <p>Notice that parameters and data now have separate exponents. The cross-entropy loss decreases as a sum of two power-law terms - one in $N$, one in $D$ - plus a floor. This functional form allows you to compute the optimal allocation directly: minimize $L(N, D)$ subject to $6ND = C$.</p>
-<p>Setting the partial derivatives equal (a calculus exercise) gives the optimal ratio:</p>
-<p>$$\frac{D_{\text{opt}}}{N_{\text{opt}}} = \left(\frac{B\alpha}{A\beta}\right)^{1/(\alpha+\beta)}$$</p>
-<p>Plugging in the Chinchilla numbers gives a ratio of roughly 20:1 (tokens per parameter). This is the Chinchilla constant.</p>
+<p>Minimizing with a Lagrange multiplier (a calculus exercise) gives</p>
+<p>$$N_{\text{opt}} = G \left(\frac{C}{6}\right)^{\frac{\beta}{\alpha+\beta}}, \qquad D_{\text{opt}} = G^{-1} \left(\frac{C}{6}\right)^{\frac{\alpha}{\alpha+\beta}}, \qquad G = \left(\frac{\alpha A}{\beta B}\right)^{\frac{1}{\alpha+\beta}}.$$</p>
+<p>So the tokens-per-parameter ratio $D_{\text{opt}}/N_{\text{opt}}$ is not a constant in this form: it drifts with $C$ whenever $\alpha \neq \beta$. The famous 20:1 comes from the paper&rsquo;s two other estimation methods, which directly fit the minima of isoFLOP curves; the parametric fit above actually favors somewhat smaller models with more tokens. A 2024 re-analysis of the Chinchilla data (Besiroglu et al.) found errors in the parametric fit and, once corrected, results consistent with roughly 20 tokens per parameter.</p>
+<div class="sf" data-sf="player" data-src="/data/scaling-laws/isoflop.json"></div>
 <hr>
 <h2 id="what-scaling-laws-predict---and-dont">What Scaling Laws Predict - and Don&rsquo;t</h2>
 <p>Scaling laws predict the cross-entropy loss of language models on held-out text. This is a well-defined, continuous quantity. It is not a direct measure of capability on any specific task.</p>
 <p>This creates a puzzle. In practice, as models scale, their capabilities on tasks like arithmetic, multi-step reasoning, and code generation don&rsquo;t increase smoothly - they improve slowly for a long time, then appear to jump. These have been called <strong>emergent capabilities</strong>: abilities that are essentially absent at small scale and clearly present at large scale, with a sharp threshold in between.</p>
-<p>Examples documented in the literature:</p>
+<p>Examples documented in the literature (Wei et al., 2022):</p>
 <ul>
-<li>Modular arithmetic: models fail entirely below roughly 50B parameters, then succeed.</li>
-<li>3-digit addition: flat near zero, then sharply correct above a threshold.</li>
-<li>Chain-of-thought reasoning: absent in smaller models, appears in models above ~100B parameters.</li>
+<li>Multi-digit arithmetic: near zero accuracy for small models, then a sharp rise (for GPT-3, between the 6.7B and 13B models on 3-digit addition).</li>
+<li>Several BIG-Bench tasks with the same flat-then-sharp shape.</li>
+<li>Chain-of-thought prompting: it hurt or did nothing for small models and only helped above roughly 60-100B parameters in the models tested.</li>
 </ul>
 <p>Whether these are truly discontinuous phase transitions or artifacts of measurement (the metrics jump sharply even when the underlying probability shifts smoothly) is actively debated. Schaeffer et al. (2023) showed that some emergent capabilities appear continuous when measured with smoother metrics. But the practical observation stands: smooth loss improvements don&rsquo;t always predict when a new capability will appear.</p>
 <blockquote>
@@ -235,7 +239,8 @@
 <p>But there&rsquo;s a separate question: given a model you&rsquo;ll run millions of times in production, what should it look like?</p>
 <p>Inference cost scales with model size. A 70B-parameter model costs roughly 10× more per token to run than a 7B-parameter model. If you&rsquo;re serving millions of requests per day, inference cost dominates training cost within weeks.</p>
 <p>This leads to the &ldquo;inference-optimal&rdquo; training regime, sometimes called &ldquo;overtraining&rdquo;: take a model smaller than Chinchilla-optimal for your compute budget, and train it on more tokens than Chinchilla recommends. The model won&rsquo;t reach the minimum possible loss for that compute budget, but it will be smaller and cheaper to run, and its quality per inference FLOP will be better.</p>
-<p>LLaMA (Touvron et al., 2023) explicitly adopted this philosophy. LLaMA-7B was trained on 1 trillion tokens - far more than the ~140B tokens Chinchilla recommends for a 7B model at that compute budget. The result: a 7B-parameter model that matches or exceeds 65B-parameter models trained with fewer tokens, and which runs on a consumer GPU.</p>
+<p>LLaMA (Touvron et al., 2023) explicitly adopted this philosophy. LLaMA-7B was trained on 1 trillion tokens - far more than the ~140B tokens Chinchilla recommends for a 7B model. LLaMA-13B outperformed the 175B-parameter GPT-3 on most benchmarks, and the 7B model runs on a consumer GPU. The trend has only grown: Llama 3 8B was trained on about 15 trillion tokens, nearly 2,000 per parameter.</p>
+<div class="sf" data-sf="player" data-src="/data/scaling-laws/inference.json"></div>
 <p>The tradeoff:</p>
 <table>
 <thead>
@@ -277,7 +282,7 @@
 <h2 id="practical-implications">Practical Implications</h2>
 <p>If you&rsquo;re building ML systems, the scaling laws give you three actionable guidelines:</p>
 <p><strong>Rule 1: Use the Chinchilla formula to size your training run.</strong> For a compute budget $C$ FLOPs, set $N \approx \sqrt{C/120}$ parameters and $D \approx 20N$ tokens. (The 120 comes from $6 \times 20$.)</p>
-<p><strong>Rule 2: If you care about inference cost, overtrain a smaller model.</strong> Take a model half the Chinchilla-optimal size and double the training tokens. You&rsquo;ll end up with a model that&rsquo;s cheaper to run and has similar quality per inference token.</p>
+<p><strong>Rule 2: If you care about inference cost, overtrain a smaller model.</strong> Take a model half the Chinchilla-optimal size and double the training tokens. At the same training compute, the loss is only slightly worse (the isoFLOP curves are flat near their minimum), and every token you serve costs half as much.</p>
 <p><strong>Rule 3: Predict before you train.</strong> Train a series of small models at varying sizes and token counts, measure their losses, fit the scaling curve, and extrapolate to your target size. This is how every major ML lab sizes its training runs.</p>
 <hr>
 <h2 id="summary">Summary</h2>
@@ -302,8 +307,8 @@
 </tr>
 <tr>
 <td>Loss vs. compute</td>
-<td>$L \propto C^{-0.048}$</td>
-<td>2× FLOPs → 3% better loss</td>
+<td>$L \propto C^{-0.050}$</td>
+<td>2× FLOPs → 3.4% better loss</td>
 </tr>
 <tr>
 <td>Chinchilla optimal ratio</td>
