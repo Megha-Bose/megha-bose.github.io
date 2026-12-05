@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          8 min read
         </div>
       </div>
     </header>
@@ -174,12 +177,50 @@
 <li><strong>Degree matrix</strong> $D = \text{diag}(d_1,\dots,d_n)$: $d_i = \sum_j A_{ij}$ is the degree of vertex $i$.</li>
 <li><strong>Graph Laplacian</strong> $L = D - A$.</li>
 </ul>
-<pre tabindex="0"><code>Graph G:             A:          D:          L = D - A:
-  1---2           [0 1 1 0]   [2 0 0 0]   [ 2 -1 -1  0]
-  |\ |            [1 0 1 0]   [0 3 0 0]   [-1  3 -1 -1]
-  | \|            [1 1 0 1]   [0 0 3 0]   [-1 -1  3 -1]
-  3---4           [0 0 1 0]   [0 0 0 1]   [ 0 -1 -1  1]
-</code></pre><h3 id="fundamental-properties">Fundamental Properties</h3>
+<p>For example, take the graph on vertices 1, 2, 3, 4 with edges 1-2, 1-3, 2-3 and 3-4: a triangle with vertex 4 hanging off vertex 3. The degrees are 2, 2, 3, 1, and $L = D - A$ has the degrees on the diagonal and $-1$ for each edge:</p>
+<table>
+<thead>
+<tr>
+<th>$L$</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1</strong></td>
+<td>2</td>
+<td>−1</td>
+<td>−1</td>
+<td>0</td>
+</tr>
+<tr>
+<td><strong>2</strong></td>
+<td>−1</td>
+<td>2</td>
+<td>−1</td>
+<td>0</td>
+</tr>
+<tr>
+<td><strong>3</strong></td>
+<td>−1</td>
+<td>−1</td>
+<td>3</td>
+<td>−1</td>
+</tr>
+<tr>
+<td><strong>4</strong></td>
+<td>0</td>
+<td>0</td>
+<td>−1</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>Every row sums to zero, which is the statement $L\mathbf{1} = 0$ below.</p>
+<h3 id="fundamental-properties">Fundamental Properties</h3>
 <p><strong>Theorem.</strong> The graph Laplacian $L$ satisfies:</p>
 <ol>
 <li>
@@ -200,10 +241,11 @@ $$x^T L x = \sum_{(i,j)\in E}(x_i - x_j)^2 \geq 0.$$</p>
 <p>By the Courant-Fischer minimax theorem,</p>
 <p>$$\lambda_2 = \min_{\substack{x \perp \mathbf{1} \\ x \neq 0}} \frac{x^T L x}{\|x\|^2} = \min_{\substack{x \perp \mathbf{1} \\ x \neq 0}} \frac{\sum_{(i,j)\in E}(x_i - x_j)^2}{\sum_i x_i^2}.$$</p>
 <p>This variational characterisation shows that $\lambda_2$ captures how well-connected the graph is: a small $\lambda_2$ means there exists a smooth (slowly varying) non-constant function on the graph, i.e., a bottleneck. The corresponding eigenvector - the <strong>Fiedler vector</strong> - indicates the partition.</p>
+<div class="sf" data-sf="player" data-src="/data/spectral-graph-theory/fiedler.json"></div>
 <h2 id="the-normalized-laplacian">The Normalized Laplacian</h2>
 <p>When vertex degrees are heterogeneous, the <strong>normalized Laplacian</strong> is preferable:</p>
 <p>$$\mathcal{L} = D^{-1/2} L D^{-1/2} = I - D^{-1/2} A D^{-1/2}.$$</p>
-<p>Its eigenvalues lie in $[0,2]$ (with $0$ achieved by $\mathbf{1}$ and $2$ by bipartite graphs), making it better-suited for comparing graphs of different degree sequences. The normalised Laplacian is the natural object in spectral clustering via normalised cuts.</p>
+<p>Its eigenvalues lie in $[0,2]$ (with $0$ achieved by $D^{1/2}\mathbf{1}$, and $2$ an eigenvalue exactly when some connected component is bipartite), making it better-suited for comparing graphs of different degree sequences. The normalised Laplacian is the natural object in spectral clustering via normalised cuts.</p>
 <h2 id="cheegers-inequality">Cheeger&rsquo;s Inequality</h2>
 <p>The <strong>conductance</strong> (or edge expansion) of a set $S \subseteq V$ is</p>
 <p>$$h(S) = \frac{|E(S, V\setminus S)|}{\min(\text{vol}(S), \text{vol}(V\setminus S))},$$</p>
@@ -211,11 +253,7 @@ $$x^T L x = \sum_{(i,j)\in E}(x_i - x_j)^2 \geq 0.$$</p>
 <p><strong>Theorem (Cheeger&rsquo;s Inequality).</strong> For the normalised Laplacian $\mathcal{L}$ with second eigenvalue $\lambda_2(\mathcal{L})$,</p>
 <p>$$\frac{h(G)^2}{2} \leq \lambda_2(\mathcal{L}) \leq 2h(G).$$</p>
 <p>The lower bound (harder direction) says that if $\lambda_2$ is small then there is a sparse cut. The upper bound (easier direction) says that a sparse cut implies a small $\lambda_2$. Together, the Fiedler value is a tight algebraic surrogate for graph conductance.</p>
-<pre tabindex="0"><code>Small lambda_2                 Large lambda_2
-  [A] --- [B]                   fully connected
-  few edges across              no sparse cut
-  h(G) small                    h(G) large
-</code></pre><p>Cheeger&rsquo;s inequality is the graph-theoretic analogue of the Poincaré inequality and is the theoretical justification for using $\lambda_2$ in graph partitioning algorithms.</p>
+<p>Cheeger&rsquo;s inequality is the graph-theoretic analogue of the Poincaré inequality and is the theoretical justification for using $\lambda_2$ in graph partitioning algorithms.</p>
 <h2 id="spectral-clustering">Spectral Clustering</h2>
 <p>Given a graph $G$, spectral clustering embeds vertices into $\mathbb{R}^k$ using the eigenvectors of $L$ (or $\mathcal{L}$), then applies $k$-means to the embedded points.</p>
 <p><strong>Algorithm (Spectral Clustering).</strong></p>
@@ -248,50 +286,44 @@ $$x^T L x = \sum_{(i,j)\in E}(x_i - x_j)^2 \geq 0.$$</p>
   <text x="461" y="50" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e293b">{C&#x2081;, C&#x2082;, &#x2026;, C&#x2096;}</text>
   <text x="461" y="66" text-anchor="middle" font-size="10" fill="#10b981">k cluster assignments</text>
 </svg>
-<p><strong>Theoretical guarantee.</strong> If $G$ is a disjoint union of $k$ cliques, then $\lambda_1 = \cdots = \lambda_k = 0$ with multiplicity $k$, and the eigenvectors are exactly the indicator vectors of the cliques. Perturbation theory (Davis-Kahan theorem) shows that for graphs close to this ideal, spectral clustering recovers the clusters up to small error.</p>
+<p><strong>Theoretical guarantee.</strong> If $G$ is a disjoint union of $k$ cliques, then $\lambda_1 = \cdots = \lambda_k = 0$ with multiplicity $k$, and the eigenspace is spanned by the indicator vectors of the cliques. A solver may return any orthonormal basis of it, but every basis gives each clique&rsquo;s vertices the same row in $U$, so $k$-means still separates them. Perturbation theory (Davis-Kahan theorem) shows that for graphs close to this ideal, spectral clustering recovers the clusters up to small error.</p>
 <h3 id="normalised-spectral-clustering">Normalised Spectral Clustering</h3>
-<p>Using $\mathcal{L}$ instead of $L$ gives the <strong>Shi-Malik normalised cuts</strong> algorithm, which minimises the ratio of cut edges to the total degree within clusters. In practice, the rows of $U$ are often renormalised to unit length before $k$-means.</p>
+<p>Using the normalised Laplacian gives the <strong>Shi-Malik normalised cuts</strong> algorithm, a relaxation of minimising cut edges relative to the total degree (volume) of each cluster. In the Ng-Jordan-Weiss variant, the rows of $U$ are also renormalised to unit length before $k$-means.</p>
 <h2 id="random-walks-and-mixing-times">Random Walks and Mixing Times</h2>
 <p>The <strong>random walk transition matrix</strong> on $G$ is</p>
 <p>$$P = D^{-1}A,$$</p>
 <p>where $P_{ij} = A_{ij}/d_i$ is the probability of moving from $i$ to $j$ in one step. Its relationship to the normalised Laplacian is</p>
-<p>$$P = I - D^{1/2} \mathcal{L} D^{-1/2},$$</p>
+<p>$$P = I - D^{-1/2} \mathcal{L} D^{1/2},$$</p>
 <p>so the eigenvalues of $P$ are $\mu_i = 1 - \lambda_i(\mathcal{L})$, all in $[-1,1]$.</p>
 <h3 id="mixing-time-and-the-spectral-gap">Mixing Time and the Spectral Gap</h3>
-<p>For a connected non-bipartite graph, the random walk converges to the stationary distribution $\pi_i = d_i / \text{vol}(G)$. The <strong>spectral gap</strong> is $\lambda_2(\mathcal{L})$, and the <strong>mixing time</strong> satisfies</p>
-<p>$$t_{\text{mix}} = O\left(\frac{\log n}{\lambda_2(\mathcal{L})}\right).$$</p>
+<p>For a connected non-bipartite graph, the random walk converges to the stationary distribution $\pi_i = d_i / \text{vol}(G)$. The <strong>spectral gap</strong> is $\lambda_2(\mathcal{L})$. For the lazy walk $(I + P)/2$, the <strong>mixing time</strong> satisfies</p>
+<p>$$t_{\text{mix}} = O\left(\frac{\log(\text{vol}(G)/d_{\min})}{\lambda_2(\mathcal{L})}\right),$$</p>
+<p>which is $O(\log n / \lambda_2)$ when the degrees are comparable. For the plain walk, the rate is set by $\max(|\mu_2|, |\mu_n|)$, so an eigenvalue near $-1$ slows it too.</p>
 <p>A large spectral gap means rapid mixing; a small spectral gap (near-bottleneck) means slow mixing. By Cheeger&rsquo;s inequality, rapid mixing is equivalent to high conductance.</p>
-<pre tabindex="0"><code>Spectrum of P:
-  -1       0           mu_2  1
-  |--------|------------|----||
-  bipartite             1-lambda_2
-
-Mixing rate governed by gap: 1 - mu_2 = lambda_2
-</code></pre><h2 id="the-heat-equation-on-graphs">The Heat Equation on Graphs</h2>
+<p>Eigenvalues of $P$ near $-1$ come from near-bipartite structure, which makes the plain walk oscillate; the lazy walk $(I + P)/2$ moves every eigenvalue into $[0, 1]$ and removes the problem.</p>
+<h2 id="the-heat-equation-on-graphs">The Heat Equation on Graphs</h2>
 <p>The continuous heat equation $\partial_t u = \Delta u$ generalises to graphs as</p>
 <p>$$\frac{du}{dt} = -Lu, \quad u(0) = u_0 \in \mathbb{R}^n.$$</p>
 <p>The solution is $u(t) = e^{-Lt} u_0$, where the matrix exponential is</p>
 <p>$$e^{-Lt} = \sum_{i=1}^n e^{-\lambda_i t} v_i v_i^T,$$</p>
 <p>with $(\lambda_i, v_i)$ the eigenpairs of $L$. High-frequency components (large $\lambda_i$) decay rapidly; the zero mode (constant function) persists. This is exactly the graph analogue of heat diffusion: rough signals on the graph are smoothed by the operator $e^{-Lt}$.</p>
+<div class="sf" data-sf="player" data-src="/data/spectral-graph-theory/heat.json"></div>
 <h2 id="interlacing-theorem">Interlacing Theorem</h2>
-<p><strong>Theorem (Eigenvalue Interlacing).</strong> Let $H$ be an induced subgraph of $G$ on $m &lt; n$ vertices, with Laplacian eigenvalues $\mu_1 \leq \cdots \leq \mu_m$. Then</p>
-<p>$$\lambda_i \leq \mu_i \leq \lambda_{n-m+i}, \quad i = 1,\dots,m.$$</p>
-<p>Interlacing controls how eigenvalues change under vertex deletion and is a key tool for bounding graph invariants and proving hardness results for spectral algorithms.</p>
+<p><strong>Theorem (Cauchy Interlacing).</strong> Let $H$ be an induced subgraph of $G$ on $m &lt; n$ vertices. Order the adjacency eigenvalues of $G$ as $\alpha_1 \geq \cdots \geq \alpha_n$ and those of $H$ as $\beta_1 \geq \cdots \geq \beta_m$. Then</p>
+<p>$$\alpha_i \geq \beta_i \geq \alpha_{n-m+i}, \quad i = 1,\dots,m.$$</p>
+<p>This works because $A(H)$ is a principal submatrix of $A(G)$. The Laplacian of an induced subgraph is not a principal submatrix of $L(G)$ - deleting vertices changes the remaining degrees - so the Laplacian version is stated for edges instead. Removing one edge $e$ subtracts a rank-one positive semidefinite matrix from $L$, which gives $\lambda_i(G - e) \leq \lambda_i(G) \leq \lambda_{i+1}(G - e)$.</p>
+<p>Interlacing controls how eigenvalues change under vertex and edge deletion and is a key tool for bounding graph invariants and proving hardness results for spectral algorithms.</p>
 <h2 id="graph-neural-networks">Graph Neural Networks</h2>
 <p>The spectral view of graphs directly motivates <strong>graph convolutional networks (GCNs)</strong>. Define the symmetrically normalised adjacency</p>
 <p>$$\hat{A} = \tilde{D}^{-1/2}\tilde{A}\tilde{D}^{-1/2}, \quad \tilde{A} = A + I, \quad \tilde{D}_{ii} = 1 + d_i.$$</p>
 <p>A GCN layer propagates node features $H^{(l)} \in \mathbb{R}^{n \times f_l}$ as</p>
 <p>$$H^{(l+1)} = \sigma\left(\hat{A}H^{(l)}W^{(l)}\right),$$</p>
 <p>where $W^{(l)} \in \mathbb{R}^{f_l \times f_{l+1}}$ is a learnable weight matrix and $\sigma$ is an activation function.</p>
-<pre tabindex="0"><code>Layer l:                      Layer l+1:
-H^(l) in R^{n x f_l}  --&gt;  sigma(A_hat H^(l) W^(l))  --&gt;  H^{l+1} in R^{n x f_{l+1}}
-
-Each node aggregates features from its neighbours (one step of diffusion).
-</code></pre><p>Multiplying by $\hat{A}$ is a single step of a lazy random walk - a low-pass filter on the graph. Stacking $k$ layers aggregates information from $k$-hop neighbourhoods. The spectral interpretation: the GCN applies a polynomial filter in the eigenvalue domain, suppressing high-frequency (rough) features while preserving smooth, community-level structure.</p>
+<p>Multiplying by $\hat{A}$ averages each node&rsquo;s features with its neighbours', much like one step of a lazy random walk - a low-pass filter on the graph. Stacking $k$ layers aggregates information from $k$-hop neighbourhoods. The spectral interpretation: each layer applies the first-degree polynomial filter $1 - \tilde{\lambda}$ to the eigenvalues $\tilde{\lambda}$ of the normalised Laplacian of $\tilde{A}$, suppressing high-frequency (rough) features while preserving smooth, community-level structure.</p>
 <h2 id="applications">Applications</h2>
 <p><strong>Community detection.</strong> In the stochastic block model with $k$ communities, the Fiedler vector of $L$ (and its generalisations) recovers community membership with high probability when inter-community edge probability is sufficiently smaller than intra-community probability.</p>
 <p><strong>Graph signal processing.</strong> Treating vertex signals as vectors in $\mathbb{R}^n$, the graph Fourier transform decomposes a signal in the basis of Laplacian eigenvectors. Low-frequency components (small $\lambda$) vary slowly across the graph; high-frequency components vary rapidly. This generalises classical Fourier analysis to irregular domains.</p>
-<p><strong>Semi-supervised learning.</strong> Given labels on a few vertices, smoothness with respect to $L$ (small $x^T L x$) is a natural regulariser: points connected by edges should have similar labels. Minimising the supervised loss plus $\alpha \cdot f^T L f$ over label function $f$ is a classic graph-based semi-supervised learning method whose solution is a system $(\mathbf{I} + \alpha L)f = y$.</p>
+<p><strong>Semi-supervised learning.</strong> Given labels on a few vertices, smoothness with respect to $L$ (small $x^T L x$) is a natural regulariser: points connected by edges should have similar labels. Minimising the squared error on the labeled vertices plus $\alpha \cdot f^T L f$ over label function $f$ is a classic graph-based semi-supervised learning method. With $M$ the diagonal 0/1 matrix marking labeled vertices, the minimiser solves the linear system $(M + \alpha L)f = My$.</p>
 <p>Spectral graph theory reveals that the algebraic structure of a matrix associated with a graph encodes its combinatorial properties with remarkable fidelity. The eigenvalues are not mere numerical curiosities - they are the fundamental constants of graph geometry.</p>
 <hr>
 <p><strong>Read Next:</strong></p>
