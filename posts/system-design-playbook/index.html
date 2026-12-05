@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          24 min read
+          25 min read
         </div>
       </div>
     </header>
@@ -253,7 +256,7 @@
 </tr>
 <tr>
 <td>Single SSD</td>
-<td>~100K IOPS random read, ~500 MB/s sequential</td>
+<td>~100K IOPS random read and ~500 MB/s sequential (SATA); ~1M IOPS and several GB/s (NVMe)</td>
 </tr>
 <tr>
 <td>Single network interface</td>
@@ -277,11 +280,11 @@
 </tr>
 </tbody>
 </table>
-<p>These numbers are orders of magnitude, not precise specs. Their value is in quickly identifying when a naive design is impossible. &ldquo;Each of our 10M daily active users fetches their feed 5 times a day, and we want to pre-compute feeds&rdquo; - that is 50M write operations per day just for feed maintenance, before actual user posts. Is that acceptable? Can the write path handle it?</p>
+<p>These numbers are orders of magnitude, not precise specs. Their value is in quickly identifying when a naive design is impossible. &ldquo;Each of our 10M daily active users fetches their feed 5 times a day&rdquo; - that is 50M feed reads a day, under 600 per second on average. Easy. &ldquo;And we want to pre-compute feeds&rdquo; - now every post is written into each follower&rsquo;s feed. If each user posts once a day and has 200 followers, that is 2 billion feed writes a day, about 23,000 per second before peaks. The read side was never the problem; the write side is.</p>
 <h3 id="worked-estimation-url-shortener">Worked Estimation: URL Shortener</h3>
 <p>Requirements: 100M URLs shortened per day. 10:1 read/write ratio. URLs kept for 5 years.</p>
 <p><strong>Writes</strong>: 100M / 86,400 seconds ≈ 1,200 writes/second (call it 2,000 with variance)</p>
-<p><strong>Reads</strong>: 10:1 ratio → 12,000 reads/second peak (call it 20,000)</p>
+<p><strong>Reads</strong>: 10:1 ratio → 12,000 reads/second on average (call it 20,000 at peak)</p>
 <p><strong>Storage</strong>: Average URL = 200 bytes. 100M URLs/day × 365 × 5 years = 182 billion URLs. At 200 bytes each = 36 TB of raw URL data. With indexes and overhead, call it 100 TB.</p>
 <p><strong>Bandwidth</strong>: 20,000 reads/second, each read returning ~200 bytes → 4 MB/s outbound. Trivial.</p>
 <p>Conclusions from these numbers: writes are not the bottleneck (2,000/sec is fine for a single Postgres primary). Reads are significant but manageable (20,000/sec is addressable with caching). Storage is the real constraint - 100TB cannot fit on one machine and grows continuously.</p>
@@ -401,7 +404,7 @@ Client → Load Balancer → Application Server → Check cache for short code �
 <p>&ldquo;For the primary URL storage, I&rsquo;d use PostgreSQL.</p>
 <p>The access patterns are: write a URL record (once per shortened URL), read a URL record by short code (on every redirect), and read analytics by URL. These are straightforward key-value lookups and simple aggregations - relational database strengths.</p>
 <p>We need ACID guarantees on writes: if a short code is generated but the URL record fails to persist, we have a dangling pointer. A relational database gives us transactional safety here.</p>
-<p>Why not Cassandra? Cassandra is exceptional for write-heavy time-series data at massive scale, but it requires careful schema design around partition keys and does not support transactions across partition keys. For our read-heavy, relational-ish workload, Postgres is simpler and better-suited. Why not DynamoDB? DynamoDB would work for key-value access, but it adds operational complexity and cost without giving us anything Postgres cannot. At our scale estimate, a well-tuned Postgres primary handles our write rate comfortably.</p>
+<p>Why not Cassandra? Cassandra is exceptional for write-heavy time-series data at massive scale, but it requires careful schema design around partition keys and does not support transactions across partition keys. For our read-heavy, relational-ish workload, Postgres is simpler and better-suited. Why not DynamoDB? DynamoDB would work for key-value access and is fully managed, but it ties us to AWS, makes the analytics queries awkward (no ad-hoc aggregations), and gives us nothing Postgres cannot at this scale. At our scale estimate, a well-tuned Postgres primary handles our write rate comfortably.</p>
 <p>The tradeoffs: Postgres is a single-primary system. When we outgrow vertical scaling on writes, we will need to shard. For reads, we can add read replicas. At 10x current scale, this would be the revisit point.</p>
 <p>What would change this choice: if our write rate exceeded ~10,000/second sustained, or if we needed built-in multi-region active-active writes, I&rsquo;d look at CockroachDB (distributed SQL with automatic sharding and multi-region support) or Cassandra with careful schema design.&rdquo;</p>
 <p>This is the pattern. Every technology choice should follow this structure.</p>
@@ -413,7 +416,7 @@ Client → Load Balancer → Application Server → Check cache for short code �
 <p><strong>Search (Elasticsearch)</strong>: Full-text search, faceted filtering, relevance ranking. Use for: product search, log analytics, anything requiring text matching. Not for primary storage.</p>
 <p><strong>Message Queue (Kafka, SQS, RabbitMQ)</strong>: Kafka for high-throughput durable event streaming with replay. SQS for simple task queues in AWS ecosystems. RabbitMQ for complex routing logic between producers and consumers.</p>
 <p><strong>Cache (Redis, Memcached)</strong>: Redis for richness (sorted sets, persistence, pub/sub). Memcached for pure key-value caching with simpler operability. The default choice in new systems is Redis.</p>
-<p><strong>Object Storage (S3, GCS)</strong>: Unlimited scale, cheap, durable. Latency of ~100-200ms per get. Use for: large files, images, videos, backups, data lakes. Not for low-latency access.</p>
+<p><strong>Object Storage (S3, GCS)</strong>: Unlimited scale, cheap, durable. Latency of tens of milliseconds to the first byte, far slower than a database or cache. Use for: large files, images, videos, backups, data lakes. Not for low-latency access.</p>
 <hr>
 <h2 id="phase-7---identify-and-address-bottlenecks">Phase 7 - Identify and Address Bottlenecks</h2>
 <p>Every architecture has a bottleneck. The goal is not to eliminate bottlenecks - it is to choose which bottleneck you can live with and ensure the actual bottleneck matches your weakest constraint, not your strongest one.</p>
@@ -421,7 +424,8 @@ Client → Load Balancer → Application Server → Check cache for short code �
 <p>For each component in your architecture, estimate its capacity against the scale numbers from Phase 2. Find where the headroom runs out first.</p>
 <p><strong>&ldquo;Can the database handle the write rate?&quot;</strong> Take your estimated writes per second. Compare to database capacity. If writes are 2,000/sec and Postgres handles 10,000/sec, there is headroom. If writes are 15,000/sec, this is your bottleneck and the design needs to address it.</p>
 <p><strong>&ldquo;What is the cache hit rate and what happens on a miss?&quot;</strong> If your cache hit rate is 99% and you have 20,000 reads/sec, only 200 reads/sec reach the database. If the cache goes down or hit rate drops to 80%, 4,000 reads/sec hit the database. Does the database survive?</p>
-<p><strong>&ldquo;What happens when a downstream service is slow?&quot;</strong> If your application server calls three downstream services synchronously, the p99 latency of your service is roughly the sum of the p99 latencies of all three. A slow payment service makes your checkout slow even if everything else is fast.</p>
+<p><strong>&ldquo;What happens when a downstream service is slow?&quot;</strong> If your application server calls three downstream services one after another, its latency is the sum of theirs; if it calls them in parallel, it waits for the slowest. Either way, rare slowness compounds: with three calls that are each slow 1% of the time, about 3% of your requests hit at least one slow call. A slow payment service makes your checkout slow even if everything else is fast.</p>
+<div class="sf" data-sf="player" data-src="/data/system-design-playbook/tail.json"></div>
 <h3 id="addressing-common-bottlenecks">Addressing Common Bottlenecks</h3>
 <p><strong>Database read bottleneck</strong>: Add read replicas. Add a cache in front of the database. Ensure the hottest queries are indexed. Denormalize to avoid expensive joins.</p>
 <p><strong>Database write bottleneck</strong>: Optimize writes (batch inserts, write-behind caching). Vertical scale the primary (faster CPU, more memory, NVMe SSDs). Shard by a well-distributed key. Move non-critical writes to a queue for async processing.</p>
@@ -444,7 +448,7 @@ Client → Load Balancer → Application Server → Check cache for short code �
 <li><strong>Read scale</strong>: reads can be distributed across replicas (with eventual consistency implications)</li>
 <li><strong>Geographic redundancy</strong>: replicas in different zones or regions survive zone/region failures</li>
 </ul>
-<p>For databases: use synchronous replication within an availability zone (zero data loss on failover), asynchronous replication across regions (low latency writes, possible data loss on region failure).</p>
+<p>For databases: use synchronous replication to a standby in another availability zone of the same region (zero data loss on failover, at the cost of a few milliseconds per commit), and asynchronous replication across regions (low latency writes, possible data loss on region failure).</p>
 <p>Automatic failover is essential. Manual failover during an incident adds minutes to the recovery time. Every stateful component should have automated health checking and automatic promotion of a replica when the primary is unhealthy.</p>
 <h3 id="circuit-breakers-and-timeouts">Circuit Breakers and Timeouts</h3>
 <p>Without circuit breakers, a slow dependency cascades into a full outage. The pattern:</p>
@@ -460,6 +464,7 @@ Client → Load Balancer → Application Server → Check cache for short code �
 <li>Generate deterministic IDs from content (hash the input). The same input always produces the same ID, so a duplicate write has the same effect as the original.</li>
 </ul>
 <p>Combine retries with exponential backoff and jitter. Immediate retries after failures create thundering herds. Exponential backoff reduces the retry rate over time. Jitter (random delay) desynchronizes retries from multiple clients hitting the same failed service simultaneously.</p>
+<div class="sf" data-sf="player" data-src="/data/system-design-playbook/retry.json"></div>
 <hr>
 <h2 id="phase-9---a-complete-worked-example-designing-a-pastebin">Phase 9 - A Complete Worked Example: Designing a Pastebin</h2>
 <p>Rather than design Twitter (overused), here is a less-discussed system that exercises all the concepts above.</p>
@@ -506,7 +511,7 @@ Response: { &quot;view_count&quot;: 1234, &quot;created_at&quot;: &quot;...&quot
 <h3 id="failure-analysis">Failure Analysis</h3>
 <ul>
 <li>Postgres down → write path fails (hard dependency). Read path falls back to cache but new data unavailable. Mitigation: Postgres primary + synchronous replica with automatic failover (RDS Multi-AZ).</li>
-<li>S3 unavailable → content unreachable. S3 offers 99.99% availability. Cross-region replication as additional insurance.</li>
+<li>S3 unavailable → content unreachable. S3 Standard is designed for 99.99% availability (the SLA promises 99.9%). Cross-region replication as additional insurance.</li>
 <li>Redis down → view counts stop incrementing (acceptable degradation). Cache misses fall to Postgres (watch database load spike). Kafka events queue up until Redis recovers; counts are eventually consistent when consumer catches up.</li>
 <li>App server down → load balancer health check detects and stops routing. Replaced by auto-scaling group. Stateless - no impact.</li>
 </ul>
