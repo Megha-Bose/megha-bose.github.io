@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -173,7 +176,7 @@ Fine-tuning GPT-3 requires more." />
 <p>GPT-3 has 175 billion parameters. Each one is stored as a 32-bit float - four bytes. That&rsquo;s 700 GB of memory just to hold the weights, before you&rsquo;ve done any computation at all.</p>
 <p>Fine-tuning GPT-3 requires more. You need gradients: another 700 GB. You need optimizer states: Adam stores first and second moment estimates, so another 1.4 TB. Add them up and you&rsquo;re looking at roughly 2.8 TB of memory for training - which means around 100 high-end A100 GPUs (each with 80 GB of memory) just to get started.</p>
 <p>Very few organizations have that. Most people don&rsquo;t.</p>
-<p>LoRA (Low-Rank Adaptation) changes this equation dramatically. The mathematical idea is simple enough to write on a napkin, yet it makes fine-tuning 175B-parameter models possible on a handful of consumer GPUs. Understanding why it works requires nothing more than linear algebra you already know - specifically, the idea of rank.</p>
+<p>LoRA (Low-Rank Adaptation) changes this equation dramatically. The mathematical idea is simple enough to write on a napkin, yet it cut the memory for fine-tuning GPT-3 175B from 1.2 TB to 350 GB in the original paper - and combined with 4-bit quantization it lets a 65B-parameter model be fine-tuned on a single 48 GB GPU. Understanding why it works requires nothing more than linear algebra you already know - specifically, the idea of rank.</p>
 <hr>
 <h2 id="the-fine-tuning-memory-problem">The Fine-Tuning Memory Problem</h2>
 <p>Let&rsquo;s be precise about the numbers.</p>
@@ -188,7 +191,7 @@ Fine-tuning GPT-3 requires more." />
 <p>Even if you only want to do inference (no training), storing the model in FP32 costs $4N = 700$ GB. In FP16 (half precision), that&rsquo;s $2N = 350$ GB. Still roughly five A100-80GB GPUs just to load the thing.</p>
 <p>The fundamental question is: do all $N$ parameters actually need to change during fine-tuning?</p>
 <p>The empirical answer, backed by decades of transfer learning research, is: no. When you fine-tune a large pre-trained model on a new task, you&rsquo;re not changing it fundamentally - you&rsquo;re nudging it. The pre-trained weights already encode most of the relevant knowledge. Adaptation is a small perturbation on top of a very good starting point.</p>
-<p>This observation has a precise mathematical consequence: the weight updates during fine-tuning tend to live in a low-dimensional subspace. Most singular values of the gradient matrix $\Delta W$ are small or zero. The update has low effective rank.</p>
+<p>This observation has a precise mathematical consequence: the weight updates during fine-tuning tend to live in a low-dimensional subspace. Most singular values of the weight update $\Delta W$ are small. The update has low effective rank.</p>
 <p>LoRA exploits this.</p>
 <hr>
 <h2 id="lora-the-idea">LoRA: The Idea</h2>
@@ -249,9 +252,11 @@ Fine-tuning GPT-3 requires more." />
 <p>where $U \in \mathbb{R}^{d \times d}$, $\Sigma \in \mathbb{R}^{d \times k}$ is diagonal with non-negative entries $\sigma_1 \geq \sigma_2 \geq \cdots \geq 0$, and $V \in \mathbb{R}^{k \times k}$.</p>
 <p>The <strong>rank</strong> of $W$ is the number of nonzero singular values. A low-rank approximation keeps only the top $r$ singular values:</p>
 <p>$$W \approx U_r \Sigma_r V_r^T = \sum_{i=1}^{r} \sigma_i u_i v_i^T,$$</p>
-<p>where $U_r, V_r$ contain the first $r$ columns of $U, V$ and $\Sigma_r = \text{diag}(\sigma_1, \ldots, \sigma_r)$. This is exactly the form $\Delta W = BA$: if you let $B = U_r \Sigma_r^{1/2}$ and $A = \sigma_r^{1/2} V_r^T$, you recover the rank-$r$ approximation.</p>
+<p>where $U_r, V_r$ contain the first $r$ columns of $U, V$ and $\Sigma_r = \text{diag}(\sigma_1, \ldots, \sigma_r)$. This is exactly the form $\Delta W = BA$: if you let $B = U_r \Sigma_r^{1/2}$ and $A = \Sigma_r^{1/2} V_r^T$, you recover the rank-$r$ approximation.</p>
 <p>The empirical claim underlying LoRA is that the weight update $\Delta W$ needed for task adaptation has low effective rank. That is: most of the &ldquo;useful&rdquo; change in $W$ is captured by just a few singular directions. The rest is noise. LoRA constrains $\Delta W$ to live in this low-rank subspace, which is where the update would have ended up anyway.</p>
-<p>This has been verified empirically: when you fine-tune a large model fully and then examine the singular values of $\Delta W$, the spectrum drops off sharply. A rank-8 or rank-16 approximation captures most of the useful update.</p>
+<p>The evidence is partly indirect. Aghajanyan et al. (2020) found that fine-tuning can be done in a random subspace of a few hundred dimensions (the &ldquo;intrinsic dimension&rdquo;), and the LoRA paper found that very small ranks already work well. But it is not a law: Biderman et al. (2024) found full fine-tuning updates on harder tasks (code, math) to be much higher rank than typical LoRA settings, and LoRA to learn less on them (while also forgetting less of the original model).</p>
+<div class="sf" data-sf="player" data-src="/data/lora-4-bit-quantization/lowrank.json"></div>
+<div class="sf" data-sf="player" data-src="/data/lora-4-bit-quantization/lorarank.json"></div>
 <hr>
 <h2 id="which-layers-and-what-rank">Which Layers and What Rank?</h2>
 <p>LoRA is typically applied to the <strong>attention weight matrices</strong>: the query, key, value, and output projection matrices ($W_Q, W_K, W_V, W_O$) in each transformer layer. Sometimes the feed-forward network (FFN) matrices are included too.</p>
@@ -265,14 +270,14 @@ Fine-tuning GPT-3 requires more." />
 <hr>
 <h2 id="qlora-lora-meets-4-bit-quantization">QLoRA: LoRA Meets 4-Bit Quantization</h2>
 <p>LoRA alone reduces the number of trainable parameters dramatically, but the frozen base model still needs to live in GPU memory. For a 65B parameter model in FP16, that&rsquo;s still 130 GB.</p>
-<p>QLoRA (Dettmers et al., 2023) solves this by quantizing the frozen base model to 4 bits, reducing its memory footprint by 8× compared to FP16.</p>
+<p>QLoRA (Dettmers et al., 2023) solves this by quantizing the frozen base model to 4 bits, reducing its memory footprint about 4× compared to FP16.</p>
 <p>The setup:</p>
 <ol>
 <li>Load the frozen base model in <strong>4-bit NF4 quantization</strong> (explained below). Memory: $\frac{1}{2} N$ bytes ≈ 87 GB for a 175B model.</li>
 <li>Apply LoRA adapters on top in <strong>16-bit precision</strong>. Memory: tiny (a few hundred MB).</li>
 <li>During the forward pass, <strong>dequantize weights on the fly</strong> to 16-bit for computation.</li>
 </ol>
-<p>For LLaMA-65B: the quantized model uses ~35 GB, LoRA adapters add ~0.3 GB, activations and optimizer states for the small LoRA parameters are negligible. Total: roughly 40 GB - fits on a single A100-80GB or two consumer-grade RTX 3090s.</p>
+<p>For LLaMA-65B: the quantized model uses ~35 GB, LoRA adapters add ~0.3 GB, activations and optimizer states for the small LoRA parameters are negligible. With activations, the QLoRA paper fine-tuned it on a single 48 GB GPU.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> The LoRA adapters change which parameters are optimized, not the model&rsquo;s expressive power. A LoRA-fine-tuned model is mathematically equivalent to a full model where $\Delta W = BA$ - the low-rank constraint is a computational restriction on the update during training, not a permanent limitation on the model&rsquo;s capabilities. At inference time, you can merge the LoRA update into the base weights: $W_{\text{new}} = W + BA$. The merged model has no extra overhead - it runs identically to a fully fine-tuned model. The low-rank structure was just a training efficiency trick.</p>
 </blockquote>
@@ -281,18 +286,17 @@ Fine-tuning GPT-3 requires more." />
 <p>Quantization maps continuous weight values to a discrete set of representable values. With 4 bits, you have $2^4 = 16$ levels.</p>
 <p>The key question: where do you put those 16 levels?</p>
 <p>Naive uniform quantization: evenly space the 16 levels between $[\min(W), \max(W)]$. This wastes levels in the tails of the weight distribution where few weights live.</p>
-<p><strong>NF4 (NormalFloat4)</strong> is designed for weights that follow an approximately normal distribution (which neural network weights typically do after training). It places the 16 quantization levels at the quantiles of a standard normal distribution, so each interval contains an equal fraction of weights:</p>
-<p>$$q_i = \Phi^{-1}\left(\frac{i}{16}\right), \quad i = 0, 1, \ldots, 15,$$</p>
-<p>where $\Phi^{-1}$ is the inverse normal CDF. This is information-theoretically optimal for Gaussian-distributed inputs - it minimizes the expected squared quantization error when the underlying distribution is Gaussian.</p>
+<p><strong>NF4 (NormalFloat4)</strong> is designed for weights that follow an approximately normal distribution (which neural network weights typically do after training). It places the 16 quantization levels at quantiles of a standard normal distribution, $q_i \approx \Phi^{-1}(p_i)$ for evenly spaced probabilities $p_i$, rescaled to $[-1, 1]$. ($\Phi^{-1}(0)$ would be $-\infty$, so the actual construction takes 8 quantiles for the positive side and 7 for the negative, with an exact 0 in between.) Each level is then used about equally often, which maximizes the information a 4-bit code carries. That is not the same as minimizing squared error - the MSE-optimal levels (Lloyd-Max) differ slightly - but it is close.</p>
 <p>To quantize a weight $w$:</p>
 <ol>
-<li>Normalize: $\hat{w} = w / \max(|W|)$ so values lie in $[-1, 1]$.</li>
+<li>Normalize: $\hat{w} = w / \max(|W_{\text{block}}|)$ so values lie in $[-1, 1]$, using the largest absolute value in each block of 64 weights. Small blocks keep one outlier from crushing the resolution of a whole tensor.</li>
 <li>Map to nearest $q_i$.</li>
 <li>Store the 4-bit index.</li>
 </ol>
-<p>To dequantize: look up $q_i$, multiply by $\max(|W|)$.</p>
-<p><strong>Double quantization</strong> (a QLoRA contribution): the normalization constants $\max(|W|)$ are themselves quantized from FP32 to 8-bit. This meta-quantization saves another ~0.37 bits per parameter on average.</p>
-<p>The combined effect: NF4 + double quantization uses approximately 4.5 bits per parameter, compared to 16 bits for FP16. An 8× memory reduction for the base model, with quantization error small enough that fine-tuning quality is nearly indistinguishable from FP16.</p>
+<p>To dequantize: look up $q_i$, multiply by the block&rsquo;s $\max(|W_{\text{block}}|)$.</p>
+<div class="sf" data-sf="player" data-src="/data/lora-4-bit-quantization/nf4.json"></div>
+<p><strong>Double quantization</strong> (a QLoRA contribution): the per-block constants (one 32-bit float per 64 weights, i.e. 0.5 bits per weight) are themselves quantized to 8 bits, cutting their cost to about 0.127 bits per weight - a saving of about 0.37 bits per parameter.</p>
+<p>The combined effect: NF4 + double quantization uses about 4.13 bits per parameter, compared to 16 bits for FP16. Nearly a 4× memory reduction for the base model, with quantization error small enough that fine-tuning quality is nearly indistinguishable from FP16.</p>
 <hr>
 <h2 id="the-full-memory-picture">The Full Memory Picture</h2>
 <p>Let&rsquo;s make the memory accounting concrete for a practical example: fine-tuning LLaMA-13B.</p>
@@ -332,7 +336,7 @@ Fine-tuning GPT-3 requires more." />
 </tr>
 </tbody>
 </table>
-<p>QLoRA reduces training memory from ~104 GB to ~7.2 GB - a 14× reduction. LLaMA-13B training fits on a single consumer RTX 3090 (24 GB) with room to spare.</p>
+<p>QLoRA reduces the memory for weights and optimizer state from ~104 GB to ~7.2 GB - a 14× reduction. Activations add several more GB depending on batch size and sequence length, but LLaMA-13B fine-tuning fits on a single consumer RTX 3090 (24 GB).</p>
 <hr>
 <h2 id="practical-implications">Practical Implications</h2>
 <p><strong>Per-task adapters.</strong> LoRA fine-tuning produces a small set of adapter weights ($A$ and $B$ matrices for each LoRA layer). For a 7B model with $r=16$ LoRA on all attention layers, the adapters are roughly 30 MB - a file you can email. The base model is shared. Switching between tasks means swapping adapters, not reloading the full model.</p>
@@ -379,7 +383,7 @@ Fine-tuning GPT-3 requires more." />
 </tr>
 <tr>
 <td>Memory reduction</td>
-<td>Full fine-tune: $16N$ bytes. QLoRA: $\approx 0.5N$ bytes. $\approx 32\times$ reduction</td>
+<td>Full fine-tune: $16N$ bytes. QLoRA: $\approx 0.52N$ bytes plus activations. Roughly $30\times$ less for weights and optimizer state</td>
 </tr>
 <tr>
 <td>Inference merging</td>
