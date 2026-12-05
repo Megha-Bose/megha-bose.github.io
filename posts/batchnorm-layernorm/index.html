@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -20,11 +23,11 @@
 
 <meta name="twitter:title" content="BatchNorm &amp; LayerNorm - Keeping Activations From Exploding or Vanishing"/>
 <meta name="twitter:description" content="Helpful context:
- Bias, Variance &amp; Overfitting - The Three-Way Tradeoff You Can&rsquo;t Escape  Gradients &amp; Partial Derivatives - Slopes in Every Direction at Once    In 2014, training a 20-layer neural network was a research achievement. You needed hand-tuned learning rates, carefully chosen weight initialization schemes, and even then, training could take months and fail unpredictably. Batch normalization, introduced by Ioffe and Szegedy in 2015, changed that almost overnight."/>
+ Bias, Variance &amp; Overfitting - The Three-Way Tradeoff You Can&rsquo;t Escape  Gradients &amp; Partial Derivatives - Slopes in Every Direction at Once    In 2014, training a 20-layer neural network was a research achievement. You needed hand-tuned learning rates, carefully chosen weight initialization schemes, and even then, training could take weeks and fail unpredictably. Batch normalization, introduced by Ioffe and Szegedy in 2015, changed that almost overnight."/>
 
     <meta property="og:title" content="BatchNorm &amp; LayerNorm - Keeping Activations From Exploding or Vanishing" />
 <meta property="og:description" content="Helpful context:
- Bias, Variance &amp; Overfitting - The Three-Way Tradeoff You Can&rsquo;t Escape  Gradients &amp; Partial Derivatives - Slopes in Every Direction at Once    In 2014, training a 20-layer neural network was a research achievement. You needed hand-tuned learning rates, carefully chosen weight initialization schemes, and even then, training could take months and fail unpredictably. Batch normalization, introduced by Ioffe and Szegedy in 2015, changed that almost overnight." />
+ Bias, Variance &amp; Overfitting - The Three-Way Tradeoff You Can&rsquo;t Escape  Gradients &amp; Partial Derivatives - Slopes in Every Direction at Once    In 2014, training a 20-layer neural network was a research achievement. You needed hand-tuned learning rates, carefully chosen weight initialization schemes, and even then, training could take weeks and fail unpredictably. Batch normalization, introduced by Ioffe and Szegedy in 2015, changed that almost overnight." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/batchnorm-layernorm/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2022-03-06T00:00:00+00:00" />
@@ -166,7 +169,7 @@
 </li>
 </ul>
 <hr>
-<p>In 2014, training a 20-layer neural network was a research achievement. You needed hand-tuned learning rates, carefully chosen weight initialization schemes, and even then, training could take months and fail unpredictably. Batch normalization, introduced by Ioffe and Szegedy in 2015, changed that almost overnight. Networks that previously could not be trained converged in days. Learning rates that would have caused gradient explosions became stable. Batch normalization was not a small improvement - it made a qualitatively different class of models trainable.</p>
+<p>In 2014, training a 20-layer neural network was a research achievement. You needed hand-tuned learning rates, carefully chosen weight initialization schemes, and even then, training could take weeks and fail unpredictably. Batch normalization, introduced by Ioffe and Szegedy in 2015, changed that almost overnight. In their paper, an Inception network with batch normalization matched the original&rsquo;s accuracy in 14 times fewer training steps. Learning rates that would have caused gradient explosions became stable. Batch normalization was not a small improvement - it made a qualitatively different class of models trainable.</p>
 <p>LayerNorm came shortly after, solving the specific problems batch normalization introduced for sequential models. Between them, these two techniques underlie essentially every modern deep learning system you will encounter.</p>
 <hr>
 <h2 id="the-problem-internal-covariate-shift">The Problem: Internal Covariate Shift</h2>
@@ -174,9 +177,10 @@
 <p>Consider a 10-layer network. Each layer takes input from the previous layer, applies weights, and passes the result forward. Now start training: the optimizer updates the weights in layers 1 through 9. But each update to layer $k$ changes the distribution of activations that layer $k+1$ receives as input. Layer 5&rsquo;s job today is not the same as layer 5&rsquo;s job tomorrow, because layers 1-4 have changed.</p>
 <p>This phenomenon is called <strong>internal covariate shift</strong>. Each layer must continuously re-adapt to a moving target distribution. The deeper the network, the worse this gets: small changes in early layers produce compounding distributional shifts in later layers. Training becomes slow and unstable.</p>
 <p>Before batch normalization, practitioners combated this with two tools:</p>
-<p><strong>Weight initialization:</strong> Xavier initialization sets initial weights to have variance $1/n_{\text{in}}$, keeping activations and gradients well-scaled at the start of training. He initialization uses $2/n_{\text{in}}$ for ReLU networks. Both are designed to prevent activation distributions from collapsing to zero or exploding at initialization, but they only help at the start.</p>
+<p><strong>Weight initialization:</strong> LeCun initialization sets initial weights to have variance $1/n_{\text{in}}$, and Xavier (Glorot) initialization uses $2/(n_{\text{in}} + n_{\text{out}})$, keeping activations and gradients well-scaled at the start of training for tanh-like activations. He initialization uses $2/n_{\text{in}}$ for ReLU networks, compensating for ReLU zeroing half its inputs. Both are designed to prevent activation distributions from collapsing to zero or exploding at initialization, but they only help at the start.</p>
 <p><strong>Small learning rates:</strong> With well-initialized weights, a small learning rate ensures each update is small enough that later layers can adapt. But small learning rates mean slow training - you need many more gradient steps to converge.</p>
 <p>Both tools address the symptom (unstable activations) rather than the cause (the absence of any mechanism to stabilize distributions during training). Batch normalization addresses the cause directly.</p>
+<div class="sf" data-sf="player" data-src="/data/batchnorm-layernorm/depth.json"></div>
 <hr>
 <h2 id="batch-normalization">Batch Normalization</h2>
 <p>The idea: after each layer&rsquo;s linear transformation, normalize the activations so that they have zero mean and unit variance. Do this within each mini-batch.</p>
@@ -187,7 +191,7 @@
 <p>where $\varepsilon \approx 10^{-5}$ prevents division by zero. After this step, each feature in the batch has mean 0 and variance 1.</p>
 <p>Then apply a <strong>learnable scale and shift</strong>:</p>
 <p>$$y_{ij} = \gamma_j \hat{x}_{ij} + \beta_j.$$</p>
-<p>The parameters $\gamma_j$ (scale) and $\beta_j$ (shift) are learned jointly with the rest of the network by backpropagation. This step is critical. Without it, batch normalization would force every layer&rsquo;s output to have mean 0 and variance 1, which could be actively harmful - the network cannot learn to use a different scale or mean even when that would improve performance. The learnable parameters give the network the option to undo the normalization entirely (by setting $\gamma_j = \sigma_j$, $\beta_j = \mu_j$), or to use any other scale and shift it finds useful.</p>
+<p>The parameters $\gamma_j$ (scale) and $\beta_j$ (shift) are learned jointly with the rest of the network by backpropagation. This step is critical. Without it, batch normalization would force every layer&rsquo;s output to have mean 0 and variance 1, which could be actively harmful - the network cannot learn to use a different scale or mean even when that would improve performance. The learnable parameters give the network the option to undo the normalization entirely (by setting $\gamma_j = \sqrt{\sigma_j^2 + \varepsilon}$, $\beta_j = \mu_j$), or to use any other scale and shift it finds useful.</p>
 <p>The full batch normalization layer applies this procedure to every feature independently.</p>
 <h3 id="at-inference">At Inference</h3>
 <p>During training, the mean and variance are computed from the current mini-batch. At inference, you typically have a single example (or a batch with a different size), so you can&rsquo;t use batch statistics. Instead, batch normalization maintains <strong>running statistics</strong>: an exponential moving average of the batch means and variances accumulated during training. At inference, these running statistics are used in place of batch statistics.</p>
@@ -226,28 +230,29 @@
 <li><strong>Same behavior at train and inference.</strong> There are no running statistics, no train-inference discrepancy.</li>
 <li><strong>Works for sequences.</strong> Each token in a sequence is normalized independently using its own feature statistics.</li>
 </ul>
-<p>Layer normalization is the standard normalization in transformers. Every modern large language model - GPT, BERT, Llama, and their successors - uses layer normalization, not batch normalization.</p>
-<p>The cost: for convolutional networks on images, batch normalization is typically better. Layer normalization normalizes across feature channels, which can discard spatial information that batch normalization preserves.</p>
+<p>Layer normalization is the standard normalization in transformers. Every modern large language model - GPT, BERT, Llama, and their successors - uses layer normalization or its RMSNorm variant, not batch normalization.</p>
+<div class="sf" data-sf="player" data-src="/data/batchnorm-layernorm/axes.json"></div>
+<p>The cost: for convolutional networks on images, batch normalization has traditionally worked better, though ConvNeXt (2022) showed a carefully designed CNN can match it with LayerNorm.</p>
 <hr>
 <h2 id="rmsnorm">RMSNorm</h2>
-<p>RMSNorm is a simplified variant of layer normalization that omits mean centering entirely. Instead of normalizing by the standard deviation, normalize by the root-mean-square:</p>
+<p>RMSNorm (Zhang and Sennrich, 2019) is a simplified variant of layer normalization that omits mean centering entirely. Instead of normalizing by the standard deviation, normalize by the root-mean-square:</p>
 <p>$$\hat{x}_j = \frac{x_j}{\sqrt{\frac{1}{d}\sum_{k=1}^{d} x_k^2 + \varepsilon}}.$$</p>
 <p>Then apply a learnable scale $\gamma_j$ (no bias term).</p>
-<p>Why drop the mean centering? Empirically, it often doesn&rsquo;t hurt performance, and it reduces compute and memory. It&rsquo;s also slightly simpler to implement correctly. RMSNorm is used in Llama, PaLM, and many other recent models. As the field moves toward extreme computational efficiency, simpler normalization schemes become attractive.</p>
+<p>Why drop the mean centering? Empirically, it often doesn&rsquo;t hurt performance, and it reduces compute and memory. It&rsquo;s also slightly simpler to implement correctly. RMSNorm is used in T5, Gopher, Llama, and most other recent models. As the field moves toward extreme computational efficiency, simpler normalization schemes become attractive.</p>
 <hr>
 <h2 id="training-stability-techniques-logit-softcapping-z-loss-qk-norm">Training Stability Techniques: Logit Softcapping, Z-Loss, QK-Norm</h2>
 <p>At frontier scale, attention logits and output logits can grow unboundedly during training, causing loss spikes and instability. Three techniques address this at different points in the forward pass.</p>
 <p><strong>Z-loss.</strong> Add a regularization term to the standard cross-entropy loss that penalizes large logit magnitudes:</p>
 <p>$$\mathcal{L}_{\text{z}} = \alpha \cdot \mathbb{E}\left[\log^2 Z\right]$$</p>
-<p>where $Z = \sum_i e^{z_i}$ is the softmax partition function and $\alpha$ is a small coefficient (typically $10^{-4}$ to $10^{-5}$). When logits are large, $Z$ is large, $\log Z$ is large, and $\mathcal{L}_z$ penalizes this. Z-loss adds a gradient signal that keeps logits from drifting to large values, stabilising the softmax distribution. It has negligible impact on task performance when $\alpha$ is small.</p>
+<p>where $Z = \sum_i e^{z_i}$ is the softmax partition function and $\alpha$ is a small coefficient (typically $10^{-4}$ to $10^{-5}$; PaLM used $10^{-4}$). When logits are large, $Z$ is large, $\log Z$ is large, and $\mathcal{L}_z$ penalizes this. Z-loss adds a gradient signal that keeps logits from drifting to large values, stabilising the softmax distribution. It has negligible impact on task performance when $\alpha$ is small.</p>
 <p><strong>Logit softcapping.</strong> Rather than penalising large logits via loss, softcapping bounds them directly in the forward pass using a smooth, differentiable compression:</p>
 <p>$$z_{\text{capped}} = s \cdot \tanh\left(\frac{z}{s}\right)$$</p>
 <p>where $s$ is the cap threshold (e.g., $s = 50$ for attention logits, $s = 30$ for the final language model head). Unlike hard clipping (which has zero gradient at the boundary), $\tanh$ has nonzero gradient everywhere, so training signal still flows through the cap. Values well within $[-s, s]$ are unaffected; values outside are smoothly compressed.</p>
-<p>Gemma 2 and Gemma 3 apply softcapping to both attention logits (pre-softmax) and the final LM head, which substantially reduces loss spikes. One caveat: logit softcapping is incompatible with FlashAttention&rsquo;s fused kernel during training (which assumes standard attention). Training must use eager attention; inference can still use FlashAttention with negligible quality difference.</p>
+<p>Gemma 2 applies softcapping to both attention logits (pre-softmax, $s = 50$) and the final LM head ($s = 30$). Softcapping attention logits needs kernel support, since it modifies the scores inside the attention computation; FlashAttention added it in 2024.</p>
 <p><strong>QK-Norm.</strong> Apply LayerNorm to query and key vectors before computing attention:</p>
 <p>$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{\text{LN}(Q)\text{LN}(K)^T}{\sqrt{d_k}}\right)V$$</p>
-<p>By normalising $Q$ and $K$, the dot product $QK^T$ is bounded, preventing attention logit explosion without any additional loss term or forward-pass modification. The drawback: LayerNorm strips the magnitude from $Q$ and $K$, which carries useful information (a large magnitude indicates high confidence). For long-context tasks, QK-norm has been found to hurt performance by de-emphasising relevant tokens - the normalisation removes exactly the signal that distinguishes attended-to from ignored positions.</p>
-<p><strong>Which to use.</strong> Logit softcapping (Gemma-style) is currently the most widely adopted in frontier models - it is effective, adds no loss term overhead, and is well-understood. Z-loss is a simpler alternative with less forward-pass modification. QK-norm is an option if you want bounded attention without modifying the loss or forward pass, but avoid it for long-context tasks.</p>
+<p>By normalising $Q$ and $K$ (in practice usually with RMSNorm and a learned scale), the size of $QK^T$ is controlled, preventing attention logit explosion without any additional loss term. The trade-off is that the raw magnitudes of $Q$ and $K$, which a model could otherwise use to sharpen attention, are replaced by the learned scale.</p>
+<p><strong>Which to use.</strong> These are complements, not rivals, and practice keeps shifting. QK-norm has become common in recent open models (OLMo 2, Qwen3, and Gemma 3, which replaced Gemma 2&rsquo;s softcapping with it). Z-loss on the output logits is cheap and widely used alongside it. Softcapping remains an option, and Gemma 2 is its best-known user.</p>
 <hr>
 <h2 id="pre-norm-vs-post-norm">Pre-Norm vs. Post-Norm</h2>
 <p>Where you apply normalization in the network architecture matters.</p>
@@ -256,7 +261,7 @@
 <p>This worked for the original transformer but was observed to cause instability when scaling to very deep models.</p>
 <p><strong>Pre-norm</strong> applies layer normalization before the sublayer (before attention or feedforward), inside the residual branch:</p>
 <p>$$x \to x + \text{Sublayer}(\text{LayerNorm}(x)).$$</p>
-<p>Pre-norm has become the standard in modern architectures (GPT-2 and later) because it produces more stable gradients during training for very deep networks. The intuition: in post-norm, gradients flow through the normalization on every backward pass, which can distort them. In pre-norm, the residual stream is unnormalized, giving gradients a direct path through the network.</p>
+<p>Pre-norm has become the standard in modern architectures (GPT-2 and later) because it produces more stable gradients during training for very deep networks; Xiong et al. (2020) showed that post-norm transformers have large gradients near the output at initialization, which is why they need a learning-rate warmup and pre-norm ones often do not. The intuition: in post-norm, gradients flow through the normalization on every backward pass, which can distort them. In pre-norm, the residual stream is unnormalized, giving gradients a direct path through the network.</p>
 <hr>
 <h2 id="group-norm-and-instance-norm">Group Norm and Instance Norm</h2>
 <p>For completeness: there are other normalization variants for specific use cases.</p>
@@ -269,7 +274,7 @@
 <p>$$x' = x + \text{Attention}(\text{LayerNorm}(x)),$$
 $$x'' = x' + \text{FFN}(\text{LayerNorm}(x')).$$</p>
 <p>The layer norms ensure that the inputs to attention and feedforward layers are well-scaled, regardless of how large the residual stream activations have grown. Without normalization, the residual additions would cause activations to grow without bound through the depth of the network.</p>
-<p>Training a 100-layer transformer without normalization is essentially impossible with standard optimizers. With pre-norm layer normalization, it is routine.</p>
+<p>Training a 100-layer transformer without normalization is very hard with standard optimizers (it takes special initialization schemes such as T-Fixup to manage it). With pre-norm layer normalization, it is routine.</p>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>
