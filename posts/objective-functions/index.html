@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -194,6 +197,7 @@
 <p>$$L_\delta(\hat{y}, y) = \begin{cases} \frac{1}{2}(\hat{y} - y)^2 &amp; \text{if } |\hat{y} - y| \leq \delta \\ \delta\left(|\hat{y} - y| - \frac{\delta}{2}\right) &amp; \text{otherwise.} \end{cases}$$</p>
 <p>For errors smaller than the threshold $\delta$, you get the smooth, well-conditioned gradient of MSE. For large errors (potential outliers), you cap the penalty linearly like MAE. The result is differentiable everywhere, robust to outliers, and well-behaved near the minimum.</p>
 <p>The downside: you have to choose $\delta$. This is a hyperparameter that affects the tradeoff between robustness and smoothness. In practice, $\delta = 1$ is a common default, but it may need tuning for your data&rsquo;s scale.</p>
+<div class="sf" data-sf="player" data-src="/data/objective-functions/robust.json"></div>
 <hr>
 <h2 id="classification-losses">Classification Losses</h2>
 <h3 id="binary-cross-entropy">Binary Cross-Entropy</h3>
@@ -218,7 +222,7 @@
 <p>where $H(p) = -\sum_k p_k \log p_k$ is the entropy of the true distribution.</p>
 <p>When you minimize cross-entropy over the model parameters $\theta$ (which affect $q$ but not $p$), $H(p)$ is a constant and drops out. So minimizing cross-entropy is exactly minimizing KL divergence. The loss is zero when $q = p$ - when your model perfectly captures the true distribution.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> The loss function should match the probabilistic model. If you assume Gaussian noise, use MSE. If you assume Bernoulli outcomes, use binary cross-entropy. If you assume categorical outcomes, use categorical cross-entropy. This is not just a recommendation - it is a theorem. MLE under each noise model gives the corresponding loss. Using MSE for a classification problem is not &ldquo;wrong&rdquo; in a catastrophic sense, but it is misspecified: the model will still train, but it is optimizing a quantity that doesn&rsquo;t correspond to any meaningful probability model, and the resulting predictions are harder to interpret and often worse calibrated. The loss defines your model&rsquo;s worldview.</p>
+<p><strong>Discomfort check.</strong> The loss function should match the probabilistic model. If you assume Gaussian noise, use MSE. If you assume Bernoulli outcomes, use binary cross-entropy. If you assume categorical outcomes, use categorical cross-entropy. This is not just a recommendation - it is a theorem. MLE under each noise model gives the corresponding loss. Using MSE on predicted probabilities for classification is not wrong in the way you might expect: it is the Brier score, which still rewards honest probabilities. Its problems are practical. It penalizes confident mistakes mildly, and combined with a sigmoid output its gradient vanishes exactly when the model is confidently wrong, so training is slower and less reliable than with cross-entropy. The loss defines your model&rsquo;s worldview.</p>
 </blockquote>
 <hr>
 <h2 id="contrastive-losses">Contrastive Losses</h2>
@@ -237,14 +241,14 @@
 <p>The regularization term $R(\theta)$ penalizes model complexity and reduces overfitting. The hyperparameter $\lambda$ controls the tradeoff.</p>
 <p><strong>L2 regularization</strong> (weight decay):</p>
 <p>$$R(\theta) = \|\theta\|^2 = \sum_j \theta_j^2.$$</p>
-<p>This penalizes large weights. The probabilistic interpretation: L2 corresponds to placing a Gaussian prior $\theta_j \sim \mathcal{N}(0, 1/\lambda)$ on each weight. MAP estimation under this prior gives L2 regularization. The effect is to shrink all weights toward zero, reducing the model&rsquo;s ability to rely on any single feature.</p>
+<p>This penalizes large weights. The probabilistic interpretation: when the data term is a negative log-likelihood, adding $\lambda\|\theta\|^2$ corresponds to placing a Gaussian prior $\theta_j \sim \mathcal{N}(0, 1/(2\lambda))$ on each weight. MAP estimation under this prior gives L2 regularization. The effect is to shrink all weights toward zero, reducing the model&rsquo;s ability to rely on any single feature.</p>
 <p><strong>L1 regularization</strong> (Lasso):</p>
 <p>$$R(\theta) = \|\theta\|_1 = \sum_j |\theta_j|.$$</p>
 <p>The probabilistic interpretation: L1 corresponds to a Laplace prior on weights. The key property is sparsity: L1 regularization tends to set many weights exactly to zero, effectively performing feature selection. L2 shrinks everything; L1 zeroes things out.</p>
 <p><strong>Elastic net</strong>: combine both.</p>
 <p>$$R(\theta) = \alpha \|\theta\|_1 + (1-\alpha)\|\theta\|^2.$$</p>
 <p>You get both sparsity from L1 and the stability of L2.</p>
-<p><strong>Dropout</strong> is a different mechanism: during training, randomly zero out each neuron with probability $p$. This is not added to the loss function - it is applied during the forward pass. The effect is similar to ensembling many sub-networks, which reduces overfitting. At inference, all neurons are active and weights are scaled by $(1-p)$.</p>
+<p><strong>Dropout</strong> is a different mechanism: during training, randomly zero out each neuron with probability $p$. This is not added to the loss function - it is applied during the forward pass. The effect is similar to ensembling many sub-networks, which reduces overfitting. At inference, all neurons are active; to keep activations at the same expected scale, either the weights are scaled by $(1-p)$ at test time or, as modern frameworks do (&ldquo;inverted dropout&rdquo;), the kept activations are scaled up by $1/(1-p)$ during training instead.</p>
 <hr>
 <h2 id="choosing-a-loss-in-practice">Choosing a Loss in Practice</h2>
 <p>There is no universal answer. The right loss depends on your problem structure:</p>
@@ -272,8 +276,9 @@
 </ul>
 <p><strong>Is calibration important?</strong></p>
 <ul>
-<li>Use proper scoring rules (cross-entropy for classification). MSE applied to probabilities is not a proper scoring rule.</li>
+<li>Use a proper scoring rule: one whose expected value is minimized by reporting the true probability. Cross-entropy (log loss) and the Brier score (squared error on probabilities) are both proper; absolute error on probabilities is not.</li>
 </ul>
+<div class="sf" data-sf="player" data-src="/data/objective-functions/proper.json"></div>
 <p><strong>Is interpretability important?</strong></p>
 <ul>
 <li>Simpler losses are easier to debug. A model trained with a complex custom loss is harder to reason about when something goes wrong.</li>
@@ -281,7 +286,7 @@
 <hr>
 <h2 id="the-loss-landscape">The Loss Landscape</h2>
 <p>The loss function you choose doesn&rsquo;t just determine the optimal solution - it shapes the entire optimization landscape through which gradient descent must navigate.</p>
-<p>An MSE loss with well-normalized inputs tends to produce a smooth, well-conditioned landscape: saddle points are rare and the gradient always points roughly toward the minimum. A cross-entropy loss can have plateaus (where the model is confident and correct, so the gradient is nearly zero) and cliffs (where the model is confident and wrong, producing large gradient spikes).</p>
+<p>For a linear model, MSE is a convex quadratic bowl, and with well-normalized inputs a well-conditioned one: the gradient points roughly toward the minimum. In a deep network the same loss becomes non-convex, because the loss is now a function of many layers of weights. A cross-entropy loss can have plateaus (where the model is confident and correct, so the gradient is nearly zero) and cliffs (where the model is confident and wrong, producing large gradient spikes).</p>
 <p>Ill-conditioned loss landscapes - where the loss changes rapidly in some directions and slowly in others - slow down training dramatically. This is one reason batch normalization was such a breakthrough: it smooths the loss landscape by ensuring activations remain well-scaled, allowing much higher learning rates.</p>
 <p>Non-convex losses (which all deep networks have) mean there are multiple local minima. The practical finding is that most local minima in large networks have similar loss values, and the global minimum is not necessary to find good solutions. But saddle points - where gradient descent can stall - are more common and more problematic than local minima.</p>
 <p>The connection to regularization: regularization doesn&rsquo;t just prevent overfitting, it shapes the loss landscape. L2 regularization makes the landscape more convex (it adds a bowl-shaped term to every parameter), which improves conditioning and speeds convergence.</p>
