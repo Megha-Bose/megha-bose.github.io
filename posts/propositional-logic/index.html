@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -164,7 +167,7 @@
 </li>
 </ul>
 <hr>
-<p>Logic has two layers that must be kept separate but must ultimately agree. The <em>semantic</em> layer asks: given truth values for atomic propositions, is a formula true? It works by evaluating formulas against truth assignments - the machinery of truth tables. The <em>syntactic</em> layer asks something entirely different: can a formula be derived from given premises using rules of inference, without knowing any truth values? These two questions feel like they are about different things. The soundness theorem says that if you can derive $\phi$ syntactically, then $\phi$ is semantically true. The completeness theorem (Gödel, 1930) says the converse: if $\phi$ is semantically true in all interpretations, then it can be derived syntactically. Together, syntactic derivability and semantic truth are equivalent.</p>
+<p>Logic has two layers that must be kept separate but must ultimately agree. The <em>semantic</em> layer asks: given truth values for atomic propositions, is a formula true? It works by evaluating formulas against truth assignments - the machinery of truth tables. The <em>syntactic</em> layer asks something entirely different: can a formula be derived from given premises using rules of inference, without knowing any truth values? These two questions feel like they are about different things. The soundness theorem says that if you can derive $\phi$ syntactically, then $\phi$ is semantically true. The completeness theorem says the converse: if $\phi$ is semantically true in all interpretations, then it can be derived syntactically. For propositional logic this was proved by Emil Post in 1921 (and independently by Paul Bernays); Gödel&rsquo;s 1929-30 completeness theorem extended it to first-order logic. Together, syntactic derivability and semantic truth are equivalent.</p>
 <p>This equivalence is not obvious. Semantic truth is a statement about all possible truth assignments - an infinite object, or at least an exponentially large one. Syntactic derivability is a finite, mechanical process: a sequence of symbol manipulations that a computer could check step by step. The fact that these two descriptions pick out exactly the same set of formulas (the tautologies) is a deep theorem. It means the inference rules are not just plausible-seeming manipulations. They are a complete characterization of truth.</p>
 <p>This post builds both layers and connects them. Propositions, connectives, and truth tables come first - this is the semantic layer. Then well-formed formulae, tautologies, equivalence laws, and normal forms, which bridge syntax and semantics. Then inference: rules of proof and the Conditional Proof technique, which is the syntactic layer. The two halves of the post are not two different subjects. They are two ways of looking at the same thing - and the fact that they agree is what makes propositional logic a coherent foundation for formal reasoning.</p>
 <hr>
@@ -185,7 +188,7 @@
 <h3 id="precedence-and-associativity">Precedence and Associativity</h3>
 <p>Without parentheses, the order of operations follows a binding hierarchy (tightest to loosest):</p>
 <p>$$\neg \;\;\text{then}\;\; \wedge \;\;\text{then}\;\; \vee \;\;\text{then}\;\; \to \;\;\text{then}\;\; \leftrightarrow$$</p>
-<p>So $\neg p \wedge q \vee r \to s \leftrightarrow t$ parses as $(((\neg p) \wedge q) \vee r) \to s) \leftrightarrow t$. Negation binds tightest: $\neg p \wedge q$ means $(\neg p) \wedge q$, not $\neg(p \wedge q)$. Implication is right-associative: $p \to q \to r$ means $p \to (q \to r)$, which is different from $(p \to q) \to r$. All other connectives are associative in the sense that the choice of grouping does not matter for truth value, but implication is not associative in general - always parenthesize carefully.</p>
+<p>So $\neg p \wedge q \vee r \to s \leftrightarrow t$ parses as $((((\neg p) \wedge q) \vee r) \to s) \leftrightarrow t$. Negation binds tightest: $\neg p \wedge q$ means $(\neg p) \wedge q$, not $\neg(p \wedge q)$. Implication is conventionally right-associative: $p \to q \to r$ means $p \to (q \to r)$, which is different from $(p \to q) \to r$ (take all three false: the first is true, the second false). Conjunction, disjunction and the biconditional are associative, so grouping does not change their truth value, but implication is not - always parenthesize carefully. Precedence conventions also vary between textbooks, especially for $\to$ versus $\leftrightarrow$.</p>
 <hr>
 <h2 id="well-formed-formulae">Well-Formed Formulae</h2>
 <p>Not every string of symbols is a legitimate logical formula. A <strong>well-formed formula (WFF)</strong> is defined recursively:</p>
@@ -198,15 +201,9 @@
 <p>The parentheses in rules 3 are strict - in the fully parenthesized grammar, every binary connective application is wrapped. In practice we drop outer parentheses and apply the precedence rules above, but the recursive definition is the formal foundation.</p>
 <h3 id="parse-trees">Parse Trees</h3>
 <p>Every WFF has a unique <strong>parse tree</strong> whose leaves are atomic propositions and whose internal nodes are connectives. The parse tree makes the structure explicit and eliminates any ambiguity about the order of operations.</p>
-<p>For the formula $(p \to q) \wedge (\neg q \to \neg p)$:</p>
-<pre tabindex="0"><code>        ∧
-       / \
-      →    →
-     / \  / \
-    p   q ¬q  ¬p
-          |    |
-          q    p
-</code></pre><p>The root is $\wedge$, its left child is $p \to q$, its right child is $\neg q \to \neg p$. Each leaf is an atomic variable; each internal node is a connective. Reading the tree from leaves to root gives the order in which sub-formulae are evaluated. The height of the tree is the nesting depth of the formula.</p>
+<p>For the formula $(p \to q) \wedge (\neg q \to \neg p)$, the player below draws the tree and evaluates it under every truth assignment.</p>
+<div class="sf" data-sf="player" data-src="/data/propositional-logic/parsetree.json"></div>
+<p>The root is $\wedge$, its left child is $p \to q$, its right child is $\neg q \to \neg p$, and each $\neg$ has a single child. Each leaf is an atomic variable; each internal node is a connective. Reading the tree from leaves to root gives the order in which sub-formulae are evaluated. The height of the tree is the nesting depth of the formula.</p>
 <p>The recursive definition of WFF and the parse tree together guarantee that every WFF can be evaluated in a bottom-up pass: assign truth values to leaves, evaluate each internal node by the connective&rsquo;s truth table, and the root gives the truth value of the whole formula.</p>
 <hr>
 <h2 id="tautology-contradiction-contingency">Tautology, Contradiction, Contingency</h2>
@@ -223,7 +220,7 @@ $$\begin{array}{c|c|c} p &amp; \neg p &amp; p \vee \neg p \\ \hline \text{T} &am
 <p>$p \wedge \neg p$ is a contradiction:
 $$\begin{array}{c|c|c} p &amp; \neg p &amp; p \wedge \neg p \\ \hline \text{T} &amp; \text{F} &amp; \text{F} \\ \text{F} &amp; \text{T} &amp; \text{F} \end{array}$$</p>
 <p>$p \to q$ is a contingency - it is true when $p = \text{F}$ or $q = \text{T}$, and false when $p = \text{T}$ and $q = \text{F}$.</p>
-<p>To check whether a formula is a tautology, build its truth table and verify all output entries are T. For $n$ variables this requires $2^n$ rows. For small $n$ this is feasible; for large formulas it is the co-NP-hard problem of tautology checking, and heuristics (SAT solvers, resolution, BDD packages) are used instead.</p>
+<p>To check whether a formula is a tautology, build its truth table and verify all output entries are T. For $n$ variables this requires $2^n$ rows. For small $n$ this is feasible; for large formulas tautology checking is co-NP-complete, so no polynomial-time algorithm is known, and practical tools (SAT solvers run on $\neg A$, resolution, BDD packages) are used instead.</p>
 <hr>
 <h2 id="functionally-complete-sets">Functionally Complete Sets</h2>
 <p>A set of connectives $S$ is <strong>functionally complete</strong> if every Boolean function $f: \{0,1\}^n \to \{0,1\}$ can be expressed as a formula using only connectives from $S$. Since every Boolean function has a DNF representation (a disjunction of conjunctions), and DNF uses only $\neg$, $\wedge$, and $\vee$, the set $\{\neg, \wedge, \vee\}$ is trivially functionally complete. But we can do better.</p>
@@ -244,7 +241,7 @@ $$\neg p \;\equiv\; p \downarrow p$$
 $$p \vee q \;\equiv\; (p \downarrow q) \downarrow (p \downarrow q)$$
 $$p \wedge q \;\equiv\; (p \downarrow p) \downarrow (q \downarrow q) \;\equiv\; \neg p \downarrow \neg q$$</p>
 <p>Since $\{\neg, \vee\}$ is complete and both are expressible by NOR, NOR alone is complete. In hardware, NAND gates and NOR gates are the fundamental building blocks of digital circuits precisely because of this property - any Boolean circuit can be implemented using only one type of gate.</p>
-<p>Sets that are <strong>not</strong> functionally complete include $\{\wedge, \vee\}$ (cannot express negation; every formula in these connectives is monotone, meaning flipping a variable from F to T can never change the output from T to F), and $\{\to\}$ alone (the tautology $p \to p$ is expressible but no contradiction is, since $p \to q$ with $p = \text{T}$ and $q = \text{T}$ is true but cannot force false output in all cases).</p>
+<p>Sets that are <strong>not</strong> functionally complete include $\{\wedge, \vee\}$ (cannot express negation; every formula in these connectives is monotone, meaning flipping a variable from F to T can never change the output from T to F), and $\{\to\}$ alone (every formula built only from $\to$ is true when all its variables are true, since $\text{T} \to \text{T}$ is T; so it cannot express $\neg p$, which is false when $p$ is true).</p>
 <hr>
 <h2 id="logical-equivalence">Logical Equivalence</h2>
 <p>Two formulae $A$ and $B$ are <strong>logically equivalent</strong>, written $A \equiv B$, if and only if $A \leftrightarrow B$ is a tautology - that is, if $v(A) = v(B)$ for every truth assignment $v$. Equivalence is checked by building the full truth table for both formulae and confirming they agree on every row.</p>
@@ -284,9 +281,9 @@ $$(A \wedge B) \to C \equiv A \to (B \to C)$$</p>
 <p><strong>Substitution principle:</strong> If $A$ is a tautology and $p$ is any propositional variable in $A$, then replacing every occurrence of $p$ in $A$ by any formula $B$ yields a new formula $A'$ that is also a tautology. The key requirement is that all occurrences of $p$ are replaced uniformly - if $p$ appears three times, all three must be replaced by the same $B$.</p>
 <p>For example, $p \vee \neg p$ is a tautology. Substituting $p$ with $(q \to r)$ gives $(q \to r) \vee \neg(q \to r)$, which is again a tautology. This is useful because it lets us generate infinite families of tautologies from known ones.</p>
 <p><strong>Replacement rule:</strong> If $A \equiv B$ (they are logically equivalent), then in any formula $C$, replacing any occurrence of $A$ as a subformula by $B$ gives a formula $C'$ such that $C \equiv C'$. Unlike substitution (which requires uniform replacement of variables across the whole formula), replacement applies to a specific subformula in a specific location. This is the formal justification for simplification steps like &ldquo;replace $\neg \neg p$ by $p$ in the third conjunct&rdquo;.</p>
-<p><strong>Duality principle:</strong> The dual of a formula $A$, written $A^d$, is obtained by swapping every $\wedge$ with $\vee$ and every $\vee$ with $\wedge$, and swapping every T with F and every F with T (propositional variables and their negations are left alone). The duality theorem states:</p>
+<p><strong>Duality principle:</strong> For a formula $A$ built from $\neg$, $\wedge$, $\vee$, T and F only, the dual of $A$, written $A^d$, is obtained by swapping every $\wedge$ with $\vee$ and every $\vee$ with $\wedge$, and swapping every T with F and every F with T (propositional variables and their negations are left alone). The duality theorem states:</p>
 <p>$$\neg A(p_1, \ldots, p_n) \equiv A^d(\neg p_1, \ldots, \neg p_n)$$</p>
-<p>A direct consequence: if $A \equiv B$ then $A^d \equiv B^d$. And if $A$ is a tautology, then $\neg A^d$ is also a tautology (equivalently, $A^d$ is a contradiction) - because $A$ is true everywhere means its dual, with all variables negated, covers the dual truth conditions. This is precisely the relationship between the two De Morgan laws: one is the dual of the other.</p>
+<p>A direct consequence: if $A \equiv B$ then $A^d \equiv B^d$. And if $A$ is a tautology, then $A^d$ is a contradiction: $\neg A$ is false everywhere, so $A^d(\neg p_1, \ldots, \neg p_n)$ is false for every assignment, and as the $p_i$ range over all assignments so do the $\neg p_i$. This is precisely the relationship between the two De Morgan laws: one is the dual of the other.</p>
 <hr>
 <h2 id="normal-forms">Normal Forms</h2>
 <p>Every propositional formula can be rewritten into a <strong>canonical form</strong> - a standard shape that makes structure explicit and enables systematic comparison between formulae.</p>
@@ -344,7 +341,8 @@ $$p, \;\; q \;\vdash\; p \wedge q$$</p>
 <p>Introduction of conjunction: if both components are established separately, combine them.</p>
 <p><strong>Resolution (Res):</strong>
 $$p \vee q, \;\; \neg p \vee r \;\vdash\; q \vee r$$</p>
-<p>The backbone of SAT solving: two clauses sharing a complementary literal $p / \neg p$ resolve to produce a new clause. When $r = \text{F}$, this reduces to disjunctive syllogism. Resolution is refutation-complete for propositional logic - if a set of CNF clauses is unsatisfiable, resolution will derive the empty clause.</p>
+<p>The backbone of SAT solving: two clauses sharing a complementary literal $p / \neg p$ resolve to produce a new clause. When $r = \text{F}$, this reduces to disjunctive syllogism. Resolution is refutation-complete for propositional logic - if a set of CNF clauses is unsatisfiable, resolution will derive the empty clause. So to show premises entail $C$, add $\neg C$ to the clauses and resolve until the empty clause appears. Example 1 below, done this way:</p>
+<div class="sf" data-sf="player" data-src="/data/propositional-logic/resolution.json"></div>
 <h3 id="formal-proofs">Formal Proofs</h3>
 <p>A <strong>formal proof</strong> of $C$ from premises $\Gamma = \{P_1, \ldots, P_n\}$ is a finite sequence of formulae $F_1, F_2, \ldots, F_k = C$ where each $F_i$ is either a premise (an element of $\Gamma$) or follows from earlier formulae by a rule of inference. The sequence is the derivation; its last element is the conclusion.</p>
 <p><strong>Example 1: Prove $q$ from $\{p \vee q, \; p \to r, \; \neg r\}$.</strong></p>
@@ -425,7 +423,7 @@ $$p \vee q, \;\; \neg p \vee r \;\vdash\; q \vee r$$</p>
 <p>The <strong>Conditional Proof (CP) rule</strong> - also called the rule of conditional proof or the deduction theorem - provides a way to prove an implication $A \to B$ without having $A$ as a hypothesis. The strategy: temporarily assume $A$ as an additional premise, derive $B$ under that assumption, then conclude that $A \to B$ holds (and discharge the assumption $A$).</p>
 <p>Formally: if from premises $\Gamma$ together with the additional assumption $A$ we can derive $B$, then from $\Gamma$ alone we can derive $A \to B$:</p>
 <p>$$\text{If } \Gamma, A \vdash B \text{ then } \Gamma \vdash A \to B$$</p>
-<p>This is the <strong>deduction theorem</strong> for propositional logic. Its validity is guaranteed by the semantics: suppose every truth assignment satisfying all of $\Gamma$ and $A$ also satisfies $B$. Then any assignment satisfying $\Gamma$ but not $A$ makes $A \to B$ vacuously true; any assignment satisfying $\Gamma$ and $A$ makes $B$ true, so $A \to B$ is true. In both cases $A \to B$ holds, confirming $\Gamma \vdash A \to B$.</p>
+<p>This is the <strong>deduction theorem</strong> for propositional logic. Its validity is guaranteed by the semantics: suppose every truth assignment satisfying all of $\Gamma$ and $A$ also satisfies $B$. Then any assignment satisfying $\Gamma$ but not $A$ makes $A \to B$ vacuously true; any assignment satisfying $\Gamma$ and $A$ makes $B$ true, so $A \to B$ is true. In both cases $A \to B$ holds, so $\Gamma \models A \to B$. That is the semantic version; the syntactic deduction theorem, that a derivation of $B$ from $\Gamma, A$ can be turned into a derivation of $A \to B$ from $\Gamma$, is proved by induction on the length of the derivation.</p>
 <p>CP is indispensable whenever the conclusion is a conditional or whenever we need to chain several implications. Without CP, proving $A \to B$ would require treating it as a primitive formula and verifying it by other means. With CP, we reduce the problem to the (often simpler) task of deriving $B$ given $A$.</p>
 <p><strong>Example 3: Prove $(p \to r) \wedge (q \to r)$ from $\{(p \vee q) \to r\}$.</strong></p>
 <p>We need to prove a conjunction, so we prove each conjunct separately and then apply the conjunction rule.</p>
