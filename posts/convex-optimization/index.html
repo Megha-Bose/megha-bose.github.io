@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -21,12 +24,12 @@
 <meta name="twitter:title" content="Convex Optimization - The Landscape Where Gradient Descent Always Wins"/>
 <meta name="twitter:description" content="Helpful context:
  Convexity - When Local Minimum Means Global Minimum  Lagrange Multipliers &amp; KKT - Optimization When You Can&rsquo;t Move Freely    Here is a fact that sounds surprising at first: a large fraction of classical machine learning is convex optimization in disguise.
-Logistic regression - convex. Support vector machines - convex. Ridge regression - convex. LASSO - convex. Maximum likelihood estimation of a Gaussian mixture (with known covariances and fixed assignments) - convex."/>
+Logistic regression - convex. Support vector machines - convex. Ridge regression - convex. LASSO - convex. Maximum likelihood for exponential families such as the Gaussian - convex in the natural parameters."/>
 
     <meta property="og:title" content="Convex Optimization - The Landscape Where Gradient Descent Always Wins" />
 <meta property="og:description" content="Helpful context:
  Convexity - When Local Minimum Means Global Minimum  Lagrange Multipliers &amp; KKT - Optimization When You Can&rsquo;t Move Freely    Here is a fact that sounds surprising at first: a large fraction of classical machine learning is convex optimization in disguise.
-Logistic regression - convex. Support vector machines - convex. Ridge regression - convex. LASSO - convex. Maximum likelihood estimation of a Gaussian mixture (with known covariances and fixed assignments) - convex." />
+Logistic regression - convex. Support vector machines - convex. Ridge regression - convex. LASSO - convex. Maximum likelihood for exponential families such as the Gaussian - convex in the natural parameters." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/convex-optimization/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2020-12-11T00:00:00+00:00" />
@@ -169,7 +172,7 @@ Logistic regression - convex. Support vector machines - convex. Ridge regression
 </ul>
 <hr>
 <p>Here is a fact that sounds surprising at first: a large fraction of classical machine learning is convex optimization in disguise.</p>
-<p>Logistic regression - convex. Support vector machines - convex. Ridge regression - convex. LASSO - convex. Maximum likelihood estimation of a Gaussian mixture (with known covariances and fixed assignments) - convex. Most of probabilistic graphical model inference via variational methods - convex. Many of the most important algorithms in statistics and machine learning are, at their core, solving a convex optimization problem, even if this is not immediately apparent from the way they are described.</p>
+<p>Logistic regression - convex. Support vector machines - convex. Ridge regression - convex. LASSO - convex. Maximum likelihood for exponential families such as the Gaussian - convex in the natural parameters. (Gaussian mixtures with unknown assignments are not, which is why EM only finds local optima.) Many of the most important algorithms in statistics and machine learning are, at their core, solving a convex optimization problem, even if this is not immediately apparent from the way they are described.</p>
 <p>Neural networks are not convex. But understanding convex optimization gives you the benchmark: you know what a reliably solvable problem looks like, you know what guarantees are available, and you know what you are giving up when you step into the non-convex world.</p>
 <hr>
 <h2 id="section-1-standard-form">Section 1: Standard Form</h2>
@@ -190,7 +193,7 @@ Logistic regression - convex. Support vector machines - convex. Ridge regression
 <p><strong>Linear Programs (LP).</strong> Minimize a linear objective subject to linear inequality and equality constraints:</p>
 <p>$$\min_{x} c^T x \quad \text{subject to} \quad Ax \leq b, \quad Cx = d.$$</p>
 <p>The objective $f_0(x) = c^T x$ is linear (hence convex). The constraints $a_i^T x \leq b_i$ are linear inequality constraints. The feasible set is a <strong>polytope</strong> - the intersection of finitely many halfspaces, a convex polyhedron.</p>
-<p>The optimal solution of an LP always occurs at a vertex of the polytope (if a finite optimum exists). The Simplex method exploits this: it moves from vertex to vertex, decreasing the objective at each step, and terminates at the optimal vertex. Interior-point methods traverse the interior instead. Both run in polynomial time in theory; the simplex method is usually faster in practice.</p>
+<p>The optimal solution of an LP always occurs at a vertex of the polytope (if a finite optimum exists). The Simplex method exploits this: it moves from vertex to vertex, decreasing the objective at each step, and terminates at the optimal vertex. Interior-point methods traverse the interior instead. Interior-point methods run in polynomial time; simplex can take exponentially many steps on contrived inputs (Klee-Minty cubes) but is usually as fast or faster in practice.</p>
 <p>Linear programming is the backbone of operations research: resource allocation, transportation and network problems, production planning, diet problems, least-cost scheduling. The airline industry uses LP solvers constantly.</p>
 <p><strong>Quadratic Programs (QP).</strong> A quadratic (convex) objective, linear constraints:</p>
 <p>$$\min_{x} \frac{1}{2}x^T P x + q^T x + r \quad \text{subject to} \quad Gx \leq h, \quad Ax = b,$$</p>
@@ -226,7 +229,7 @@ Logistic regression - convex. Support vector machines - convex. Ridge regression
 <p><strong>Discomfort check.</strong> Weak duality always holds. Strong duality requires conditions. What conditions, and why?</p>
 <p>Slater&rsquo;s condition: there exists a strictly feasible point - a point $\hat{x}$ with $f_i(\hat{x}) &lt; 0$ for all $i$ and $A\hat{x} = b$ (strictly satisfying all inequality constraints, with slack). Strict feasibility means the feasible region is not degenerate (not just a single boundary point). When Slater&rsquo;s condition holds, the dual gap $p^\ast - d^\ast$ is zero.</p>
 <p>Why does strict feasibility close the gap? The intuition comes from separation theorems: at the optimum of the primal, if the only feasible point is a corner of the feasible region, the dual might not be able to &ldquo;see&rdquo; the optimum from below. Strict feasibility gives the feasible region enough interior that the dual function can accurately track the primal.</p>
-<p>For linear programs, Slater&rsquo;s condition reduces to primal feasibility (since all constraints are linear, any feasible point is strictly feasible after perturbation). Strong duality holds for any feasible LP with a finite optimum.</p>
+<p>For linear programs, no strict feasibility is needed: when the inequality constraints are affine, the refined Slater condition asks only for an ordinary feasible point. Strong duality holds for any feasible LP with a finite optimum.</p>
 </blockquote>
 <hr>
 <h2 id="section-4-why-duality-matters">Section 4: Why Duality Matters</h2>
@@ -234,7 +237,7 @@ Logistic regression - convex. Support vector machines - convex. Ridge regression
 <p><strong>The dual is sometimes easier.</strong> Consider an LP with $n = 10^6$ variables and $m = 100$ constraints. The dual LP has $m = 100$ variables and $n = 10^6$ constraints - much smaller. Solving the dual and reading off the primal solution is often faster.</p>
 <p><strong>Duality provides certificates.</strong> Suppose you find a primal-feasible point $\bar{x}$ with $f_0(\bar{x}) = p$ and a dual-feasible point $(\bar{\lambda}, \bar{\nu})$ with $g(\bar{\lambda}, \bar{\nu}) = d$, and $p - d \leq \epsilon$. This is a <strong>duality gap certificate</strong>: the primal solution is within $\epsilon$ of optimal. No trust required. The gap $p - d$ bounds the suboptimality without knowing the true $p^\ast$.</p>
 <p>This is crucial in practice. When you run an interior-point solver, it computes both a primal and dual iterate and monitors the duality gap. When the gap falls below a threshold, the solver terminates with a provably near-optimal solution.</p>
-<p><strong>The dual encodes the shadow prices.</strong> The optimal dual variables $\lambda_i^\ast$ are the Lagrange multipliers at the primal optimum. As discussed in the previous post, $\lambda_i^\ast = -\partial p^\ast / \partial c_i$ (the derivative of the optimal value with respect to the constraint level). The dual solution tells you the marginal value of relaxing each constraint - the shadow prices. This is essential for sensitivity analysis: &ldquo;if I increase my budget by $\delta$, how much does my optimal solution improve?&rdquo;</p>
+<p><strong>The dual encodes the shadow prices.</strong> The optimal dual variables $\lambda_i^\ast$ are the Lagrange multipliers at the primal optimum. As discussed in the previous post, if constraint $i$ is loosened to $f_i(x) \leq u_i$, then $\partial p^\ast / \partial u_i = -\lambda_i^\ast$ at $u = 0$ (when $p^\ast$ is differentiable there). The dual solution tells you the marginal value of relaxing each constraint - the shadow prices. This is essential for sensitivity analysis: &ldquo;if I increase my budget by $\delta$, how much does my optimal solution improve?&rdquo;</p>
 <hr>
 <h2 id="section-5-subgradients">Section 5: Subgradients</h2>
 <p>All of the theory so far has assumed smooth objectives. But many important convex functions are not differentiable.</p>
@@ -286,18 +289,19 @@ For $v = 0$: $x = 0$.</p>
 <p>This is <strong>soft thresholding</strong>. Values with magnitude less than $\eta\lambda$ are set to exactly zero. Values with magnitude larger than $\eta\lambda$ are moved toward zero by exactly $\eta\lambda$. For a vector $v \in \mathbb{R}^n$, soft thresholding applies coordinate-wise.</p>
 <p>The LASSO problem is:</p>
 <p>$$\min_w \frac{1}{2}\|y - Xw\|^2 + \lambda\|w\|_1.$$</p>
-<p>This is $h(w) = f(w) + g(w)$ with $f(w) = \frac{1}{2}\|y-Xw\|^2$ (smooth, strongly convex) and $g(w) = \lambda\|w\|_1$ (non-smooth). Proximal gradient gives:</p>
+<p>This is $h(w) = f(w) + g(w)$ with $f(w) = \frac{1}{2}\|y-Xw\|^2$ (smooth and convex; strongly convex only when $X$ has full column rank, which fails whenever there are more features than samples) and $g(w) = \lambda\|w\|_1$ (non-smooth). Proximal gradient gives:</p>
 <ol>
 <li>Gradient step on $f$: $v = w - \eta X^T(Xw - y)$.</li>
 <li>Soft threshold: $w_{\text{new}} = \text{sign}(v) \cdot \max(|v| - \eta\lambda, 0)$ (coordinate-wise).</li>
 </ol>
 <p>Repeat. This is the <strong>iterative shrinkage thresholding algorithm (ISTA)</strong>, the canonical algorithm for LASSO. Each iteration is $O(mn)$ for an $m \times n$ design matrix $X$, and convergence is $O(1/t)$ in objective error.</p>
+<div class="sf" data-sf="player" data-src="/data/convex-optimization/ista.json"></div>
 <hr>
 <h2 id="section-8-why-l1-promotes-sparsity">Section 8: Why L1 Promotes Sparsity</h2>
 <p>L1 and L2 regularization are both convex. Both shrink coefficients toward zero. But the L1 penalty produces exact zeros (sparse solutions) while L2 does not. Understanding why requires looking at the geometry.</p>
 <p><strong>The constraint form.</strong> The regularized problem $\min_w \ell(w) + \lambda R(w)$ is equivalent to $\min_w \ell(w)$ subject to $R(w) \leq t$ (for appropriate $t$ depending on $\lambda$). The regularizer acts as a constraint on the norm of $w$.</p>
 <p>For L2: the feasible set $\{w : \|w\|^2 \leq t\}$ is a ball. Level curves of a generic loss function $\ell$ are smooth ellipsoids. The point where the loss is minimized on the ball boundary is generically a smooth point on the sphere, not on any coordinate axis. The optimal $w$ has all nonzero components.</p>
-<p>For L1: the feasible set $\{w : \|w\|_1 \leq t\}$ is a diamond (in 2D) or a cross-polytope (in higher dimensions). This set has corners on the coordinate axes - points like $(t, 0, \ldots, 0)$ and permutations. When you minimize a generic smooth loss on this set, the minimum generically occurs at a corner, because the loss gradient can be &ldquo;parallel&rdquo; to the flat faces of the diamond (which forces the minimum to the adjacent corner). Corners have many coordinates equal to zero. The solution is sparse.</p>
+<p>For L1: the feasible set $\{w : \|w\|_1 \leq t\}$ is a diamond (in 2D) or a cross-polytope (in higher dimensions). This set has corners on the coordinate axes - points like $(t, 0, \ldots, 0)$ and permutations. When you minimize a smooth loss on this set, the minimum lands exactly on a corner for a whole range of loss positions, not just by coincidence: every unconstrained minimum lying in the wedge &lsquo;behind&rsquo; a corner gets pushed to that corner. Corners have many coordinates equal to zero. The solution is sparse.</p>
 <p>Algebraically: the subdifferential of $|w_j|$ at $w_j = 0$ is the entire interval $[-1, 1]$. The optimality condition $0 \in \partial h$ allows the gradient of the loss with respect to $w_j$ to be any value in $[-\lambda, \lambda]$ while still giving $w_j^\ast = 0$. A whole range of loss gradients is compatible with exact zeros. For L2, the subdifferential at $0$ is just $\{0\}$, so only exactly zero loss gradient produces $w_j^\ast = 0$, which generically does not happen.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> If L1 produces sparse solutions, should you always prefer L1 over L2?</p>
@@ -321,8 +325,8 @@ For $v = 0$: $x = 0$.</p>
 <p>$$x_j^{\text{new}} = \underset{x_j}{\arg\min} \; h(x_1, \ldots, x_{j-1}, x_j, x_{j+1}, \ldots, x_n),$$</p>
 <p>with all other coordinates held fixed. Cycle through $j = 1, 2, \ldots, n, 1, 2, \ldots$ and repeat.</p>
 <p>For some problems, each coordinate update has a simple closed form. The LASSO coordinate update for coordinate $j$:</p>
-<p>$$w_j^{\text{new}} = \text{sign}(r_j) \cdot \max(|r_j| - \lambda, 0),$$</p>
-<p>where $r_j = y_j^T (y - X_{-j} w_{-j}) / \|x_j\|^2$ is the partial residual after removing the contribution of all other coefficients ($X_{-j}$ is $X$ without column $j$, $w_{-j}$ is $w$ without $w_j$).</p>
+<p>$$w_j^{\text{new}} = \frac{\text{sign}(\rho_j) \cdot \max(|\rho_j| - \lambda, 0)}{\|x_j\|^2},$$</p>
+<p>where $\rho_j = x_j^T (y - X_{-j} w_{-j})$ is the correlation of column $j$ with the partial residual after removing the contribution of all other coefficients ($x_j$ is column $j$ of $X$, $X_{-j}$ is $X$ without it, $w_{-j}$ is $w$ without $w_j$).</p>
 <p>Each coordinate update is $O(m)$ (one dot product). A full cycle through all $n$ coordinates is $O(mn)$ - the same cost as one iteration of ISTA, but coordinate descent often converges in far fewer cycles for sparse solutions (it exploits the structure of which coordinates are already at zero).</p>
 <p>For strictly convex differentiable objectives: coordinate descent converges to the global minimum.</p>
 <p>For separable non-smooth terms like L1: coordinate descent with soft thresholding at each step converges to the global minimum (the objective $\|y - Xw\|^2 + \lambda\|w\|_1$ is convex; the non-smooth part $\lambda\|w\|_1 = \lambda\sum_j |w_j|$ is separable).</p>
@@ -376,7 +380,7 @@ For $v = 0$: $x = 0$.</p>
 </tr>
 </tbody>
 </table>
-<p>The $O(1/t^2)$ rate of Nesterov acceleration is optimal among first-order methods for smooth convex objectives - no algorithm using only gradient information can do better. This is a lower bound result: Nesterov proved that any first-order method requires at least $\Omega(1/t^2)$ iterations on some smooth convex function.</p>
+<p>The $O(1/t^2)$ rate of Nesterov acceleration is optimal among first-order methods for smooth convex objectives - no algorithm using only gradient information can do better. This is a lower bound result: Nesterov proved that for any first-order method there is a smooth convex function on which its error after $t$ steps is still $\Omega(1/t^2)$ (for $t$ below about half the dimension).</p>
 <p>The comparison:</p>
 <ul>
 <li>To achieve error $\epsilon$ with gradient descent: $O(1/\epsilon)$ steps.</li>
