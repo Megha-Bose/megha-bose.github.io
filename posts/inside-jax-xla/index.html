@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -155,7 +158,7 @@ That is what JAX offers. And it is not magic. It is a specific set of design cho
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -169,11 +172,11 @@ That is what JAX offers. And it is not magic. It is a specific set of design cho
 <p>That is what JAX offers. And it is not magic. It is a specific set of design choices, each with real consequences you need to understand before JAX stops surprising you and starts feeling inevitable.</p>
 <h2 id="why-jax-exists">Why JAX Exists</h2>
 <p>The background starts at Google Brain around 2017 - 2018. TensorFlow 1.x required building a static computation graph before running anything - powerful for compilation but deeply painful to debug. PyTorch had just introduced dynamic (eager) execution, which made debugging natural but left performance on the table: every operation launched a separate GPU kernel, and Python overhead meant the compiler could never see the full computation.</p>
-<p>JAX, open-sourced in 2018, chose a third path. Write code in a functional NumPy-compatible style. Trace it to a computation graph automatically. Compile that graph with XLA (Accelerated Linear Algebra), a compiler originally developed for TPUs that Google also uses for GPU and CPU. The result: the ease of eager execution during development, the performance of compiled execution in production.</p>
+<p>JAX, open-sourced in 2018, chose a third path. Write code in a functional NumPy-compatible style. Trace it to a computation graph automatically. Compile that graph with XLA (Accelerated Linear Algebra), the compiler Google built for TensorFlow that targets TPUs, GPUs and CPUs. The result: the ease of eager execution during development, the performance of compiled execution in production.</p>
 <p>The key that made this possible was <strong>functional purity</strong>: no in-place mutation, no global state, no side effects. This is not a philosophical preference - it is what makes the compiler sound. If a function has no side effects, the compiler can safely reorder, fuse, or replicate its operations. If arrays are immutable, there are no aliasing hazards. The constraints are load-bearing.</p>
 <h2 id="the-tracing-model-how-jit-actually-works">The Tracing Model: How jit Actually Works</h2>
 <p>When you call <code>jax.jit(f)(x)</code>, something unusual happens. JAX doesn&rsquo;t execute <code>f</code>. It <em>traces</em> <code>f</code> by running it with abstract values - tracer objects that record shape, dtype, and the operations performed on them, but carry no concrete numbers.</p>
-<p>The trace produces a computation graph expressed in XLA&rsquo;s HLO (High Level Operations) IR - a graph of matrix multiplies, elementwise operations, reductions, and control flow. XLA compiles that HLO to machine code for your hardware target and caches the compiled binary. Subsequent calls with inputs of the same shape and dtype skip Python entirely and execute the compiled binary directly.</p>
+<p>The trace produces a <strong>jaxpr</strong>, JAX&rsquo;s own small intermediate language: a list of primitive operations - matrix multiplies, elementwise operations, reductions, and control flow. JAX lowers the jaxpr to StableHLO, the input language of XLA. XLA compiles that to machine code for your hardware target and caches the compiled binary. Subsequent calls with inputs of the same shape and dtype skip Python entirely and execute the compiled binary directly.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> jax
 <span style="color:#f92672">import</span> jax.numpy <span style="color:#66d9ef">as</span> jnp
 
@@ -193,11 +196,11 @@ out <span style="color:#f92672">=</span> softmax_jit(x)
 </code></pre></div><p>This is why JIT-compiled JAX is fast: the Python interpreter disappears, and XLA can see the entire computation and optimize it globally - fusing operations, choosing layouts, eliminating temporaries.</p>
 <h2 id="the-tracing-gotcha-python-control-flow-is-frozen">The Tracing Gotcha: Python Control Flow is Frozen</h2>
 <p>Here is the discomfort you need to sit with.</p>
-<p>When JAX traces your function, it runs Python control flow with abstract values. An <code>if</code> statement that branches on a JAX array will be evaluated at trace time - with the abstract value, not the concrete one. The result is that the branch taken at trace time is baked into the compiled binary forever.</p>
+<p>When JAX traces your function, Python control flow runs once, at trace time, on abstract values. An <code>if</code> that branches on a traced array cannot be decided - the tracer has no value - so JAX raises a <code>TracerBoolConversionError</code> instead of guessing. An <code>if</code> that branches on an ordinary Python value is decided at trace time, and the branch taken is baked into the compiled binary.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#75715e"># DANGEROUS: this gets traced once and the branch is frozen</span>
 <span style="color:#a6e22e">@jax</span><span style="color:#f92672">.</span>jit
 <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">f</span>(x):
-    <span style="color:#66d9ef">if</span> x <span style="color:#f92672">&gt;</span> <span style="color:#ae81ff">0</span>:     <span style="color:#75715e"># x is abstract at trace time; this evaluates arbitrarily</span>
+    <span style="color:#66d9ef">if</span> x <span style="color:#f92672">&gt;</span> <span style="color:#ae81ff">0</span>:     <span style="color:#75715e"># x is abstract at trace time: raises TracerBoolConversionError</span>
         <span style="color:#66d9ef">return</span> x <span style="color:#f92672">*</span> <span style="color:#ae81ff">2</span>
     <span style="color:#66d9ef">return</span> x <span style="color:#f92672">*</span> <span style="color:#f92672">-</span><span style="color:#ae81ff">1</span>
 
@@ -205,24 +208,26 @@ out <span style="color:#f92672">=</span> softmax_jit(x)
 <span style="color:#a6e22e">@jax</span><span style="color:#f92672">.</span>jit
 <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">f</span>(x):
     <span style="color:#66d9ef">return</span> jax<span style="color:#f92672">.</span>lax<span style="color:#f92672">.</span>cond(x <span style="color:#f92672">&gt;</span> <span style="color:#ae81ff">0</span>, <span style="color:#66d9ef">lambda</span> x: x <span style="color:#f92672">*</span> <span style="color:#ae81ff">2</span>, <span style="color:#66d9ef">lambda</span> x: x <span style="color:#f92672">*</span> <span style="color:#f92672">-</span><span style="color:#ae81ff">1</span>, x)
-</code></pre></div><p><code>jax.lax.cond</code>, <code>jax.lax.fori_loop</code>, <code>jax.lax.while_loop</code> - these are the JAX equivalents of Python control flow. They compile to corresponding HLO control flow operations that are evaluated at runtime, not trace time. Python <code>for</code> loops in traced functions are <em>unrolled</em> - they produce HLO for each iteration, which is fine for small loops but catastrophic for large ones.</p>
-<p>Similarly, Python-level constants are baked into the compiled binary. If you pass a flag as a Python int and it changes, JAX won&rsquo;t notice - it cached the binary for the first value. Use <code>static_argnums</code> to tell JAX to retrace when specific arguments change:</p>
+</code></pre></div><p><code>jax.lax.cond</code>, <code>jax.lax.fori_loop</code>, <code>jax.lax.while_loop</code> - these are the JAX equivalents of Python control flow. They compile to corresponding HLO control flow operations that are evaluated at runtime, not trace time. Python <code>for</code> loops in traced functions are <em>unrolled</em> - they produce a copy of the body for each iteration, which is fine for small loops but makes compile time explode for large ones.</p>
+<div class="sf" data-sf="player" data-src="/data/inside-jax-xla/trace.json"></div>
+<p>Similarly, Python values the function reads from globals or closures are baked into the compiled binary as constants: change a global later and the cached binary won&rsquo;t notice. Arguments are different - a Python bool or int passed as an argument becomes a tracer, so <code>if training:</code> on it raises the same error as above. Use <code>static_argnums</code> to make an argument part of the cache key instead, so JAX retraces when it changes:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#a6e22e">@functools</span><span style="color:#f92672">.</span>partial(jax<span style="color:#f92672">.</span>jit, static_argnums<span style="color:#f92672">=</span>(<span style="color:#ae81ff">1</span>,))
 <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">f</span>(x, training: bool):
     <span style="color:#66d9ef">if</span> training:  <span style="color:#75715e"># now safe: JAX retraces when training changes</span>
         <span style="color:#66d9ef">return</span> dropout(x)
     <span style="color:#66d9ef">return</span> x
-</code></pre></div><p>Recompilation happens when input <em>shapes</em> change. Avoid dynamic shapes in hot loops. This is a real operational concern for serving systems that process variable-length inputs.</p>
+</code></pre></div><p>Recompilation happens when input shapes or dtypes change, or when a static argument takes a new value. Avoid dynamic shapes in hot loops. This is a real operational concern for serving systems that process variable-length inputs.</p>
 <h2 id="xla-the-compiler-that-makes-it-real">XLA: The Compiler That Makes It Real</h2>
-<p>XLA is not just a wrapper around cuBLAS. It is a full optimizing compiler for linear algebra with its own IR, its own optimization passes, and its own code generation backends (CUDA, HIP, CPU, TPU).</p>
+<p>XLA is not just a wrapper around cuBLAS. It is a full optimizing compiler for linear algebra with its own IR, its own optimization passes, and its own code generation backends (NVIDIA and AMD GPUs, CPU, TPU).</p>
 <p>XLA&rsquo;s most important optimization for ML workloads is <strong>operator fusion</strong>: merging multiple elementwise operations into a single GPU kernel. Without fusion, each elementwise operation (<code>relu</code>, <code>add</code>, <code>multiply</code>) launches a separate kernel. Each kernel reads its inputs from HBM (High Bandwidth Memory), does minimal work, and writes outputs back to HBM. The compute-to-memory-bandwidth ratio is terrible.</p>
 <p>XLA fuses a sequence of elementwise operations into one kernel that reads inputs once, performs all operations in registers, and writes the final result once. For a chain of 10 elementwise ops, this reduces HBM traffic by roughly 10x. This is a significant fraction of why JAX often outperforms PyTorch eager mode on element-wise-heavy computations.</p>
+<div class="sf" data-sf="player" data-src="/data/inside-jax-xla/fusion.json"></div>
 <p>Beyond fusion, XLA performs:</p>
 <ul>
-<li><strong>Layout optimization</strong>: choosing row-major vs column-major for each array based on how it is used downstream, to minimize transpose cost.</li>
+<li><strong>Layout optimization</strong>: choosing the in-memory order of each array&rsquo;s dimensions (and, on TPU, its tiling) based on how it is used downstream, to minimize transpose cost.</li>
 <li><strong>Constant folding</strong>: evaluating expressions whose operands are all constants at compile time.</li>
 <li><strong>Common subexpression elimination</strong>: computing a shared sub-expression once rather than multiple times.</li>
-<li><strong>HBM traffic minimization</strong>: rematerialization (recomputing activations from cheaper inputs rather than storing them) for gradient checkpointing.</li>
+<li><strong>Rematerialization</strong>: recomputing values instead of keeping them in HBM when memory is tight. You can request the same trade explicitly for activations with <code>jax.checkpoint</code> (gradient checkpointing).</li>
 </ul>
 <p>The trade-off: XLA compilation is slow. A model with many distinct input shapes can trigger minutes of compilation on first run. Production systems warm up JAX models extensively before serving traffic.</p>
 <h2 id="jaxgrad-automatic-differentiation-through-function-composition">jax.grad: Automatic Differentiation Through Function Composition</h2>
@@ -253,7 +258,7 @@ w <span style="color:#f92672">=</span> jnp<span style="color:#f92672">.</span>on
 X <span style="color:#f92672">=</span> jnp<span style="color:#f92672">.</span>ones((<span style="color:#ae81ff">32</span>, <span style="color:#ae81ff">10</span>))  <span style="color:#75715e"># 32 examples</span>
 Y <span style="color:#f92672">=</span> jnp<span style="color:#f92672">.</span>ones(<span style="color:#ae81ff">32</span>)
 losses <span style="color:#f92672">=</span> batched_loss(w, X, Y)  <span style="color:#75715e"># shape (32,)</span>
-</code></pre></div><p>The canonical use case in research is per-example gradients - the gradient of the loss for each individual training example, needed for privacy-preserving methods like differential privacy. In PyTorch, per-example gradients require running backprop once per example or hacky vmap-like tricks. In JAX:</p>
+</code></pre></div><p>The canonical use case in research is per-example gradients - the gradient of the loss for each individual training example, needed for privacy-preserving methods like differential privacy. In PyTorch this used to require running backprop once per example or library-specific tricks; <code>torch.func</code> now offers <code>vmap</code> and <code>grad</code> modeled on JAX&rsquo;s. In JAX:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python">per_example_grads <span style="color:#f92672">=</span> jax<span style="color:#f92672">.</span>vmap(jax<span style="color:#f92672">.</span>grad(loss_fn), in_axes<span style="color:#f92672">=</span>(<span style="color:#66d9ef">None</span>, <span style="color:#ae81ff">0</span>, <span style="color:#ae81ff">0</span>))
 </code></pre></div><p>This composes two transformations - <code>vmap</code> and <code>grad</code> - and JAX handles the algebra. The result is a function that computes all per-example gradients in a single vectorized pass with no Python loops.</p>
 <h2 id="jaxpmap-spmd-across-devices">jax.pmap: SPMD Across Devices</h2>
@@ -267,9 +272,9 @@ losses <span style="color:#f92672">=</span> batched_loss(w, X, Y)  <span style="
     grads <span style="color:#f92672">=</span> pmean(grads, axis_name<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;devices&#34;</span>)  <span style="color:#75715e"># AllReduce across devices</span>
     params <span style="color:#f92672">=</span> update(params, grads)
     <span style="color:#66d9ef">return</span> params, loss
-</code></pre></div><p><code>pmean</code> compiles to a collective AllReduce - NCCL on GPU, ICI on TPU. After AllReduce, every device holds the same averaged gradient and applies the same update, maintaining exact synchrony. This is synchronous data parallelism, equivalent to training on a batch that is the sum of all device batches.</p>
-<p>For model parallelism (sharding model parameters across devices rather than data), JAX provides <code>jax.experimental.maps</code> and, more recently, <code>jax.sharding</code> and <code>jax.lax.with_sharding_constraint</code>. These allow you to annotate which axes of an array are sharded across which devices, and XLA inserts the necessary communication automatically.</p>
-<p>This is how Google trains Gemini: JAX + <code>pmap</code>/<code>jax.distributed</code> across thousands of TPUs. The functional purity that constrains individual programs becomes a massive advantage at scale - there is no shared mutable state between devices, which makes the communication pattern explicit and analyzable.</p>
+</code></pre></div><p><code>pmean</code> compiles to a collective AllReduce - through NCCL on GPU, over the inter-chip interconnect (ICI) on TPU. After AllReduce, every device holds the same averaged gradient and applies the same update, maintaining exact synchrony. This is synchronous data parallelism, equivalent to training on one batch made of all the device batches together.</p>
+<p><code>pmap</code> is now legacy. The current approach is to <code>jit</code> a function over arrays placed with <code>jax.sharding</code> (a device <code>Mesh</code> plus a <code>NamedSharding</code> per array, with <code>jax.lax.with_sharding_constraint</code> for intermediates), or to write per-device code with <code>shard_map</code>. You annotate which axes of an array are split across which devices, and XLA&rsquo;s sharding pass (GSPMD) inserts the necessary communication automatically. The same mechanism covers data parallelism and model parallelism (sharding the parameters themselves).</p>
+<p>This is how Google trains Gemini: JAX with XLA&rsquo;s sharding, on the Pathways runtime, across thousands of TPUs. The functional purity that constrains individual programs becomes a massive advantage at scale - there is no shared mutable state between devices, which makes the communication pattern explicit and analyzable.</p>
 <h2 id="pytrees-operating-on-nested-structures">Pytrees: Operating on Nested Structures</h2>
 <p>JAX transformations operate on <strong>pytrees</strong>: arbitrary nested Python containers (lists, tuples, dicts) of JAX arrays. This is what makes it natural to represent model parameters as nested dicts.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python">params <span style="color:#f92672">=</span> {
@@ -292,30 +297,30 @@ key, subkey <span style="color:#f92672">=</span> jax<span style="color:#f92672">
 x <span style="color:#f92672">=</span> jax<span style="color:#f92672">.</span>random<span style="color:#f92672">.</span>normal(subkey, shape<span style="color:#f92672">=</span>(<span style="color:#ae81ff">100</span>,))
 </code></pre></div><p>Splitting a key produces two keys that are independent and fully deterministic given the parent. JAX code is exactly reproducible: run the same key on the same hardware and you get the same random numbers, regardless of parallelism. This is operationally important for debugging distributed training.</p>
 <h2 id="jax-vs-pytorch-20-tracing-vs-graph-capture">JAX vs PyTorch 2.0: Tracing vs Graph Capture</h2>
-<p>PyTorch 2.0 introduced <code>torch.compile</code>, which uses a different approach to similar ends. Rather than tracing through abstract values (JAX&rsquo;s method), Dynamo <em>captures</em> the Python bytecode executed during a real forward pass and converts it into a graph IR, then optimizes that IR with Inductor (a compiler targeting CUDA and CPU).</p>
+<p>PyTorch 2.0 introduced <code>torch.compile</code>, which uses a different approach to similar ends. Rather than requiring the whole function to be traceable (JAX&rsquo;s method), its frontend, Dynamo, hooks into CPython&rsquo;s frame evaluation, symbolically analyzes the Python bytecode as it is about to run, and extracts the PyTorch operations into FX graphs. Inductor then compiles those graphs (to Triton kernels on GPU and C++ on CPU).</p>
 <p>The difference matters in practice:</p>
 <ul>
 <li><strong>JAX JIT</strong> is strict: you must write JAX-compatible functional code. Python control flow that depends on array values must use <code>jax.lax</code> primitives. The constraint is tight.</li>
-<li><strong>torch.compile</strong> is lenient: it tries to handle arbitrary PyTorch code, falling back to eager execution when it can&rsquo;t compile. The constraint is loose, which makes adoption easier but optimization less aggressive.</li>
+<li><strong>torch.compile</strong> is lenient: it tries to handle arbitrary PyTorch code, inserting a &ldquo;graph break&rdquo; and running that part in ordinary Python when it can&rsquo;t capture it. The constraint is loose, which makes adoption easier but optimization less aggressive.</li>
 </ul>
 <p>For research code that changes daily, <code>torch.compile</code> is lower friction. For production workloads with stable computation graphs, JAX&rsquo;s aggressive compilation (especially on TPU) tends to win. Google uses JAX for Gemini training. OpenAI uses PyTorch. Both are correct choices for their respective contexts.</p>
 <h2 id="the-flaxoptax-ecosystem">The Flax/Optax Ecosystem</h2>
 <p>JAX itself has no built-in neural network library. The ecosystem provides:</p>
 <ul>
-<li><strong>Flax</strong>: neural network modules as pytree-structured parameter dictionaries. The convention: modules define <code>init</code> (returns initial parameters) and <code>apply</code> (runs the forward pass given parameters, stateless). No <code>model.train()</code> / <code>model.eval()</code> - state is explicit.</li>
-<li><strong>Optax</strong>: a library of gradient transformations. An optimizer is a pure function <code>(params, grads) → updates</code>, composable with gradient clipping, weight decay, learning rate schedules.</li>
+<li><strong>Flax</strong>: the most widely used neural network library. Its original Linen API keeps parameters outside the module: <code>init</code> returns a pytree of parameters and <code>apply</code> runs the forward pass given them, statelessly. Its newer NNX API, now the recommended one, uses ordinary Python objects that hold their own state, closer to PyTorch modules.</li>
+<li><strong>Optax</strong>: a library of gradient transformations. An optimizer is a pair of pure functions - <code>init(params)</code> returns optimizer state, <code>update(grads, state, params)</code> returns <code>(updates, new_state)</code> - composable with gradient clipping, weight decay, learning rate schedules.</li>
 <li><strong>Equinox</strong>: an alternative to Flax that uses Python dataclasses for module definitions, feeling more like PyTorch.</li>
 </ul>
 <p>The composability is elegant but the learning curve is real. Newcomers expecting <code>model.forward()</code> and <code>optimizer.step()</code> will find JAX&rsquo;s explicit state management jarring. It becomes natural after a week, but that week is genuinely hard.</p>
 <h2 id="critique-what-jax-gets-wrong">Critique: What JAX Gets Wrong</h2>
 <p>JAX&rsquo;s functional purity is a double-edged sword. The constraint that makes XLA optimization safe also makes debugging painful. When your JIT-compiled function fails, you get an XLA error - sometimes a reasonable one, sometimes a cryptic HLO shape mismatch with no reference to your original Python code. The mental model of &ldquo;trace once, compile, run&rdquo; means errors manifest at trace time or at runtime, and mapping them back to source lines requires experience.</p>
 <p>Debugging strategies: remove <code>jax.jit</code> to run eagerly (errors surface in Python with normal tracebacks), use <code>jax.debug.print</code> (which works inside JIT by emitting a debug callback), and <code>jax.debug.breakpoint()</code> (experimental but useful).</p>
-<p>The ecosystem is also genuinely more fragmented than PyTorch. Flax, Haiku, Equinox, and NNX coexist without a clear winner. Optax is well-regarded but has a different API than PyTorch optimizers. Libraries like Hugging Face Transformers have JAX/Flax ports but they lag the PyTorch versions. If you want to fine-tune a Llama model in JAX today, you will find far fewer tutorials and community support than the PyTorch equivalent.</p>
+<p>The ecosystem is also genuinely more fragmented than PyTorch. Flax (Linen and NNX), Equinox, and DeepMind&rsquo;s Haiku (now in maintenance mode) have all had real followings. Optax is well-regarded but has a different API than PyTorch optimizers. Libraries like Hugging Face Transformers have JAX/Flax ports but they lag the PyTorch versions. If you want to fine-tune a Llama model in JAX today, you will find far fewer tutorials and community support than the PyTorch equivalent.</p>
 <p>Finally: JAX on GPU outside of Google infrastructure is good but not seamless. XLA&rsquo;s GPU backend targets NVIDIA well but the tooling for debugging GPU kernels (nsight, rocprof) is less integrated with XLA than with PyTorch/CUDA. AMD GPU support exists but is less mature.</p>
 <h2 id="future-differentiable-programming-and-iree">Future: Differentiable Programming and IREE</h2>
 <p>JAX&rsquo;s core contribution is not just a faster NumPy. It is a demonstration that <strong>differentiable programming</strong> - the idea that any computation can be differentiated through if it is written in a functional style - is practically useful and not prohibitively complex.</p>
 <p>The principles JAX embodies - composable transformations, functional purity, compilation through tracing - are spreading. Julia&rsquo;s Enzyme.jl brings similar ideas to Julia. Swift for TensorFlow experimented with language-level differentiation. Tinygrad and Micrograd are minimal implementations of the same idea for learning.</p>
-<p>IREE (Intermediate Representation Execution Environment) is an open-source effort to provide a portable alternative to XLA&rsquo;s compilation stack, targeting a wider range of hardware including edge devices. JAX can emit to IREE in addition to XLA, which may eventually allow JAX-style programming to reach hardware targets (mobile, embedded, FPGA) that XLA doesn&rsquo;t support well.</p>
+<p>IREE (Intermediate Representation Execution Environment) is an open-source MLIR-based compiler and runtime, targeting a wider range of hardware including mobile and edge devices. It can compile the StableHLO that JAX emits, which may eventually allow JAX-style programming to reach hardware targets (mobile, embedded, FPGA) that XLA doesn&rsquo;t support well.</p>
 <h2 id="summary">Summary</h2>
 <table>
 <thead>
@@ -347,9 +352,9 @@ x <span style="color:#f92672">=</span> jax<span style="color:#f92672">.</span>ra
 </tr>
 <tr>
 <td><code>jax.pmap</code></td>
-<td>SPMD multi-device</td>
+<td>SPMD multi-device (legacy)</td>
 <td><code>jit</code>, <code>grad</code></td>
-<td>Requires data replicated on all devices</td>
+<td>Leading axis must equal the device count</td>
 </tr>
 </tbody>
 </table>
@@ -385,7 +390,7 @@ x <span style="color:#f92672">=</span> jax<span style="color:#f92672">.</span>ra
 <tr>
 <td>TPU support</td>
 <td>Native (Google)</td>
-<td>Limited</td>
+<td>Via PyTorch/XLA</td>
 </tr>
 <tr>
 <td>Debugging experience</td>
