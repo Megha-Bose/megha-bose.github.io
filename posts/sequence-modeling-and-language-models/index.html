@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -179,7 +182,7 @@ Your brain fills in &ldquo;mat&rdquo; (or &ldquo;floor&rdquo; or &ldquo;sofa&rdq
 <p>For a sequence $w_1, w_2, \ldots, w_n$, the model assigns a probability:</p>
 <p>$$P(w_1, w_2, \ldots, w_n).$$</p>
 <p>This joint distribution over all possible sequences captures everything about the language: which sentences are grammatical, which are plausible, which are bizarre.</p>
-<p>But estimating this joint distribution directly is hopeless. For a vocabulary of $V = 50{,}000$ words and sequences of length $n = 20$, the number of possible sequences is $50000^{20}$ - a number with 91 digits. You cannot have seen most of them.</p>
+<p>But estimating this joint distribution directly is hopeless. For a vocabulary of $V = 50{,}000$ words and sequences of length $n = 20$, the number of possible sequences is $50000^{20}$ - a number with 94 digits. You cannot have seen most of them.</p>
 <p>The key is the <strong>chain rule of probability</strong>. Any joint distribution factors as:</p>
 <p>$$P(w_1, \ldots, w_n) = P(w_1) \cdot P(w_2 \mid w_1) \cdot P(w_3 \mid w_1, w_2) \cdots P(w_n \mid w_1, \ldots, w_{n-1}).$$</p>
 <p>Every language model uses this factorization. The job reduces to estimating the conditional distribution $P(w_t \mid w_1, \ldots, w_{t-1})$ - the probability of the next word given all previous context. Estimate this well and you have a language model.</p>
@@ -197,17 +200,19 @@ Your brain fills in &ldquo;mat&rdquo; (or &ldquo;floor&rdquo; or &ldquo;sofa&rdq
 <p>$$P(w_t \mid w_{t-2}, w_{t-1}) \approx \frac{C(w_{t-2}, w_{t-1}, w_t)}{C(w_{t-2}, w_{t-1})}.$$</p>
 <p>Longer n-grams capture more context and produce better estimates - but they face a hard wall.</p>
 <h3 id="the-problems-with-n-grams">The Problems With N-grams</h3>
-<p><strong>Data sparsity.</strong> In a vocabulary of $V = 50{,}000$ words, there are $V^3 = 1.25 \times 10^{14}$ possible trigrams. A training corpus of a billion words has seen at most a billion of them - fewer than $0.000001\%$. Most trigrams you will encounter at test time have count zero in training. The model assigns them probability zero, which is clearly wrong.</p>
-<p>Smoothing techniques (Laplace smoothing, Kneser-Ney) redistribute probability mass to unseen n-grams, but they are workarounds, not solutions.</p>
+<p><strong>Data sparsity.</strong> In a vocabulary of $V = 50{,}000$ words, there are $V^3 = 1.25 \times 10^{14}$ possible trigrams. A training corpus of a billion words has seen at most a billion of them - less than $0.001\%$. Most trigrams you will encounter at test time have count zero in training. The model assigns them probability zero, which is clearly wrong.</p>
+<p>Smoothing techniques (Laplace smoothing, Kneser-Ney) redistribute probability mass to unseen n-grams. Good smoothing helps a great deal - Kneser-Ney was the backbone of speech recognition for two decades - but it cannot invent knowledge about contexts the model has never seen.</p>
+<div class="sf" data-sf="player" data-src="/data/sequence-modeling-and-language-models/perplexity.json"></div>
 <p><strong>Fixed and short context window.</strong> A trigram model uses the last two words - and that is all it will ever use. &ldquo;The bank by the river refused to grant a loan because it was ___.&rdquo; To fill the blank correctly (&ldquo;broke&rdquo; referring to a person, &ldquo;dry&rdquo; referring to the river, or &ldquo;too small&rdquo; referring to the bank), you need context from far earlier in the sentence. A trigram model sees only &ldquo;because it was&rdquo; and produces gibberish.</p>
 <p>N-gram models hit a ceiling. The ceiling is low.</p>
+<div class="sf" data-sf="player" data-src="/data/sequence-modeling-and-language-models/samples.json"></div>
 <hr>
 <h2 id="perplexity-the-standard-evaluation-metric">Perplexity: The Standard Evaluation Metric</h2>
 <p>How do you measure whether one language model is better than another? You need a test corpus the model hasn&rsquo;t seen, and you ask: how surprised was the model by this text?</p>
 <p><strong>Perplexity</strong> quantifies this surprise:</p>
 <p>$$\text{PP}(W) = \exp\left(-\frac{1}{N} \sum_{t=1}^{N} \log P(w_t \mid w_1, \ldots, w_{t-1})\right).$$</p>
 <p>The inner quantity $-\frac{1}{N} \sum \log P$ is the average negative log-likelihood per token - a measure of how many bits (or nats, depending on the log base) of information the model needed to represent each token. Perplexity exponentiates this to get back to the original probability scale.</p>
-<p>The intuition: a model with perplexity 100 is &ldquo;as confused as if it were choosing uniformly from 100 options at each step.&rdquo; A random model over a 50,000-word vocabulary has perplexity 50,000. A trigram model might achieve perplexity around 100 - 300 on standard corpora. Good modern language models achieve perplexity in the single digits on the same corpora.</p>
+<p>The intuition: a model with perplexity 100 is &ldquo;as confused as if it were choosing uniformly from 100 options at each step.&rdquo; A random model over a 50,000-word vocabulary has perplexity 50,000. On the Penn Treebank benchmark, a well-smoothed 5-gram model scores about 140; GPT-3 scored about 20 without any training on that dataset. Comparisons are only meaningful with the same test text and the same tokenization, since a model that splits text into more, smaller tokens has an easier per-token task.</p>
 <p>Lower is always better. Perplexity of 1 would mean the model predicted every word with certainty - it knows the text perfectly.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> Perplexity is measured on held-out test text, so a model cannot cheat by memorizing the training corpus. But the test corpus still has to be drawn from the same distribution as training. Perplexity on a different domain (say, training on Wikipedia, testing on medical notes) will look worse - not because the model is bad, but because it&rsquo;s out of distribution. Always match the evaluation corpus to the deployment domain.</p>
