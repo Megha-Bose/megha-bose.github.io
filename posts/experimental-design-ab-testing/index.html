@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -167,13 +170,13 @@
 </ul>
 <hr>
 <p>You work at a tech company. Your team changes the signup button from blue to green. You run an experiment for two weeks. Sign-ups increase by 2%. The p-value is 0.03. You ship the change. Three months later, sign-ups have returned to baseline - and you still have a green button.</p>
-<p>What happened? Maybe the effect was never real: you were the unlucky 3% who get a false positive. Maybe it was real but temporary: users noticed something new and interacted with it, a phenomenon called the novelty effect. Maybe you ran the experiment during an unusual period - a marketing campaign was running, traffic mix shifted, a competitor went down. Maybe you checked the results daily and stopped when you crossed the threshold, inflating your false positive rate well above 5%.</p>
+<p>What happened? Maybe the effect was never real: even when a change does nothing, about 1 test in 20 clears $p &lt; 0.05$ by chance. (The $p = 0.03$ does not mean a 3% chance the result is a fluke; it is the chance of data this extreme if there were no effect.) Maybe it was real but temporary: users noticed something new and interacted with it, a phenomenon called the novelty effect. Maybe you ran the experiment during an unusual period - a marketing campaign was running, traffic mix shifted, a competitor went down. Maybe you checked the results daily and stopped when you crossed the threshold, inflating your false positive rate well above 5%.</p>
 <p>Any of these. All of these. Naive A/B testing fails in practice more often than practitioners admit - not because the statistics are hard, but because the assumptions are routinely violated without anyone noticing. Experimental design is the discipline of running experiments whose results you can actually trust.</p>
 <hr>
 <h2 id="what-a-controlled-experiment-actually-does">What a Controlled Experiment Actually Does</h2>
 <p>A randomized controlled experiment has one defining property: <strong>treatment assignment is independent of everything else about the unit being assigned</strong>.</p>
 <p>When you randomly assign users to see the blue button or the green button, the two groups are - in expectation - identical on every dimension: age, location, browsing history, income, day of week they signed up, how tired they were, everything. You did not measure any of these things. You did not need to. Randomization handles them all at once.</p>
-<p>This is the miracle of randomization, and it is why experiments are the foundation of causal inference. The observed difference in outcomes between the two groups can only be caused by the treatment, because the groups are otherwise identical in expectation. You do not need to control for confounders. You do not need to worry about which variables you forgot to measure. Randomization buys you all of this.</p>
+<p>This is the miracle of randomization, and it is why experiments are the foundation of causal inference. The observed difference in outcomes between the two groups can only be caused by the treatment or by chance, because the groups are otherwise identical in expectation - and the statistics exist to measure how big a difference chance alone tends to produce. You do not need to control for confounders. You do not need to worry about which variables you forgot to measure. Randomization buys you all of this.</p>
 <p>The experimental estimate of the treatment effect is therefore:</p>
 <p>$$\hat{\tau} = \bar{Y}_{\text{treatment}} - \bar{Y}_{\text{control}},$$</p>
 <p>and under the null hypothesis of no effect, this follows a known distribution - the basis for the p-value.</p>
@@ -185,7 +188,7 @@
 <p>A critical principle: <strong>the unit of randomization should match the unit of analysis</strong>. If you randomize by user but analyze by session, sessions from the same user are correlated - your statistical test assumes independence, which is violated. You will underestimate variance and overstate significance.</p>
 <p>If the treatment is something a user experiences repeatedly (like a UI change), randomize by user. If users only have one relevant interaction (like a one-time signup flow), session randomization may work.</p>
 <h3 id="randomization-mechanism">Randomization Mechanism</h3>
-<p>The simplest mechanism: hash the user ID modulo 2. Users with even hashes go to control; odd hashes go to treatment. This is deterministic (the same user always gets the same assignment), reproducible, and avoids the problem of users switching groups between sessions.</p>
+<p>The simplest mechanism: hash the user ID modulo 2. Users with even hashes go to control; odd hashes go to treatment. This is deterministic (the same user always gets the same assignment), reproducible, and avoids the problem of users switching groups between sessions. In practice the hash includes an experiment-specific salt; otherwise the same users would land in treatment for every experiment, and experiments would be correlated with each other.</p>
 <p>More sophisticated designs use <strong>stratified randomization</strong>: ensure that the treatment and control groups are balanced on key covariates (age group, country, device type) by randomizing separately within each stratum. This reduces variance in the estimator and protects against unlucky randomizations where one group happens to be systematically different.</p>
 <h3 id="metrics">Metrics</h3>
 <p>Specify your <strong>primary metric</strong> before running the experiment. This is the one metric whose movement decides whether you ship. Common choices: sign-up rate, 7-day retention, revenue per user.</p>
@@ -204,6 +207,7 @@
 <li>$\delta$ is the <strong>minimum detectable effect (MDE)</strong>: the smallest true effect you care about detecting.</li>
 </ul>
 <p>The key insight is the $\delta^2$ in the denominator. Detecting an effect half as large requires <strong>four times the sample size</strong>. Detecting a 0.5% improvement in sign-up rate instead of a 2% improvement requires 16 times more data. Experiments to detect tiny effects on large platforms require months of data.</p>
+<div class="sf" data-sf="player" data-src="/data/experimental-design-ab-testing/power.json"></div>
 <p><strong>Power analysis</strong> makes this concrete. Before running your experiment:</p>
 <ol>
 <li>Estimate $\sigma^2$ from historical baseline data.</li>
@@ -216,13 +220,14 @@
 <h2 id="the-peeking-problem">The Peeking Problem</h2>
 <p>Here is a trap that catches even experienced experimenters.</p>
 <p>Your experiment is running. You check the dashboard daily. On day 8, the p-value crosses 0.05. You stop the experiment and declare a winner.</p>
-<p>The problem: you were running 14 planned tests (one per day). Even if the null hypothesis is true - no real effect - the probability of <em>ever</em> seeing $p &lt; 0.05$ over 14 daily checks is not 5%. It is much higher, perhaps 25-40%, depending on the stopping rule.</p>
+<p>The problem: you were running 14 planned tests (one per day). Even if the null hypothesis is true - no real effect - the probability of <em>ever</em> seeing $p &lt; 0.05$ over 14 daily checks is not 5%. Simulation puts it at about 22%, and it keeps growing with more frequent looks: with continuous monitoring and no limit on duration, a null experiment eventually crosses the line with probability 1.</p>
+<div class="sf" data-sf="player" data-src="/data/experimental-design-ab-testing/peeking.json"></div>
 <p>This is called <strong>optional stopping</strong> or the <strong>peeking problem</strong>. By stopping when you like based on the current p-value, you are effectively running multiple tests without correcting for it. Your false positive rate is far above the nominal $\alpha$.</p>
 <p>The correct approach: pre-specify the sample size. Collect it. Look once.</p>
 <p>If you need to monitor experiments in real time (business pressures are real), use <strong>sequential testing</strong> methods that are designed for continuous monitoring:</p>
 <ul>
 <li><strong>Alpha spending functions</strong> (Lan-DeMets): allocate your total $\alpha$ budget across planned interim analyses. Each interim test uses less than $\alpha$; the final test uses whatever remains. The overall false positive rate is controlled.</li>
-<li><strong>Always-valid inference</strong>: methods based on the <strong>sequential probability ratio test (SPRT)</strong> or <strong>e-values</strong> that provide valid inference at any stopping time. Used by companies like Netflix and Spotify.</li>
+<li><strong>Always-valid inference</strong>: methods based on the <strong>sequential probability ratio test (SPRT)</strong> or <strong>e-values</strong> that provide valid inference at any stopping time. Optimizely, Netflix and Spotify, among others, have published the sequential methods they use.</li>
 </ul>
 <p>These methods are more complex but allow you to stop early <em>and</em> maintain your false positive rate.</p>
 <hr>
@@ -254,7 +259,7 @@
 <hr>
 <h2 id="common-pitfalls">Common Pitfalls</h2>
 <p><strong>Novelty effects.</strong> Users behave differently toward new things simply because they are new. A new UI might increase engagement for two weeks, then return to baseline as users habituate. Experiments that run for only a week capture novelty, not the long-run effect. Run experiments long enough for the novelty to wear off.</p>
-<p><strong>Simpson&rsquo;s paradox.</strong> The aggregate data says one thing; the stratified data says the opposite. Example: overall sign-up rate increases in your experiment. But when you break down by device type, it decreases for both mobile users and desktop users. The aggregate increase is driven by a shift in traffic mix - the experiment happened to run during a period with unusually high desktop traffic (which has higher base conversion), not because the treatment worked.</p>
+<p><strong>Simpson&rsquo;s paradox.</strong> The aggregate data says one thing; the stratified data says the opposite. Example: overall sign-up rate increases in your experiment. But when you break down by device type, it decreases for both mobile users and desktop users. With clean randomization the device mix is the same in both arms, so this cannot happen by itself; it needs the mix to differ between arms. A common cause is a ramp-up: the treatment share went from 5% to 50% partway through, so treatment users are concentrated in later days, and if desktop traffic (with higher base conversion) also rose later, treatment ends up with more desktop users. Analyze each allocation period separately, or weight them correctly.</p>
 <p>Always check for Simpson&rsquo;s paradox by stratifying on major covariates. If the direction of effect flips in subgroups, your aggregate estimate is suspect.</p>
 <p><strong>Leakage.</strong> Users assigned to control see elements of the treatment (e.g., they interact with a treated user&rsquo;s behavior). The control group is no longer a clean counterfactual.</p>
 <p><strong>Survivorship bias.</strong> You measure only users who are still active at the end of the experiment. Users who churned are excluded. If the treatment affects churn, your metric is measured on a biased sample.</p>
