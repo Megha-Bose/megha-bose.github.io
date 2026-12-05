@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -20,11 +23,11 @@
 
 <meta name="twitter:title" content="Functions &amp; Scope - Reusable Code and Where Variables Live"/>
 <meta name="twitter:description" content="Helpful context:
- Python From Scratch - The Language That Reads Like English    In the early days of programming - the late 1940s and 1950s - there were no functions. Programmers wrote code as a flat sequence of instructions. If you needed to sort something in two different places, you wrote the sorting code in two different places. If there was a bug in that sorting code, you fixed it in two different places - unless you forgot one, which you often did."/>
+ Python From Scratch - The Language That Reads Like English    Imagine programming without functions: code as one flat sequence of instructions. If you needed to sort something in two different places, you would write the sorting code in two different places. If there was a bug in that sorting code, you fixed it in two different places - unless you forgot one, which you often did."/>
 
     <meta property="og:title" content="Functions &amp; Scope - Reusable Code and Where Variables Live" />
 <meta property="og:description" content="Helpful context:
- Python From Scratch - The Language That Reads Like English    In the early days of programming - the late 1940s and 1950s - there were no functions. Programmers wrote code as a flat sequence of instructions. If you needed to sort something in two different places, you wrote the sorting code in two different places. If there was a bug in that sorting code, you fixed it in two different places - unless you forgot one, which you often did." />
+ Python From Scratch - The Language That Reads Like English    Imagine programming without functions: code as one flat sequence of instructions. If you needed to sort something in two different places, you would write the sorting code in two different places. If there was a bug in that sorting code, you fixed it in two different places - unless you forgot one, which you often did." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://megha-bose.github.io/posts/functions-scope-reusable-code/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
 <meta property="article:published_time" content="2024-09-15T00:00:00+00:00" />
@@ -153,7 +156,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -164,9 +167,9 @@
 </li>
 </ul>
 <hr>
-<p>In the early days of programming - the late 1940s and 1950s - there were no functions. Programmers wrote code as a flat sequence of instructions. If you needed to sort something in two different places, you wrote the sorting code in two different places. If there was a bug in that sorting code, you fixed it in two different places - unless you forgot one, which you often did.</p>
+<p>Imagine programming without functions: code as one flat sequence of instructions. If you needed to sort something in two different places, you would write the sorting code in two different places. If there was a bug in that sorting code, you fixed it in two different places - unless you forgot one, which you often did.</p>
 <p>This is called <strong>code duplication</strong>, and it was recognized almost immediately as the original sin of software. Every duplicated block of code is a future maintenance problem waiting to happen. The more copies of logic you have, the more places a bug can hide, the more places you need to update when requirements change.</p>
-<p>Functions were invented as the solution. Not just a syntax feature - a philosophical commitment: <em>name a computation once, invoke it anywhere</em>.</p>
+<p>The fix came almost immediately. In 1949, on Cambridge&rsquo;s EDSAC, David Wheeler devised a way to jump into a shared block of code and come back - the subroutine, ancestor of every function since. Not just a syntax feature - a philosophical commitment: <em>name a computation once, invoke it anywhere</em>.</p>
 <h2 id="the-dry-principle-and-what-it-actually-means">The DRY Principle and What It Actually Means</h2>
 <p>DRY stands for Don&rsquo;t Repeat Yourself, a principle articulated in <em>The Pragmatic Programmer</em> (1999). The full statement is worth knowing: &ldquo;Every piece of knowledge must have a single, unambiguous, authoritative representation within a system.&rdquo;</p>
 <p>Note what it says: <em>knowledge</em>, not just <em>code</em>. Two different functions that compute the same tax rate in different ways violate DRY even if they share no lines. The knowledge - how tax is calculated - is duplicated in spirit. When the tax rate changes, you have to find and update both.</p>
@@ -227,15 +230,16 @@ print(x)           <span style="color:#75715e"># &#34;global&#34; - outer&#39;s 
 </code></pre></div><p>Each function creates an isolated namespace. Assignments inside a function stay inside. This is not a limitation - it is a feature. It is what makes functions composable: they do not silently modify the world around them.</p>
 <h2 id="what-is-actually-happening-in-memory">What is Actually Happening in Memory</h2>
 <p>Here is the part most Python tutorials skip: scope is not magic, it maps directly to how the CPU and memory work.</p>
-<p>When you call a function, the Python interpreter creates a <strong>stack frame</strong> - a block of memory on the call stack that stores:</p>
+<p>When you call a function, the Python interpreter creates a <strong>frame</strong> for that call and pushes it on the call stack. The frame stores:</p>
 <ul>
-<li>The function&rsquo;s local variables</li>
-<li>The arguments it was called with</li>
-<li>A return address (where to resume execution after the function returns)</li>
+<li>The function&rsquo;s local variables, including its parameters</li>
+<li>Where execution is within the function&rsquo;s bytecode</li>
+<li>A link back to the caller&rsquo;s frame, where execution resumes after the return</li>
 </ul>
-<p>When the function returns, its stack frame is popped. The local variables cease to exist. This is why local scope is local: the variables literally only exist for the duration of the call.</p>
+<p>(In CPython these frames live in a stack the interpreter manages itself, not on the machine&rsquo;s C stack, but the push-and-pop behavior is the same.)</p>
+<p>When the function returns, its frame is popped. The local variables cease to exist - unless something still refers to them, which is exactly what closures arrange below. This is why local scope is local: ordinary local variables only exist for the duration of the call.</p>
 <p>The global scope maps to a dictionary stored in the module object, which lives on the heap. Built-in scope is another dictionary, also on the heap, shared across all modules.</p>
-<p>This is not Python-specific. Every language with lexical scope and function calls works this way. Understanding it at the memory level makes the behavior of closures, recursion, and stack overflows comprehensible rather than mysterious. (Stack frames and the call stack are covered in depth in the <a href="/posts/memory-management/" target="_blank" rel="noopener noreferrer">Memory Management - The Hidden Allocator in Every Program</a>
+<p>This is not Python-specific. Languages with lexical scope and function calls work essentially this way. Understanding it at the memory level makes the behavior of closures, recursion, and stack overflows comprehensible rather than mysterious. (Stack frames and the call stack are covered in depth in the <a href="/posts/memory-management/" target="_blank" rel="noopener noreferrer">Memory Management - The Hidden Allocator in Every Program</a>
 .)</p>
 <h2 id="the-global-keyword-a-warning-sign">The <code>global</code> Keyword: A Warning Sign</h2>
 <p><code>global</code> lets a function write to a module-level variable:</p>
@@ -259,11 +263,12 @@ triple <span style="color:#f92672">=</span> make_multiplier(<span style="color:#
 print(double(<span style="color:#ae81ff">5</span>))   <span style="color:#75715e"># 10</span>
 print(triple(<span style="color:#ae81ff">5</span>))   <span style="color:#75715e"># 15</span>
 </code></pre></div><p>When <code>make_multiplier(2)</code> returns, you might expect <code>factor</code> to disappear - its stack frame is gone. But <code>double</code> still works, and correctly returns <code>x * 2</code>. How?</p>
-<p>The inner function <code>multiply</code> forms a <strong>closure</strong> - it captures the variables from its enclosing scope and keeps them alive in a special <code>__closure__</code> attribute. Even though the stack frame is gone, the captured variable lives on, referenced by the closure.</p>
+<p>The inner function <code>multiply</code> forms a <strong>closure</strong>. Because <code>factor</code> is used by an inner function, Python stores it in a small <em>cell</em> object rather than an ordinary local slot, and the inner function&rsquo;s <code>__closure__</code> attribute holds a reference to that cell. Even though the frame is gone, the cell lives on, referenced by the closure.</p>
 <p>You can verify this:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python">print(double<span style="color:#f92672">.</span>__closure__[<span style="color:#ae81ff">0</span>]<span style="color:#f92672">.</span>cell_contents)   <span style="color:#75715e"># 2</span>
 print(triple<span style="color:#f92672">.</span>__closure__[<span style="color:#ae81ff">0</span>]<span style="color:#f92672">.</span>cell_contents)   <span style="color:#75715e"># 3</span>
-</code></pre></div><p>Closures are how Python functions carry persistent state without using global variables. They are the mechanism behind decorators, callback functions, and many functional patterns. Every time you use <code>functools.lru_cache</code>, the cache itself is stored in a closure.</p>
+</code></pre></div><div class="sf" data-sf="player" data-src="/data/functions-scope-reusable-code/closure.json"></div>
+<p>Closures are how Python functions carry persistent state without using global variables. They are the mechanism behind decorators, callback functions, and many functional patterns. In the pure-Python version of <code>functools.lru_cache</code>, the cache itself is a dict stored in a closure (CPython normally swaps in an equivalent C implementation).</p>
 <h2 id="higher-order-functions">Higher-Order Functions</h2>
 <p>Python treats functions as first-class objects. You can store them in variables, pass them as arguments, and return them from other functions. A function that takes or returns a function is called a <strong>higher-order function</strong>:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">apply</span>(func, value):
@@ -286,13 +291,15 @@ by_length <span style="color:#f92672">=</span> sorted(words, key<span style="col
 </code></pre></div><p><code>lambda</code> creates small anonymous functions inline. Use them for short, one-off operations. For anything complex enough to need a name, write a proper <code>def</code>.</p>
 <h2 id="decorators-higher-order-functions-in-practice">Decorators: Higher-Order Functions in Practice</h2>
 <p>A decorator is a function that wraps another function, adding behavior before or after it runs. The <code>@</code> syntax is shorthand for a common pattern:</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> time
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> functools
+<span style="color:#f92672">import</span> time
 
 <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">timer</span>(func):
+    <span style="color:#a6e22e">@functools</span><span style="color:#f92672">.</span>wraps(func)
     <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">wrapper</span>(<span style="color:#f92672">*</span>args, <span style="color:#f92672">**</span>kwargs):
-        start <span style="color:#f92672">=</span> time<span style="color:#f92672">.</span>time()
+        start <span style="color:#f92672">=</span> time<span style="color:#f92672">.</span>perf_counter()
         result <span style="color:#f92672">=</span> func(<span style="color:#f92672">*</span>args, <span style="color:#f92672">**</span>kwargs)
-        elapsed <span style="color:#f92672">=</span> time<span style="color:#f92672">.</span>time() <span style="color:#f92672">-</span> start
+        elapsed <span style="color:#f92672">=</span> time<span style="color:#f92672">.</span>perf_counter() <span style="color:#f92672">-</span> start
         print(<span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">{</span>func<span style="color:#f92672">.</span>__name__<span style="color:#e6db74">}</span><span style="color:#e6db74"> took </span><span style="color:#e6db74">{</span>elapsed<span style="color:#e6db74">:</span><span style="color:#e6db74">.4f</span><span style="color:#e6db74">}</span><span style="color:#e6db74">s&#34;</span>)
         <span style="color:#66d9ef">return</span> result
     <span style="color:#66d9ef">return</span> wrapper
@@ -303,9 +310,9 @@ by_length <span style="color:#f92672">=</span> sorted(words, key<span style="col
 
 slow_sum(<span style="color:#ae81ff">10_000_000</span>)
 <span style="color:#75715e"># slow_sum took 0.312s</span>
-</code></pre></div><p><code>@timer</code> is exactly equivalent to writing <code>slow_sum = timer(slow_sum)</code> after the definition. The <code>wrapper</code> uses <code>*args</code> and <code>**kwargs</code> to accept any arguments, so it works with any function signature.</p>
+</code></pre></div><p><code>@timer</code> is exactly equivalent to writing <code>slow_sum = timer(slow_sum)</code> after the definition. The <code>wrapper</code> uses <code>*args</code> and <code>**kwargs</code> to accept any arguments, so it works with any function signature. <code>functools.wraps</code> copies the original&rsquo;s name and docstring onto <code>wrapper</code>, so <code>slow_sum.__name__</code> is still <code>&quot;slow_sum&quot;</code>. <code>time.perf_counter</code> is the right clock for measuring durations; <code>time.time</code> can jump when the system clock is adjusted.</p>
 <p>The inner <code>wrapper</code> is a closure - it captures <code>func</code> from the enclosing <code>timer</code> scope. Closures are what make decorators work.</p>
-<p>Real-world decorators include <code>@functools.lru_cache</code> for memoization, <code>@property</code> for computed attributes, <code>@staticmethod</code> and <code>@classmethod</code>, Django&rsquo;s <code>@login_required</code>, and Flask&rsquo;s <code>@app.route</code>. They all follow the same structure.</p>
+<p>Real-world decorators include <code>@functools.lru_cache</code> for memoization, <code>@property</code> for computed attributes, <code>@staticmethod</code> and <code>@classmethod</code>, Django&rsquo;s <code>@login_required</code>, and Flask&rsquo;s <code>@app.route</code>. They all use the same <code>@</code> mechanism: the decorator is called with the function and its return value replaces it. Not all of them wrap with a closure - <code>@property</code> returns a descriptor object, and <code>@app.route</code> just registers the function and returns it unchanged.</p>
 <h2 id="pure-functions-the-ideal">Pure Functions: The Ideal</h2>
 <p>A <strong>pure function</strong> always returns the same output for the same inputs and produces no side effects - it does not modify external state, write to files, make network calls, or mutate its arguments:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#75715e"># Pure - predictable, testable, safe to call multiple times</span>
@@ -342,7 +349,9 @@ total <span style="color:#f92672">=</span> <span style="color:#ae81ff">0.0</span
     <span style="color:#66d9ef">return</span> fibonacci(n <span style="color:#f92672">-</span> <span style="color:#ae81ff">1</span>) <span style="color:#f92672">+</span> fibonacci(n <span style="color:#f92672">-</span> <span style="color:#ae81ff">2</span>)
 
 print(fibonacci(<span style="color:#ae81ff">40</span>))   <span style="color:#75715e"># instant - each subproblem solved once</span>
-</code></pre></div><p>Without memoization, <code>fibonacci(40)</code> makes over a billion recursive calls. With it, each value is computed once and cached. The cache is a dict stored in the closure of <code>wrapper</code> - it persists across calls because the closure keeps it alive.</p>
+</code></pre></div><p>Without memoization, <code>fibonacci(40)</code> makes 331,160,281 calls. With it, each value is computed once and cached, and the wrapper is called just 79 times.</p>
+<div class="sf" data-sf="player" data-src="/data/functions-scope-reusable-code/memo.json"></div>
+ The cache is a dict stored in the closure of `wrapper` - it persists across calls because the closure keeps it alive.
 <p><code>functools.lru_cache</code> does this better (with size limits and thread safety), but building it yourself is the clearest possible demonstration of what closures can do.</p>
 <hr>
 <table>
