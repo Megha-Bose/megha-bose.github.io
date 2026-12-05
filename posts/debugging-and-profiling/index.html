@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -185,7 +188,7 @@
 <li>The total is computed by <code>sum(order.amount for order in orders)</code>. Check the value of <code>orders</code> - it is a short list, missing several entries.</li>
 <li>Where does <code>orders</code> come from? A database query filtered by user ID and a date range. Log what the query actually executes. The date range looks wrong - the end date is yesterday rather than today.</li>
 <li>Where does the end date come from? It is constructed from the request parameter, passed through a utility function that normalizes the input. Inspect what that function returns for today&rsquo;s date. It returns yesterday.</li>
-<li>Why? The function converts the input to UTC before doing date arithmetic. The server is in UTC+5:30. At 11 PM local time, &ldquo;today&rdquo; in UTC is yesterday.</li>
+<li>Why? The function converts the input to UTC before doing date arithmetic. The server is in UTC+5:30. At 2 AM local time it is still 8:30 PM the previous evening in UTC, so for the first five and a half hours of every local day, &ldquo;today&rdquo; in UTC is yesterday.</li>
 </ul>
 <p>Each step backward asked a single question: what is the actual value here, and how was it produced? The final answer - a timezone-naive date conversion in a UTC-offset environment - is a specific, fixable cause. You reached it without reading any code that was not directly on the path from symptom to root.</p>
 <p>The reason backtracking and system knowledge work so well together is that each backward step is not truly open-ended. When you ask &ldquo;where could <code>orders</code> be wrong?&rdquo;, you are not picking randomly from all possible answers. If you know the system, you know the failure modes at that layer. Queries in this codebase have had date range issues before. The cache sometimes returns stale results after a write. The ORM occasionally silently drops filters when given unexpected input. Your knowledge gives you a ranked list of hypotheses for each backward step, instead of an unbounded search.</p>
@@ -283,16 +286,18 @@ print(a)        <span style="color:#75715e"># [1, 2, 3, 4] - a was modified thro
 b <span style="color:#f92672">=</span> a[:]        <span style="color:#75715e"># shallow copy - fixes this case</span>
 b <span style="color:#f92672">=</span> a<span style="color:#f92672">.</span>copy()    <span style="color:#75715e"># also shallow copy</span>
 <span style="color:#f92672">import</span> copy; b <span style="color:#f92672">=</span> copy<span style="color:#f92672">.</span>deepcopy(a)   <span style="color:#75715e"># deep copy for nested structures</span>
-</code></pre></div><p><strong>Mutation during iteration.</strong> Modifying a list while iterating over it produces undefined behavior - skipped elements, wrong counts, or crashes depending on the implementation.</p>
+</code></pre></div><p><strong>Mutation during iteration.</strong> Modifying a list while iterating over it silently skips elements: the loop keeps an index that advances by one each step, while the list shifts under it. (Doing the same to a dict or set raises <code>RuntimeError</code> instead.)</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#75715e"># Bug: elements get skipped</span>
-items <span style="color:#f92672">=</span> [<span style="color:#ae81ff">1</span>, <span style="color:#ae81ff">2</span>, <span style="color:#ae81ff">3</span>, <span style="color:#ae81ff">4</span>, <span style="color:#ae81ff">5</span>]
+items <span style="color:#f92672">=</span> [<span style="color:#ae81ff">2</span>, <span style="color:#ae81ff">4</span>, <span style="color:#ae81ff">6</span>, <span style="color:#ae81ff">7</span>]
 <span style="color:#66d9ef">for</span> item <span style="color:#f92672">in</span> items:
     <span style="color:#66d9ef">if</span> item <span style="color:#f92672">%</span> <span style="color:#ae81ff">2</span> <span style="color:#f92672">==</span> <span style="color:#ae81ff">0</span>:
         items<span style="color:#f92672">.</span>remove(item)   <span style="color:#75715e"># modifying the list you are iterating</span>
+<span style="color:#75715e"># items is now [4, 7], not [7]</span>
 
 <span style="color:#75715e"># Fix: iterate over a copy, or build a new list</span>
 items <span style="color:#f92672">=</span> [item <span style="color:#66d9ef">for</span> item <span style="color:#f92672">in</span> items <span style="color:#66d9ef">if</span> item <span style="color:#f92672">%</span> <span style="color:#ae81ff">2</span> <span style="color:#f92672">!=</span> <span style="color:#ae81ff">0</span>]
-</code></pre></div><hr>
+</code></pre></div><div class="sf" data-sf="player" data-src="/data/debugging-and-profiling/mutiter.json"></div>
+<hr>
 <h2 id="profiling-measure-before-you-optimize">Profiling: Measure Before You Optimize</h2>
 <p>&ldquo;Premature optimization is the root of all evil.&rdquo; Knuth said that in 1974. It still needs to be said because the instinct to optimize the thing that feels slow is nearly universal and nearly always wrong.</p>
 <p>The 80/20 rule applies reliably to performance: 80% of execution time is typically spent in 20% of the code. Optimizing outside that 20% is effort that produces no measurable speedup. Programmers are consistently bad at predicting where their code spends time. The function that looked expensive because it had complex logic might run in two milliseconds; the innocent-looking loop that calls a library function might account for 90% of runtime.</p>
