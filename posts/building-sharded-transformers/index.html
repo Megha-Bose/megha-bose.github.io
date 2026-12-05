@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -155,7 +158,7 @@ The solution isn&rsquo;t better hardware." />
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -169,7 +172,7 @@ The solution isn&rsquo;t better hardware." />
 </ul>
 <hr>
 <p>GPT-3 has 175 billion parameters. In FP16, that&rsquo;s 350 GB - about five high-end A100 GPUs just to store the weights. Training requires gradients and optimizer states on top of that: roughly 2 - 3 TB total. No single machine has this memory.</p>
-<p>The solution isn&rsquo;t better hardware. A100s already push the limits of what&rsquo;s physically possible with current chip technology. The solution is distributed computation: split the model across many GPUs, and coordinate them so they collectively behave as a single model.</p>
+<p>The solution isn&rsquo;t better hardware. Even the largest accelerators carry well under 200 GB of memory, an order of magnitude short. The solution is distributed computation: split the model across many GPUs, and coordinate them so they collectively behave as a single model.</p>
 <p>Building and training these &ldquo;sharded&rdquo; transformers is one of the hardest engineering problems in machine learning. The mathematics involves linear algebra (how to split matrices), communication theory (how to synchronize across machines), and numerical methods (how to do it without losing precision). This post covers all three.</p>
 <hr>
 <h2 id="the-memory-problem-precisely">The Memory Problem, Precisely</h2>
@@ -257,8 +260,8 @@ The solution isn&rsquo;t better hardware." />
 <li>Each GPU updates its model: $\theta \leftarrow \theta - \eta\bar{g}$.</li>
 </ol>
 <p>After the all-reduce, all GPUs have identical parameters. The effect is mathematically equivalent to training on a batch $P$ times larger than a single GPU&rsquo;s batch.</p>
-<p><strong>Limitation:</strong> the model must fit on a single GPU. Works for 7B models on A100-80GB. Doesn&rsquo;t help for 175B.</p>
-<p><strong>Communication cost:</strong> the all-reduce step transmits $4N$ bytes (the gradients) per step, at a bandwidth cost of $2 \times \frac{N(P-1)}{P} \approx 2N$ parameters transmitted per GPU per step (for large $P$). For $N = 7 \times 10^9$ in FP32: 28 GB per step. This is why NVLink (within a node, 600 GB/s) and InfiniBand (across nodes, 200 - 400 GB/s) matter.</p>
+<p><strong>Limitation:</strong> the model&rsquo;s full training state must fit on a single GPU. At 16 bytes per parameter that is about 5B parameters on an 80 GB GPU, before activations - a 7B model with Adam already needs 112 GB. Doesn&rsquo;t help for 175B.</p>
+<p><strong>Communication cost:</strong> the all-reduce step transmits $4N$ bytes (the gradients) per step, at a bandwidth cost of $2 \times \frac{N(P-1)}{P} \approx 2N$ parameters transmitted per GPU per step (for large $P$). For $N = 7 \times 10^9$ with FP32 gradients: about 56 GB sent per GPU per step (28 GB with BF16 gradients). This is why NVLink (within a node, 600 GB/s on A100s, 900 GB/s on H100s) and InfiniBand (across nodes, typically 200-400 Gb/s per GPU, that is 25-50 GB/s) matter, and why the all-reduce is overlapped with the backward pass.</p>
 <hr>
 <h2 id="tensor-parallelism">Tensor Parallelism</h2>
 <p>When the model is too large for one GPU, you split individual layers across multiple GPUs. This is <strong>tensor parallelism</strong> (TP), also called model parallelism (Shoeybi et al., 2019, Megatron-LM style).</p>
@@ -270,7 +273,7 @@ The solution isn&rsquo;t better hardware." />
 <p>$$W = \begin{pmatrix} W_1 \\ W_2 \\ \vdots \\ W_P \end{pmatrix}, \quad W_i \in \mathbb{R}^{(d/P) \times k}.$$</p>
 <p>Each GPU needs the corresponding shard of $x$: $x_i \in \mathbb{R}^{b \times (d/P)}$. Computes $y_i = x_i W_i \in \mathbb{R}^{b \times k}$. The full output is $y = \sum_{i=1}^P y_i$ - an all-reduce.</p>
 <p><strong>For attention layers:</strong> split by heads. If the model has $H$ heads and $P$ GPUs, each GPU handles $H/P$ heads. This is a natural split because heads are independent: head $i$&rsquo;s computation doesn&rsquo;t depend on head $j$&rsquo;s.</p>
-<p><strong>Communication pattern:</strong> TP requires an all-reduce at every layer. For a model with $L$ layers and batch size $b$, that&rsquo;s $L$ all-reduces per forward pass, each transmitting $b \times d$ activations. This communication-per-layer requirement means TP works best within a single node where GPUs are connected by NVLink ($\sim 600$ GB/s), not across nodes where bandwidth is limited.</p>
+<p><strong>Communication pattern:</strong> Megatron-LM pairs a column-split matrix with a row-split one (in the MLP: the first matrix by columns, the second by rows), so each block needs only one all-reduce in the forward pass and one in the backward - but that is still two per transformer layer, every layer. For a model with $L$ layers and batch size $b$, that&rsquo;s $L$ all-reduces per forward pass, each transmitting $b \times d$ activations. This communication-per-layer requirement means TP works best within a single node where GPUs are connected by NVLink ($\sim 600$ GB/s), not across nodes where bandwidth is limited.</p>
 <p>In practice: use TP=8 within a single 8-GPU node.</p>
 <hr>
 <h2 id="pipeline-parallelism">Pipeline Parallelism</h2>
@@ -289,7 +292,8 @@ The solution isn&rsquo;t better hardware." />
 <p><strong>GPipe (Huang et al., 2019)</strong> introduced the micro-batch pipelining strategy: split the batch into $m$ micro-batches. Feed them into the pipeline sequentially. Overlap the computation of later micro-batches with the idle time of earlier ones:</p>
 <p>$$\text{Time} \approx (m + P - 1) \times t_{\text{micro}},$$</p>
 <p>where $t_{\text{micro}}$ is the time per micro-batch per stage. For $m \gg P$, efficiency approaches 100%.</p>
-<p><strong>Interleaved scheduling</strong> (Narayanan et al., 2021): each GPU holds multiple non-consecutive layer blocks (interleaved, not contiguous), allowing more overlap. Reduces bubble further at the cost of more complex scheduling.</p>
+<p><strong>1F1B and interleaved scheduling</strong> (Narayanan et al., 2019 and 2021): starting backward passes as soon as possible (one forward, one backward) caps how many micro-batches' activations each stage must hold, and giving each GPU several non-consecutive layer blocks shrinks the bubble further, at the cost of more communication and more complex scheduling.</p>
+<div class="sf" data-sf="player" data-src="/data/building-sharded-transformers/pipeline.json"></div>
 <p><strong>Communication cost:</strong> only activations at stage boundaries - $b \times d$ floats between consecutive GPUs, once per micro-batch. This is much lower bandwidth than TP&rsquo;s per-layer all-reduces, making PP suitable for across-node communication.</p>
 <hr>
 <h2 id="zero-zero-redundancy-optimizer">ZeRO: Zero Redundancy Optimizer</h2>
@@ -305,6 +309,8 @@ The solution isn&rsquo;t better hardware." />
 <p>At $P = 64$ GPUs, ZeRO-3 reduces memory per GPU by $64\times$ compared to standard DP. For 175B parameters in FP32: $2.8$ TB total becomes $43$ GB per GPU - fitting on a single A100.</p>
 <p><strong>Communication overhead of ZeRO-3:</strong> during the forward pass, each GPU needs the weights for the current layer (even though it only stores $1/P$ of them). So ZeRO-3 performs all-gathers to reconstruct weight shards on the fly during forward and backward passes, then discards them. This adds communication volume, but overlapped with compute, the overhead is typically 10 - 30%.</p>
 <p><strong>DeepSpeed</strong> (Microsoft) is the standard implementation of ZeRO. PyTorch&rsquo;s <strong>FSDP</strong> (Fully Sharded Data Parallel) is PyTorch&rsquo;s native equivalent of ZeRO-3.</p>
+<p>The same comparison in the mixed-precision accounting the ZeRO paper uses, for a 70B model:</p>
+<div class="sf" data-sf="player" data-src="/data/building-sharded-transformers/zero.json"></div>
 <hr>
 <h2 id="3d-parallelism">3D Parallelism</h2>
 <p>For the largest models, you combine all three strategies:</p>
@@ -330,7 +336,7 @@ The solution isn&rsquo;t better hardware." />
 <p>For a 70B model with 80 layers and 4096 context: activation memory without checkpointing can exceed 100 GB. With checkpointing: under 20 GB. The extra 33% compute is almost always worth it at this scale.</p>
 <hr>
 <h2 id="mixed-precision-training">Mixed Precision Training</h2>
-<p>Training in FP32 is safe but memory-intensive. FP16 saves memory but has numerical issues: values below $\sim 6 \times 10^{-5}$ underflow to zero (gradient vanishing), and values above $\sim 65{,}504$ overflow.</p>
+<p>Training in FP32 is safe but memory-intensive. FP16 saves memory but has numerical issues: values below $\sim 6 \times 10^{-5}$ lose precision (they fall into the subnormal range), values below $\sim 6 \times 10^{-8}$ underflow to zero, and values above $65{,}504$ overflow.</p>
 <p><strong>Mixed precision training</strong> (Micikevicius et al., 2018) keeps the benefits of both:</p>
 <ol>
 <li>Maintain a <strong>master copy of weights in FP32</strong> for the optimizer update.</li>
@@ -340,7 +346,7 @@ The solution isn&rsquo;t better hardware." />
 <li>Update the FP32 master weights with the FP32 gradients.</li>
 </ol>
 <p><strong>Loss scaling:</strong> if typical gradient values are around $10^{-4}$, multiply the loss by $S = 2^{16}$, making gradients $\sim 6.5$ - well within FP16 range. After the backward pass, divide by $2^{16}$ to recover true gradients. Dynamic loss scaling: if overflow is detected (NaN/Inf gradients), halve $S$ and skip the update. If no overflow for a while, double $S$.</p>
-<p><strong>BF16 (Brain Float 16):</strong> 1 sign bit, 8 exponent bits, 7 mantissa bits (vs. FP16&rsquo;s 1 sign, 5 exponent, 10 mantissa). BF16 has the same dynamic range as FP32 (8 exponent bits), making it immune to the overflow problem that plagues FP16. Less precision than FP16 in the mantissa, but empirically this barely matters for training. Used by TPUs from the beginning; supported on NVIDIA GPUs since Ampere (A100).</p>
+<p><strong>BF16 (Brain Float 16):</strong> 1 sign bit, 8 exponent bits, 7 mantissa bits (vs. FP16&rsquo;s 1 sign, 5 exponent, 10 mantissa). BF16 has the same dynamic range as FP32 (8 exponent bits), making it immune to the overflow problem that plagues FP16. Less precision than FP16 in the mantissa, but empirically this barely matters for training. Used by TPUs since TPU v2 (2017); supported on NVIDIA GPUs since Ampere (A100).</p>
 <p>Modern large model training almost universally uses BF16 + FP32 master weights, without dynamic loss scaling.</p>
 <hr>
 <h2 id="communication-primitives">Communication Primitives</h2>
@@ -348,7 +354,7 @@ The solution isn&rsquo;t better hardware." />
 <p><strong>All-reduce:</strong> each GPU $i$ has a tensor $x_i$. After all-reduce, every GPU has $\sum_i x_i$. Total data transmitted per GPU: $2N(P-1)/P \approx 2N$ values. Used in data parallelism (gradient averaging) and tensor parallelism (summing partial activations).</p>
 <p><strong>All-gather:</strong> each GPU $i$ has a shard $x_i$ of some partitioned tensor. After all-gather, every GPU has the full tensor $[x_1, x_2, \ldots, x_P]$. Total data transmitted per GPU: $N(P-1)/P \approx N$ values. Used in ZeRO-3 (gathering weight shards for computation).</p>
 <p><strong>Reduce-scatter:</strong> each GPU $i$ has $x_i$. The result: GPU $i$ receives $(\sum_j x_j)_i$ - the $i$-th shard of the summed tensor. Total data: $N(P-1)/P \approx N$ values. Used in ZeRO-3 (accumulating gradient shards) and as one half of a ring all-reduce.</p>
-<p><strong>Ring all-reduce</strong> = reduce-scatter followed by all-gather. Each step transmits $N/P$ values; $P-1$ steps total. Very bandwidth-efficient: total transmitted is $2N(P-1)/P$ regardless of $P$.</p>
+<p><strong>Ring all-reduce</strong> = reduce-scatter followed by all-gather. Each step transmits $N/P$ values; there are $P-1$ steps in each half, $2(P-1)$ in all. Very bandwidth-efficient: each GPU transmits $2N(P-1)/P$ values, nearly independent of $P$ (though the number of steps, and so the latency, grows with $P$).</p>
 <p><strong>Bandwidth vs. latency:</strong> all-reduce is latency-sensitive (you can&rsquo;t proceed until all GPUs synchronize). At the scale of thousands of GPUs, even microseconds of latency per operation accumulate. High-bandwidth interconnects (NVLink within node, InfiniBand between nodes) are essential.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> These parallelism strategies interact in complex ways that theory doesn&rsquo;t fully capture. TP requires synchronization at every layer; PP requires careful pipeline scheduling; ZeRO-3 adds communication during weight gather. The &ldquo;correct&rdquo; configuration for a given model and cluster is highly empirical - determined by profiling, not analysis. At frontier scale, the engineering of the training run - parallelism strategy, micro-batch size, gradient checkpointing, communication overlap - can make a 3 - 5× difference in training throughput. This is one reason that training frontier models is so hard to replicate even with equivalent hardware.</p>
@@ -435,7 +441,7 @@ The solution isn&rsquo;t better hardware." />
 </tr>
 <tr>
 <td>Activation checkpointing</td>
-<td>Reduce activation memory 10 - 100×</td>
+<td>Reduce activation memory several-fold (about $\sqrt{L}$)</td>
 <td>$\sim 33\%$ extra compute</td>
 </tr>
 <tr>
