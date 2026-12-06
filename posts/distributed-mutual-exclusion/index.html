@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -197,6 +197,10 @@
 <hr>
 <h2 id="lamports-algorithm-1978">Lamport&rsquo;s Algorithm (1978)</h2>
 <p><strong>Approach:</strong> Permission-based. Each process maintains a request queue sorted by Lamport timestamp. A process enters the CS only when its own request is at the front of the queue and it has received messages with higher timestamps from all other processes.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If you have used a distributed lock at work, it probably was not any of these algorithms. Production systems mostly use a lock service - Google&rsquo;s Chubby, ZooKeeper, etcd - which is the &ldquo;centralized coordinator&rdquo; approach made fault tolerant by running the coordinator on a <a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">consensus</a>
+ group. The peer-to-peer algorithms here still matter because they make the costs visible: what it takes to agree on &ldquo;who goes next&rdquo; without trusting any single node. And one lesson carries straight over to lock services: a lock holder can pause (a long GC, a swapped-out VM) and wake up after its lease expired, so the protected resource should check a <strong>fencing token</strong>, a number that increases with every grant, and reject writes carrying an old one.</p>
+</blockquote>
 <p><strong>Protocol:</strong></p>
 <ol>
 <li><strong>Request:</strong> $p_i$ increments its clock, sends <code>REQUEST(ts, i)</code> to all others, enqueues its own request.</li>
@@ -238,6 +242,10 @@
 <li>$|V_i| = K$ for all $i$ (equal load).</li>
 </ul>
 <p>Optimal quorum size: $K \approx \sqrt{n}$. With a grid organization of $\sqrt{n} \times \sqrt{n}$ processes, each row-and-column quorum has size $2\sqrt{n} - 1$.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why does the grid trick work? Put the processes in a $\sqrt{n} \times \sqrt{n}$ grid and let each quorum be one full row plus one full column. Any row meets any column, so the quorums of $p_i$ and $p_j$ always share at least one process, and that shared process can vote for only one of them at a time. This is the same idea that makes <a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft</a>
+ safe, where any two majorities overlap. Majorities are just the biggest, most failure-tolerant quorum system; Maekawa trades some fault tolerance for much smaller quorums.</p>
+</blockquote>
 <p><strong>Protocol:</strong></p>
 <ol>
 <li><strong>Request:</strong> $p_i$ sends <code>REQUEST</code> to all $j \in V_i$.</li>
@@ -270,6 +278,9 @@
 </ol>
 <p><strong>Message complexity.</strong> 0 messages if token already held; otherwise 1 REQUEST broadcast ($n-1$ messages) + 1 token transfer = $n$ messages total. But broadcasts are expensive; effective per-entry cost depends on contention.</p>
 <p><strong>Advantage.</strong> No message overhead when a process reuses the CS consecutively. No voting, no synchronization messages, no possibility of deadlock.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Token algorithms look almost free, so what is the catch? Losing the token. If the holder crashes, nobody can enter the critical section again until someone regenerates the token, and deciding that the token is lost (rather than just held by a slow process) requires a timeout. Set the timeout too short and a slow holder plus a regenerated token means two tokens and broken mutual exclusion. Every algorithm on this page eventually runs into the same wall: you cannot tell a dead process from a slow one.</p>
+</blockquote>
 <hr>
 <h2 id="raymonds-algorithm-1989---tree-based">Raymond&rsquo;s Algorithm (1989) - Tree Based</h2>
 <p><strong>Approach.</strong> Token-based, organized as a dynamic spanning tree. The tree structure routes token requests efficiently.</p>

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -207,6 +207,10 @@
 <li>Transitivity: composition of strict inequalities is a strict inequality. $\square$</li>
 </ul>
 <p><strong>The converse fails.</strong> $LC(a) &lt; LC(b)$ does not imply $a \to b$. Lamport clocks assign totally ordered timestamps (breaking ties by process ID), imposing a total order consistent with $\to$ but potentially relating concurrent events.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If Lamport clocks cannot even tell you whether two events are concurrent, what are they good for? Ordering decisions that just need everyone to agree. A total order that respects causality is exactly what <a href="/posts/distributed-mutual-exclusion/" target="_blank" rel="noopener noreferrer">distributed mutual exclusion</a>
+ needs: every process sorts the pending requests by (timestamp, process ID) and grants the lock to the smallest, and everyone reaches the same answer without a coordinator. You only need vector clocks when the question is &ldquo;did these conflict?&rdquo; rather than &ldquo;who goes first?&rdquo;</p>
+</blockquote>
 <p><strong>Strongly consistent clocks.</strong> A clock assignment is <em>strongly consistent</em> if $a \to b \Leftrightarrow C(a) &lt; C(b)$. Lamport clocks are only weakly consistent ($\Rightarrow$ but not $\Leftarrow$). Vector clocks achieve strong consistency.</p>
 <hr>
 <h2 id="vector-clocks">Vector Clocks</h2>
@@ -230,6 +234,9 @@
 <p>Here is one run timestamped both ways. Switch clocks to compare:</p>
 <div class="sf" data-sf="player" data-src="/data/logical-clocks-global-state/clocks.json"></div>
 <p><strong>Cost.</strong> Vector clocks require $O(n)$ space and $O(n)$ communication overhead per message. For large $n$, this is expensive.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> $O(n)$ per message sounds fine until $n$ is every client that ever wrote a key. This is a real problem: Amazon&rsquo;s Dynamo kept vector clocks per object and had to truncate the oldest entries once the vector grew past a threshold, accepting occasional false conflicts. Modern systems mostly use cheaper compromises. <strong>Hybrid logical clocks</strong> (used by CockroachDB and MongoDB) pair a physical timestamp with a small logical counter, so timestamps stay close to wall-clock time while still respecting causality. They capture $a \to b \Rightarrow C(a) &lt; C(b)$ like Lamport clocks, with a timestamp a human can read.</p>
+</blockquote>
 <hr>
 <h2 id="matrix-clocks">Matrix Clocks</h2>
 <p><strong>Goal.</strong> Each process tracks not just what it knows about others, but what it knows about what others know. This enables garbage collection of message logs: process $p_i$ can discard a message once it knows all other processes have received it.</p>
@@ -258,6 +265,10 @@
 <p>A <strong>consistent cut</strong> (or consistent global snapshot) is a set of events $C$ - one prefix per process - such that: if $e \in C$ and $e' \to e$, then $e' \in C$. No event in the cut causally depends on an event outside the cut. Equivalently: if a receive event is in the cut, the corresponding send event is also in the cut.</p>
 <p><strong>Inconsistent cut example.</strong> Process A sends $m$ to B. The cut includes B receiving $m$ but not A sending $m$. This means a message was received that was never sent - physically impossible, but a snapshot could capture this if done naively.</p>
 <p>A consistent cut corresponds to a reachable global state - one the system could actually have been in.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Here is a way to see consistent cuts that connects to something you already know. The happens-before relation is a partial order, a DAG of events. A consistent cut is exactly a set of events closed under &ldquo;everything before me is included&rdquo; - a prefix you could reach by running some <a href="/posts/graph-algorithms-traversal/" target="_blank" rel="noopener noreferrer">topological sort</a>
+ of that DAG and stopping partway. Every consistent snapshot is a state some valid interleaving of the run actually passed through, even if no clock ever showed that moment.</p>
+</blockquote>
 <hr>
 <h2 id="chandy-lamport-snapshot-algorithm">Chandy-Lamport Snapshot Algorithm</h2>
 <p><strong>Goal.</strong> Record a consistent global snapshot of a running distributed system without stopping it.</p>

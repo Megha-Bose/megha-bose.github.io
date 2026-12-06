@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -187,6 +187,9 @@
 <p><strong>The memtable</strong> is an in-memory sorted data structure - typically a red-black tree or a skip list. Every write goes here first. Because it is in memory, writes are fast. Because it is sorted, reads can find keys quickly. The memtable grows until it reaches a size threshold (typically 64MB to 256MB).</p>
 <p><strong>SSTables</strong> (Sorted String Tables) are immutable files on disk. When the memtable fills up, it is flushed to disk as an SSTable - a file where keys are written in sorted order, sequentially. This flush is a single sequential write: no seeking, no updating. The file is written from start to finish and never modified again.</p>
 <p><strong>Compaction</strong> is the background process that merges SSTables. As flushes accumulate, you end up with many SSTable files. Compaction reads multiple SSTables, merges them (like merge sort, leveraging the fact that each is already sorted), discards superseded versions of keys, and writes a new, larger SSTable. Old SSTables are deleted after the merge. Again: all sequential I/O.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If SSTables are immutable, how do you delete anything? You write more. A delete is a new entry, a <strong>tombstone</strong>, that says &ldquo;this key is dead as of now.&rdquo; Reads that find the tombstone first stop there. The old value is physically gone only when compaction merges the tombstone down past every older copy of the key. Until then, deletes cost space, and a workload that deletes heavily (a queue stored in Cassandra is the classic mistake) can leave reads wading through thousands of tombstones to find a few live rows. In an LSM tree, deleting data is a write that pays off later.</p>
+</blockquote>
 <h2 id="the-write-path">The Write Path</h2>
 <p>When a write arrives:</p>
 <ol>
@@ -195,6 +198,10 @@
 <li>The write is acknowledged to the client. Done.</li>
 </ol>
 <p>That is it. No disk seeking, no index updating, no page splitting. The actual work of organizing data on disk happens later, in the background, as flushing and compaction run asynchronously. This is why LSM trees deliver consistently high write throughput even under heavy load.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If the WAL already holds every write, sequentially, why bother with SSTables at all? Because a log is perfect for writing and hopeless for reading: finding key $k$ means scanning the whole thing. An LSM tree is best read as &ldquo;a log, plus a sorted index built lazily in the background.&rdquo; The memtable and SSTables are the index; compaction is the indexer catching up. The same split - append now, organize later - shows up in <a href="/posts/kafka-internals/" target="_blank" rel="noopener noreferrer">Kafka</a>
+, in search engines building segments, and in data warehouses that load raw files and compact them overnight.</p>
+</blockquote>
 <h2 id="the-read-path">The Read Path</h2>
 <p>Reads are more involved, because data is spread across multiple layers.</p>
 <p>When a read arrives for key $k$:</p>
@@ -215,6 +222,9 @@
 <h2 id="the-three-amplification-factors">The Three Amplification Factors</h2>
 <p>The classic way to compare storage engines is through three amplification factors:</p>
 <p><strong>Write amplification</strong> is the ratio of bytes written to disk to bytes written by the application. Leveled compaction has high write amplification because keys migrate through levels. A key might be rewritten 10-30x across its lifetime. Size-tiered has lower write amplification. B-trees have moderate write amplification (a write touches one page plus the WAL).</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Wait - LSM trees were sold as the write-friendly structure, and now leveled compaction rewrites each byte 10 to 30 times? Both are true. The win was never fewer bytes; it was sequential bytes. A B-tree that updates one 100-byte row may rewrite a whole 16 KB page at a random location, which is its own large write amplification, and random. An LSM tree writes more bytes in total but in long sequential runs the device handles well. Which engine writes less depends on the workload, which is exactly why benchmarks of the two disagree so often.</p>
+</blockquote>
 <p><strong>Read amplification</strong> is how many I/Os a single point read may require. Leveled LSM: reads may touch one SSTable per level - $O(\log(\text{total size}))$ files. Size-tiered: potentially many SSTables per read. B-trees: one I/O per level of the tree, usually 3-4 for large datasets. B-trees win on point reads.</p>
 <p><strong>Space amplification</strong> is how much disk space is used relative to actual data size. During compaction, old and new versions of SSTables coexist. Leveled compaction has low space amplification (roughly 1.1x). Size-tiered can temporarily double the space during a merge.</p>
 <p>There is no free lunch: optimizing one factor worsens another. The choice of storage engine and compaction strategy is the choice of which amplification factor matters least for your workload.</p>

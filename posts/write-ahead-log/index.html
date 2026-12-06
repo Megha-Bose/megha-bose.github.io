@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -195,6 +195,9 @@
 <li>At some later point (asynchronously), write the changed pages to their actual locations in the main data file.</li>
 </ol>
 <p>Step 4 is eventually done - but it is not required before telling the client the write succeeded. Why? Because step 2 already made the change durable. If the database crashes after step 2 but before step 4, the WAL record exists on disk. On restart, the database reads the WAL and re-applies any committed changes that never made it to the main data file. This is crash recovery.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Hold on: every change is now written twice, once to the log and once to the data file. How is that faster? Because the two writes are very different. The log write is a small sequential append that must happen now. The data-file write is random but deferred, so it can wait for a checkpoint, and by then a hot page may have absorbed hundreds of updates that all reach disk in one page write. You pay a little more total I/O to move the expensive kind off the critical path.</p>
+</blockquote>
 <h2 id="crash-recovery-replaying-the-log">Crash Recovery: Replaying the Log</h2>
 <p>When a database restarts after a crash, it cannot know which in-memory changes made it to the main data file and which did not. The answer: it does not matter. The WAL is the authoritative record.</p>
 <p>The recovery process reads the WAL from the last known good point and replays every committed transaction that appears in it. This is called <strong>redo recovery</strong>: redo the work that was logged but may not have been applied.</p>
@@ -207,6 +210,9 @@
 <p>Checkpoints involve flushing all dirty pages from memory to disk - which is a batch of sequential writes if done intelligently. After a checkpoint, recovery only needs to replay the WAL from the checkpoint forward. A database that checkpoints frequently recovers quickly but pays more I/O cost during normal operation. A database that checkpoints rarely has lower I/O overhead but longer recovery time after a crash.</p>
 <h2 id="wal-and-group-commit">WAL and Group Commit</h2>
 <p>The dominant cost of WAL writes is not the bytes written but the <strong>fsync</strong>: the call that forces the OS to flush its write buffers to stable storage. An fsync on modern hardware takes roughly 1-10ms. If you fsync per transaction, you cap throughput at 100-1000 transactions per second. For a high-traffic web service, this is nowhere near enough.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If <code>fsync</code> returns success, is the data really safe? Usually, but two things have broken this promise. Drives with volatile write caches can acknowledge a flush they have not done, which is why databases care about power-loss protection on SSDs. And in 2018 PostgreSQL developers found (&ldquo;fsyncgate&rdquo;) that when <code>fsync</code> failed on Linux, the kernel could mark the dirty pages clean anyway, so a retried <code>fsync</code> succeeded while the data was lost. PostgreSQL&rsquo;s fix was blunt: on an <code>fsync</code> failure, crash and recover from the WAL rather than trust a retry. Durability is a chain, and the WAL is only as strong as the weakest flush under it.</p>
+</blockquote>
 <p><strong>Group commit</strong> is the solution. Instead of fsyncing after every transaction, the database accumulates multiple transactions' WAL records and issues a single fsync for the batch. All transactions in the batch receive their commit confirmation after that one fsync. This amortizes the fsync latency across many transactions, allowing thousands of transactions per second with the same disk hardware.</p>
 <p>PostgreSQL batches the WAL flushes of concurrent commits, a mechanism substantially reworked in version 9.2. MySQL InnoDB&rsquo;s <code>innodb_flush_log_at_trx_commit</code> setting controls the related durability tradeoff: at <code>1</code>, write and fsync on every commit (full durability, lower throughput); at <code>2</code>, write to the OS cache on every commit but fsync about once per second (a MySQL crash loses nothing, but an OS crash or power cut can lose about a second); at <code>0</code>, write and fsync about once per second (even a MySQL crash can lose about a second).</p>
 <h2 id="the-wal-is-not-just-for-relational-databases">The WAL Is Not Just for Relational Databases</h2>
@@ -214,6 +220,10 @@
 <p><strong>RocksDB/LSM trees</strong>: the memtable is in memory. Before inserting into the memtable, RocksDB appends to a WAL. If the process crashes, the WAL is replayed on startup to reconstruct the memtable.</p>
 <p><strong>etcd and distributed consensus</strong>: etcd stores Raft log entries on disk using a WAL before applying them to the state machine. The WAL is what makes Raft&rsquo;s guarantees work: a leader can only claim a log entry is committed after it is durably written on a majority of nodes.</p>
 <p><strong>Kafka</strong>: Kafka is essentially a distributed WAL exposed as a service. Producers append to a partition log (sequential writes); consumers read from arbitrary positions. The log is the product, not just an implementation detail.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Notice the pattern across these examples: in each, the log is the real record and everything else is derived from it. Pat Helland put it as &ldquo;the truth is the log; the database is a cache of a subset of the log.&rdquo; A table is what you get by replaying the log; a replica is another replay; a <a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft</a>
+ state machine is a replay that every node agrees on; event sourcing makes the replay the application&rsquo;s design. Once you see the log as primary, replication, recovery, and stream processing stop being separate topics.</p>
+</blockquote>
 <p><strong>Filesystems</strong>: ext4 and other journaling filesystems use a journal (a WAL) to ensure filesystem metadata operations are atomic. Without it, a crash mid-operation could leave directory entries pointing to non-existent blocks.</p>
 <h2 id="wal-in-streaming-replication">WAL in Streaming Replication</h2>
 <p>In PostgreSQL, the WAL is also the mechanism for replication. Standby servers receive WAL records from the primary and replay them in real time, maintaining an identical copy of the data. The standby is always some small number of WAL records behind the primary. When the primary fails, the standby can be promoted - it is in a consistent state and the WAL records it has replayed are durable.</p>

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -193,6 +193,10 @@
 <h2 id="phantom-deadlocks">Phantom Deadlocks</h2>
 <p>A <strong>phantom deadlock</strong> is a false positive: the deadlock detection algorithm reports a cycle, but by the time the detection message is processed, the deadlock has been resolved (a process received what it was waiting for and is no longer blocked).</p>
 <p>Phantom deadlocks arise because the WFG is observed asynchronously. The detection algorithm sees a snapshot of the WFG, but that snapshot may not correspond to any consistent global state: one process&rsquo;s state is recorded at time $T_1$ and another&rsquo;s at time $T_2 &gt; T_1$, and between $T_1$ and $T_2$ a message was delivered that broke the cycle.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If phantom deadlocks feel like a bug in the detector, look at them through the lens of the <a href="/posts/logical-clocks-global-state/" target="_blank" rel="noopener noreferrer">previous post</a>
+: the detector assembled the wait-for graph from an inconsistent cut. One edge was recorded before it disappeared, another after it appeared, and the combination is a graph the system was never actually in. Build the graph from a consistent snapshot and every cycle you find was real at that snapshot. Deadlock is a stable property, so a deadlock present in a consistent snapshot is still there now.</p>
+</blockquote>
 <p>Two-phase algorithms and diffusion-based algorithms reduce (but cannot eliminate under all models) phantom deadlocks by ensuring the observed state is consistent.</p>
 <hr>
 <h2 id="one-phase-vs-two-phase-detection">One-Phase vs Two-Phase Detection</h2>
@@ -231,6 +235,9 @@
 <p>Each probe is three integers, so messages are constant-size; detecting a cycle of length $d$ takes one probe per edge it chases.</p>
 <div class="sf" data-sf="player" data-src="/data/distributed-deadlock-termination/cmh.json"></div>
 <p><strong>Correctness.</strong> In the AND model, a blocked process stays blocked until the process it waits for releases a resource, and a process in a cycle can never do that. So a probe that returns has travelled around a cycle that really exists, and Chandy, Misra and Haas showed that the algorithm detects every deadlock and reports no false ones. Phantom deadlocks are a problem for approaches that assemble a global picture of the WFG from snapshots taken at different times, like the centralized scheme above - not for edge chasing.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Do real databases run probe-passing algorithms like this? Rarely in this pure form. Single-node databases build a wait-for graph and look for cycles: PostgreSQL waits <code>deadlock_timeout</code> (1 second by default) before checking, so that the common case of a short wait never pays for detection. Distributed databases often avoid detection by preventing cycles in the first place. Google Spanner uses <strong>wound-wait</strong>: an older transaction that wants a lock held by a younger one aborts the younger one, so waits only ever go from younger to older, and a cycle is impossible. Prevention costs some unnecessary aborts; detection costs messages and latency.</p>
+</blockquote>
 <p><strong>For the OR model</strong> (a process can proceed once any one of its wait-set responds), a cycle is no longer enough for deadlock. The same paper gives a different algorithm for that case, a diffusion computation: the initiator sends queries, every blocked process forwards them and replies only once all of its own queries are answered, and the initiator is deadlocked if all its queries come back answered.</p>
 <hr>
 <h2 id="mitchell-merritt-algorithm-1984---single-resource">Mitchell-Merritt Algorithm (1984) - Single Resource</h2>
@@ -247,6 +254,9 @@
 <h2 id="termination-detection">Termination Detection</h2>
 <p><strong>Problem.</strong> A distributed computation is <strong>terminated</strong> when all processes are idle and no messages are in transit. How does an observer know when this has happened?</p>
 <p><strong>Why it&rsquo;s hard.</strong> A process that appears idle may be about to receive a message that makes it active again. The observer cannot tell idle-with-pending-message from genuinely-terminated.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why not just ask every process &ldquo;are you idle?&rdquo; and declare termination when all say yes? Because messages are in flight while you ask. Process A says &ldquo;idle.&rdquo; Process B, still busy, sends A a message, then finishes and says &ldquo;idle.&rdquo; Every answer was true when given, yet A is about to wake up. A correct detector has to account for messages in transit, which is why Dijkstra-Scholten counts acknowledgements and Safra counts sent minus received messages. It is the same problem as the inconsistent snapshot, aimed at a different question.</p>
+</blockquote>
 <h3 id="dijkstra-scholten-algorithm-diffusing-computations">Dijkstra-Scholten Algorithm (Diffusing Computations)</h3>
 <p><strong>Model.</strong> One initiator process; all activity derives from it. Tree structure tracks which processes were activated by which.</p>
 <p><strong>Protocol:</strong></p>

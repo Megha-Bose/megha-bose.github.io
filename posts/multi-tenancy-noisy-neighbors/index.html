@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -192,6 +192,9 @@
 <p><strong>CPU noise.</strong> A neighbor running a compute-intensive job can starve your processes of CPU time during scheduling windows. Modern hypervisors use fair schedulers that guarantee a long-run average, but short-run bursts matter for latency-sensitive workloads. A tail latency spike in your service may be a CPU-scheduling artifact from next door.</p>
 <p><strong>Memory noise.</strong> Most cloud providers provision VMs with hard memory limits enforced by the hypervisor. A neighbor cannot directly consume your memory. But at the chip level, memory controllers and DRAM buses are shared. Heavy memory access patterns on one VM can increase memory latency for all VMs on the same host, a subtler form of contention.</p>
 <p><strong>Cache noise.</strong> This is the hardest to defend against. The L3 cache on a modern server chip is shared among all cores. A neighbor that performs large array scans or random-access memory workloads will evict your data from the cache, forcing your CPU to refetch from DRAM. This is called <strong>cache thrashing</strong> and it can double or triple memory access latency for your workload with no warning and no visibility.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Cache noise is not only a performance problem. If a neighbor&rsquo;s work can evict your cache lines, it can also time how long its own accesses take and work out which lines you touched. That is the basis of cache side-channel attacks (Prime+Probe, and the Spectre family that exploits them). It is why major clouds avoid running different customers on sibling hyperthreads of the same physical core. The noise that slows you down and the leak that exposes you travel through the same shared hardware.</p>
+</blockquote>
 <p><strong>I/O and network noise.</strong> Disk I/O goes through shared controllers and storage backends. Network traffic goes through shared physical ports and switches. A neighbor streaming terabytes of data will eat into your available network bandwidth and increase your I/O latency. Cloud providers apply <strong>QoS (Quality of Service)</strong> policies - rate limits on disk IOPS and network throughput - to prevent the worst cases, but they are not perfect.</p>
 <hr>
 <h2 id="how-cloud-providers-respond">How Cloud Providers Respond</h2>
@@ -203,6 +206,9 @@
 <li>Network bandwidth: enforced at the virtual NIC level by traffic shaping</li>
 </ul>
 <p>These limits put a ceiling on how noisy any one tenant can be. A tenant who hits their CPU quota does not slow down neighbors - their own processes get throttled. This is why CPU throttling is one of the most common performance issues in containerized environments: your application is not slow because the CPU is busy, it is slow because the kernel is deliberately pausing it to enforce the configured quota.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;A capped tenant only slows itself down&rdquo; hides a trap that bites people constantly in Kubernetes. A CPU limit of 2 cores means 200 ms of CPU time per 100 ms period, across all threads. A service with 8 busy threads burns that quota in 25 ms and is frozen for the remaining 75 ms. Average utilization looks like 30%, yet requests that arrive in the frozen window wait up to 75 ms for no visible reason. This is why throttling metrics matter more than utilization, and why many teams set CPU requests but no CPU limits for latency-sensitive services.</p>
+</blockquote>
 <p>For network, the hypervisor uses <strong>traffic shaping</strong> - token bucket or leaky bucket algorithms - to enforce per-VM bandwidth limits. A VM configured for 10 Gbps of egress cannot burst beyond that regardless of what the physical NIC supports.</p>
 <p>Cache isolation remains largely unsolved in commodity cloud. Some cloud providers offer <strong>cache partitioning</strong> via Intel CAT (Cache Allocation Technology) on dedicated host offerings, but this is not available in standard shared tenancy.</p>
 <hr>
@@ -215,6 +221,9 @@
 <h2 id="designing-around-the-neighbor">Designing Around the Neighbor</h2>
 <p>Accepting that some noise exists, the question becomes how to build systems that are resilient to it.</p>
 <p><strong>Measure tail latency, not just median.</strong> Noisy neighbor effects appear in P99 and P999 latency, not in P50. A system that looks healthy at median may be serving 1% of requests ten times slower than expected because of cache eviction spikes.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why fuss over the 99th percentile, when 99% of requests are fine? Because one user request rarely touches one server. If a page load fans out to 100 backends and each is slow 1% of the time, the chance that at least one is slow is $1 - 0.99^{100} \approx 63%$. Your rare tail becomes the user&rsquo;s typical experience. Dean and Barroso&rsquo;s &ldquo;The Tail at Scale&rdquo; (2013) made this argument and popularized fixes like hedged requests: send a backup copy of a request that is taking too long and use whichever answer arrives first.</p>
+</blockquote>
 <p><strong>Overprovision for bursts.</strong> If your workload needs 2 vCPUs under normal conditions, configure 4 and set CPU requests and limits accordingly. This gives you headroom when a neighbor&rsquo;s burst affects your scheduling.</p>
 <p><strong>Use availability zones strategically.</strong> Noisy neighbors are on the same physical host. Spreading replicas across multiple zones spreads them across different physical machines - at minimum, a neighbor&rsquo;s noise affects only some of your capacity, not all of it.</p>
 <p><strong>Benchmark on cloud hardware.</strong> Performance characteristics on cloud VMs differ from bare metal in ways that matter. Benchmarks run on a laptop will not capture cache contention or I/O throttling that appears in production.</p>

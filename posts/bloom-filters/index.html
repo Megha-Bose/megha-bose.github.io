@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -185,6 +185,9 @@
 <p>A bloom filter gives exactly this. It cannot tell you for certain that a key is present. But it can tell you for certain that a key is absent.</p>
 <h2 id="how-it-works">How It Works</h2>
 <p>A bloom filter is a bit array of $m$ bits, all initialized to 0, combined with $k$ independent hash functions. Each hash function maps an item to one of the $m$ bit positions.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;$k$ independent hash functions&rdquo; sounds expensive. Do you really compute six or seven different hashes per lookup? No. Kirsch and Mitzenmacher showed in 2006 that two hashes are enough: compute $h_1(x)$ and $h_2(x)$ once, then use $g_i(x) = h_1(x) + i \cdot h_2(x) \bmod m$ for $i = 0, \ldots, k-1$. The asymptotic false positive rate is the same as with truly independent functions. Most production filters (Guava, RocksDB) do exactly this, often splitting one 128-bit hash into two 64-bit halves.</p>
+</blockquote>
 <p><strong>Adding an item</strong>: hash it with all $k$ hash functions. Set the bit at each resulting position to 1.</p>
 <p><strong>Checking membership</strong>: hash the query item with all $k$ hash functions. If any of the resulting bit positions is 0, the item is definitely not in the set - you would have set all those bits when you added it. If all positions are 1, the item is probably in the set.</p>
 <p>The &ldquo;probably&rdquo; is the core of the tradeoff. It is possible that all $k$ bits for a query item happen to be set by combinations of other items that were added - even though this particular item was never added. This is a <strong>false positive</strong>: the filter says &ldquo;possibly in set&rdquo; but the item is actually absent. False positives are acceptable in many applications. What is not possible is a false negative: if an item was added, all its bits were set, and they remain set (bits are never cleared). A &ldquo;definitely not&rdquo; answer is always correct.</p>
@@ -195,10 +198,17 @@
 <p>where $n$ is the number of items inserted, $m$ is the number of bits, and $k$ is the number of hash functions.</p>
 <p>For a given $m$ and $n$, the optimal number of hash functions that minimizes $p$ is:</p>
 <p>$$k = \frac{m}{n} \ln 2 \approx 0.693 \cdot \frac{m}{n}$$</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why $\ln 2$, of all constants? Plug it back in: with $k = (m/n)\ln 2$, the probability a given bit is still 0 is $e^{-kn/m} = e^{-\ln 2} = 1/2$. The optimal filter is one where exactly half the bits are set. That is not a coincidence - a bit that is 0 or 1 with equal probability carries the maximum possible information, one full bit (the <a href="/posts/entropy-information/" target="_blank" rel="noopener noreferrer">entropy</a>
+ of a fair coin). A filter that is mostly zeros or mostly ones is wasting space, the same way a skewed coin wastes channel capacity.</p>
+</blockquote>
 <p>Substituting back, the minimum false positive rate for a given number of bits per item $b = m/n$ is approximately:</p>
 <p>$$p \approx (0.6185)^b$$</p>
 <p>In concrete terms: 10 bits per element gives a false positive rate of roughly 1%. 20 bits per element gives roughly 0.007%. A hash set storing the full items takes 64 bits per element (an 8-byte pointer) or more. A bloom filter achieves 1% error with 10 bits - over 6x smaller, and it scales to any set size with zero additional overhead.</p>
 <p>The space is fixed at $m$ bits regardless of how many items you add. This is the killer feature: a bloom filter for a billion-item set uses the same memory as one tuned for that capacity, and inserting the billionth item is exactly as fast as inserting the first.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Fixed size no matter how many items&rdquo; sounds like it breaks a law of nature. It does not, because the memory stays fixed but the error rate does not. Keep inserting into a 1.2 MB filter sized for a million items and at ten million items nearly every bit is 1, so nearly every query says &ldquo;probably present.&rdquo; The filter has degraded into a structure that always answers yes, which is correct but useless. The size is fixed; the usefulness is what you spend.</p>
+</blockquote>
 <h2 id="where-bloom-filters-are-used">Where Bloom Filters Are Used</h2>
 <p><strong>LSM trees and databases</strong>: Cassandra, RocksDB, HBase, and LevelDB all store a bloom filter per SSTable. Before reading an SSTable from disk, the engine checks the bloom filter. A false-positive rate of 1% means that for keys that don&rsquo;t exist, 99% of SSTable reads are avoided. The entire point of LSM trees is high write throughput - bloom filters are what keep read performance from collapsing.</p>
 <p><strong>Google Chrome and browser security</strong>: Chrome&rsquo;s Safe Browsing feature downloads a bloom filter of millions of known malicious URLs. When you visit a URL, Chrome hashes it and checks the filter locally - no network request needed. Only on a positive (either true or false) does Chrome query Google&rsquo;s servers for confirmation. This reduces network traffic by orders of magnitude and avoids sending your browsing history to Google for the vast majority of safe URLs.</p>

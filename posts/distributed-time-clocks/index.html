@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -196,6 +196,9 @@
 </ol>
 <p>The round-trip time is $RTT = T_1 - T_0$. Assuming symmetric delays, the server&rsquo;s time when the response arrives is approximately $T_s + RTT/2$. The client sets:
 $$C \leftarrow T_s + \frac{T_1 - T_0}{2}$$</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Assuming symmetric delays&rdquo; carries the entire algorithm. What if the request takes 1 ms and the response takes 9 ms? The client still computes $RTT/2 = 5$ ms and is off by 4 ms, and nothing in the protocol can detect it, because only the sum of the two delays is observable. The error is bounded by $RTT/2$, which is why practical implementations take many samples and trust the one with the smallest RTT: the less total delay, the less room for asymmetry to hide in.</p>
+</blockquote>
 <p><strong>Accuracy.</strong> If the minimum one-way delay is $d_{\min}$ (the time for network processing alone, excluding queuing), the true server time at the moment the client sets its clock lies in the interval:
 $$\left[T_s + d_{\min},\ T_s + (RTT - d_{\min})\right]$$
 The error is at most $RTT/2 - d_{\min}$. For accuracy, $RTT$ should be small and $d_{\min}$ should be close to $RTT/2$ (symmetric delay).</p>
@@ -242,8 +245,15 @@ $$\theta = \frac{(T_2 - T_1) + (T_3 - T_4)}{2}$$
 The round-trip delay is $\delta = (T_4 - T_1) - (T_3 - T_2)$. The offset formula assumes the request and the reply take equally long; if they do not, the estimate is off by half the difference, and nothing in the exchange can reveal it.</p>
 <div class="sf" data-sf="player" data-src="/data/distributed-time-clocks/ntp.json"></div>
 <p><strong>Clock discipline.</strong> For small offsets, NTP slews the clock: it speeds it up or slows it down by at most 500 ppm until the offset is corrected, so time never jumps. Larger offsets (over 128 ms by default in the reference implementation) are stepped instead, which can move the clock backward. This is why code that measures durations should use a monotonic clock, never wall-clock time.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why go to the trouble of slewing instead of just setting the clock to the right value? Because a clock that jumps backward breaks every program that measures a duration with it. A request &ldquo;starts&rdquo; at 10:00:00.500, the clock is corrected back 300 ms, and the request &ldquo;ends&rdquo; at 10:00:00.400, taking negative time. This is why operating systems provide a separate monotonic clock (<code>CLOCK_MONOTONIC</code> on Linux) that never goes backward and should be used for timeouts and latency measurements, while wall-clock time is used only for showing humans the time. Google takes the same idea further for leap seconds, smearing the extra second across many hours instead of inserting it all at once.</p>
+</blockquote>
 <p><strong>Accuracy.</strong> NTP over the internet: $\pm 10$ milliseconds typical. Over local LAN: $&lt; 1$ millisecond. With GPS + PPS (pulse-per-second signal): $&lt; 1$ microsecond.</p>
 <p><strong>Limitation of physical clocks.</strong> Even with perfect physical clock synchronization, the fundamental problem remains: message delays are variable, so you cannot determine the order of events at different machines purely from timestamps. If two events happen within the synchronization error window, their physical timestamps are unreliable for ordering. This motivates logical time.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If time cannot be made exact, can a system at least know how wrong it is? That is Google Spanner&rsquo;s TrueTime: instead of a timestamp, the API returns an interval $[earliest, latest]$ guaranteed to contain true time, kept to a few milliseconds by GPS receivers and atomic clocks in each data center. To make transaction order match real time, Spanner simply waits out the uncertainty (&ldquo;commit wait&rdquo;) before making a commit visible. It is the physical-clock answer to the problem the next post solves with <a href="/posts/logical-clocks-global-state/" target="_blank" rel="noopener noreferrer">logical clocks</a>
+: if you cannot remove uncertainty, measure it and pay for it in latency.</p>
+</blockquote>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>

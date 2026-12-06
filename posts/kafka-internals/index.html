@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -188,6 +188,9 @@
 <p><strong>Topic</strong>: a named stream of records. &ldquo;user-clicks,&rdquo; &ldquo;order-placed,&rdquo; &ldquo;payment-processed.&rdquo; A topic is the unit of data organization.</p>
 <p><strong>Partition</strong>: a topic is split into partitions for parallelism and scalability. Each partition is an ordered, immutable sequence of records stored on disk, on one broker. Within a partition, each record has a sequential integer called an <strong>offset</strong>. Partition 0 of the &ldquo;user-clicks&rdquo; topic might have offsets 0 through 4,831,227. Partition 1 has its own independent sequence.</p>
 <p>The number of partitions determines the maximum parallelism for consumers. A topic with 12 partitions can be consumed by up to 12 parallel consumers simultaneously. More partitions = more throughput but more file handles, more ZooKeeper znodes (in older Kafka), and more leader elections.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Then why not just create a topic with a few partitions and add partitions later when you need more consumers? You can add partitions, but it quietly breaks something: the producer routes a key with hash(key) mod N, so changing N moves existing keys to new partitions. Events for user 42 that used to land in partition 3 now land in partition 9, and per-key ordering is lost across the transition. Teams therefore over-provision partitions up front. The partition count is one of the few Kafka decisions that is cheap on day one and expensive later.</p>
+</blockquote>
 <p><strong>Broker</strong>: a Kafka server. A cluster has multiple brokers. Each partition&rsquo;s data lives on one broker (the leader for that partition), with replicas on others.</p>
 <p><strong>Offset</strong>: the position of a record within a partition. The offset is the consumer&rsquo;s bookmark. Unlike a queue (where the broker tracks what has been delivered to each consumer), in Kafka the <strong>consumer tracks its own offset</strong>. This is a fundamental design choice that has enormous implications.</p>
 <p><strong>Consumer group</strong>: a set of consumers that collectively consume a topic. Each partition is assigned to exactly one consumer within the group. If the topic has 12 partitions and there are 4 consumers in the group, each consumer gets 3 partitions. If there are 12 consumers, each gets 1. If there are 13 consumers, one sits idle (you cannot have more consumers than partitions in a group).</p>
@@ -197,6 +200,9 @@
 <p>Each partition is physically stored as a directory of files on the broker&rsquo;s disk. Within the directory, records are organized into <strong>segments</strong>: files of up to 1GB (configurable). The active segment is the one being written to. Older segments are immutable.</p>
 <p>The internal structure of a segment is simple: records are appended sequentially. Each record has its offset, timestamp, key, value, and headers. Reading record at offset $k$ is finding the right segment (binary search on the index file) and reading from the appropriate position.</p>
 <p>This sequential layout is why Kafka is fast. Writes are always appends to the active segment - sequential disk writes. Reads for a consumer maintaining sequential offsets are sequential reads. The OS page cache aggressively prefetches sequential reads, meaning hot partitions often serve consumers entirely from memory without touching disk. <strong>Kafka uses zero-copy I/O</strong>: <code>sendfile()</code> moves data from the page cache directly to the network socket without copying through user space, eliminating a CPU bottleneck that would otherwise limit throughput. (With TLS enabled, the data must be encrypted in user space, so this path is lost - one reason TLS costs Kafka noticeable throughput.)</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Kafka stores everything on disk&rdquo; sounds slow next to an in-memory broker. The trick is that Kafka barely manages memory itself; it leans on the operating system&rsquo;s page cache. Freshly written data sits in the page cache, so consumers reading near the head of the log are effectively reading from RAM. And when sending data to a consumer, Kafka uses the <code>sendfile</code> system call to move bytes from the page cache to the network socket without copying them through the application (zero-copy). The disk is the durable record; RAM serves the reads, and the OS decides which data stays in it.</p>
+</blockquote>
 <p>A broker with spinning disks can sustain hundreds of MB/s of sequential I/O. A broker with SSDs can push gigabytes per second. At LinkedIn, individual brokers handle millions of writes per second.</p>
 <h2 id="retention-time-based-and-size-based">Retention: Time-Based and Size-Based</h2>
 <p>Unlike a queue, Kafka does not delete records when they are consumed. Records are retained based on time or size.</p>
@@ -220,6 +226,9 @@
 <p>Consumers commit their offsets back to Kafka (to an internal topic called <code>__consumer_offsets</code>). This is how a consumer group remembers where it left off across restarts. On restart, the consumer fetches its last committed offset and resumes from there.</p>
 <p>This creates at-least-once delivery by default: the consumer processes some records, then commits the offset. If it crashes between processing and committing, it re-reads and reprocesses those records on restart. Idempotent downstream processing (or deduplication on the consumer side) handles duplicates.</p>
 <p>Kafka 0.11 introduced <strong>idempotent producers</strong>: the broker deduplicates retried writes using producer IDs and sequence numbers, guaranteeing exactly-once delivery from producer to broker even under retries.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Exactly-once&rdquo; contradicts everything you have heard about distributed systems being at-least-once at best. The fine print resolves it: Kafka&rsquo;s guarantee covers read-process-write loops whose inputs and outputs are both Kafka topics, because the consumed offsets and produced records commit in one transaction. The moment your consumer sends an email, charges a card, or calls an external API, that side effect is outside the transaction, and you are back to at-least-once delivery plus an idempotent operation on your side. Exactly-once is a property of a closed system, not of messages in general.</p>
+</blockquote>
 <p><strong>Transactions</strong> extend this across multiple partitions: a producer can atomically write to multiple partitions, and a consumer can atomically read-process-write in a consume-transform-produce pipeline. Together these give end-to-end exactly-once semantics, which is what Kafka Streams uses internally.</p>
 <h2 id="consumer-lag-and-monitoring">Consumer Lag and Monitoring</h2>
 <p><strong>Consumer lag</strong> is the difference between the latest offset in a partition and the consumer&rsquo;s current offset. Lag = 0 means the consumer is caught up. Lag = 10,000 means the consumer is 10,000 records behind.</p>
