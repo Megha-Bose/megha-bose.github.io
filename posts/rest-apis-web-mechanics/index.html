@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          17 min read
+          18 min read
         </div>
       </div>
     </header>
@@ -228,6 +228,9 @@
 </table>
 <p><strong>Safe</strong> means the operation has no side effects - calling it doesn&rsquo;t change server state. Browsers and proxies exploit this: they&rsquo;ll retry a GET automatically after a network error, but they&rsquo;ll warn you before retrying a POST.</p>
 <p><strong>Idempotent</strong> means calling the operation N times produces the same result as calling it once. PUT to replace a resource is idempotent: replace-with-X ten times is the same as replace-with-X once. DELETE is idempotent: deleting something that&rsquo;s already deleted is still &ldquo;it doesn&rsquo;t exist.&rdquo; PATCH can go either way: &ldquo;set status to shipped&rdquo; is idempotent, &ldquo;append this note&rdquo; is not. POST is neither safe nor idempotent: submit the same payment form twice and you might get charged twice.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If DELETE is idempotent, why does the second <code>DELETE /orders/42</code> return 404 when the first returned 204? Idempotency is about the state of the server, not the response. After one delete or after five, order 42 is gone, and that is the same outcome. The response codes can differ and the method is still idempotent. That is exactly why a client can safely retry a DELETE after a timeout: whatever happened the first time, retrying cannot do any additional damage.</p>
+</blockquote>
 <h3 id="the-idempotency-key-pattern">The Idempotency Key Pattern</h3>
 <p>If you need POST semantics (creating a resource) with idempotency (safe to retry), use an idempotency key. The client generates a unique UUID for the operation and sends it in a header:</p>
 <pre tabindex="0"><code>POST /payments
@@ -267,6 +270,9 @@ POST /updateOrderStatus
 .eyJzdWIiOiI0MiIsImV4cCI6MTcyNTM5MzYwMCwicm9sZSI6ImFkbWluIn0
 .{signature}
 </code></pre><p>The server verifies the signature using its public key and reads the claims from the payload - no database lookup. This makes JWT excellent for stateless horizontal scaling. The tradeoff: you can&rsquo;t revoke a JWT before its expiry. If a user&rsquo;s token is stolen, you can&rsquo;t invalidate it short of changing the signing key (which revokes everyone). Best practice: short expiry (15 minutes) combined with a refresh token stored server-side that can be revoked.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;No database lookup&rdquo; has a cost that shows up the first time you need to log someone out. A JWT is valid until it expires, and the server has no record to delete. If a token is stolen, or an employee is fired, the token keeps working until its <code>exp</code> time. The usual compromise is short-lived access tokens (minutes) paired with refresh tokens that are checked against a database and can be revoked. A revocation list checked on every request also works, but then you are back to a lookup per request, which is what JWTs were meant to avoid.</p>
+</blockquote>
 <p><strong>OAuth 2.0</strong> is a delegation framework, not an authentication protocol. When your app needs to access a user&rsquo;s Google Calendar, OAuth lets the user grant that access without giving you their password. The Authorization Code flow:</p>
 <ol>
 <li>Redirect user to Google&rsquo;s authorization page.</li>

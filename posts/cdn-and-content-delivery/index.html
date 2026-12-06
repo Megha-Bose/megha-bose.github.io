@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -195,7 +195,14 @@
 <div class="sf" data-sf="player" data-src="/data/cdn-and-content-delivery/cdn.json"></div>
 <p><strong>The PoP checks its local cache.</strong> If the image is there and not expired: return it immediately. This is a cache hit. The origin server is not involved at all.</p>
 <p><strong>On a cache miss:</strong> the PoP makes a request upstream - either to a regional cache (a mid-tier PoP) or directly to your origin. The origin returns the image with cache headers. The PoP stores it and returns it to the user. All future requests to this PoP for this URL are cache hits.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Does the CDN help on a cache miss, when the content has to come from the origin anyway? Surprisingly, yes. Setting up a new HTTPS connection costs a TCP handshake plus a TLS handshake, two or three round trips before the first byte of the request. With a CDN those round trips happen over the short hop to a nearby PoP, and the PoP keeps already-open, warm connections to the origin. A miss then costs one long round trip instead of three. This is why CDNs speed up even dynamic, uncacheable API traffic.</p>
+</blockquote>
 <p>For popular content (a viral post, a celebrity&rsquo;s photo, a product on a sale page), the cache hit rate approaches 99%. Your origin server handles the remaining 1% - effectively 100x less traffic than without a CDN.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why can a PoP with limited disk serve most requests from cache, when the full catalog is enormous? Popularity follows a power law. Under a Zipf distribution over a million objects, the top 1% (10,000 objects) receive about $\frac{\ln 10^4 + 0.58}{\ln 10^6 + 0.58} \approx 68%$ of all requests. A cache sized for a small fraction of the catalog captures most of the traffic, which is the same skew that creates <a href="/posts/the-hot-partition-problem/" target="_blank" rel="noopener noreferrer">hot partitions</a>
+, seen from the friendly side.</p>
+</blockquote>
 <h2 id="cache-control-headers-the-contract">Cache-Control Headers: The Contract</h2>
 <p>The origin server controls how long PoPs cache content through HTTP response headers. Getting this right is the core of CDN configuration - the CDN respects your headers. If you do not tell it to cache, it often will not.</p>
 <pre tabindex="0"><code>Cache-Control: public, max-age=31536000, immutable
@@ -241,6 +248,9 @@ Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8
 <h2 id="cdn-invalidation-updating-cached-content">CDN Invalidation: Updating Cached Content</h2>
 <p>If you update a file and the CDN has a cached version with a long TTL, users see the old file until the cache expires. This is the CDN invalidation problem.</p>
 <p>The best solution is to make it impossible: <strong>content-addressed filenames</strong>. Include a hash of the file content in the filename: <code>styles-a3f9c1.css</code>. When the CSS changes, the hash changes, the filename changes, the CDN treats it as a new file and caches it fresh. The old file quietly expires without any cache purge needed. Every modern frontend build tool (Webpack, Vite, Next.js) does this by default.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Content-addressed filenames are one of those ideas that, once you notice them, show up everywhere. Git names every object by its hash; Docker image layers are identified by digests; build tools cache by input hashes. The common trick is that <strong>immutable data cannot be stale</strong>. A cached file named by its hash can never be wrong, so it can be cached forever (<code>Cache-Control: max-age=31536000, immutable</code>), and &ldquo;invalidation&rdquo; becomes publishing a new name. The hard problem does not get solved; it gets designed out.</p>
+</blockquote>
 <p>When you cannot use content-addressed names - for HTML pages, API responses, or canonical URLs - CDN providers expose an API to explicitly purge cached copies. CloudFront&rsquo;s CreateInvalidation API removes entries from all edge nodes globally; it typically completes within a minute or two. Some CDNs (Fastly, Cloudflare) purge globally within seconds. Use it for emergencies: a wrong price on a product page, a broken image at a stable URL.</p>
 <h2 id="why-the-api-latency-is-different-in-different-countries">Why the API Latency Is Different in Different Countries</h2>
 <p>When someone asks &ldquo;the API responds in 200ms in India but 1.5 seconds in the US,&rdquo; the diagnosis almost always involves geography and CDN placement.</p>

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -195,6 +195,9 @@
 <p><strong>Single zone</strong> deployment protects against individual machine failures (the cloud handles this transparently). It does not protect against zone failures.</p>
 <p><strong>Multi-zone, single region</strong> deployment (the minimum for any production system) protects against zone failures. A power outage in us-central1-a does not take down your service if your replicas are spread across -a, -b, and -c. Network latency between zones is low enough that synchronous replication is practical. This adds minimal complexity and is the baseline for production workloads.</p>
 <p><strong>Multi-region</strong> deployment protects against regional disasters. It introduces latency challenges (tens of milliseconds between regions), data consistency challenges (do you replicate synchronously, accepting latency, or asynchronously, accepting potential data loss?), and cost (cross-region data transfer is billed separately). The decision is not &ldquo;multi-region is better&rdquo; - it is &ldquo;does my business require surviving a regional outage, and what am I willing to pay in complexity and cost to achieve that?&rdquo;</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Regional disasters like the OVHcloud fire are real, but they are not the most common cause of large outages. That is a bad change pushed everywhere at once. In October 2021, a configuration change to Facebook&rsquo;s backbone routers disconnected every one of its data centers from the internet for about six hours; having many regions did not help because the change reached all of them. Multi-region protects against independent failures. A deploy or config push that reaches all regions together makes them fail together, which is why careful teams roll changes out one region at a time and wait in between.</p>
+</blockquote>
 <hr>
 <h2 id="rpo-and-rto-the-two-questions-that-define-your-architecture">RPO and RTO: The Two Questions That Define Your Architecture</h2>
 <p>Before choosing an architecture, you need answers to two questions.</p>
@@ -202,6 +205,9 @@
 <p><strong>Recovery Time Objective (RTO):</strong> How long can your service be down before the business consequences become unacceptable? An RTO of five minutes means you must be able to detect the failure, trigger failover, and resume serving traffic within five minutes.</p>
 <p>RPO drives replication strategy. RTO drives failover automation and health checking.</p>
 <p>An RPO of zero forces synchronous replication: every write must be committed in two regions before the user receives an acknowledgment. This works but adds latency to every write equal to the round-trip time between regions. For <code>us-central1</code> to <code>us-east1</code>, that is roughly 30ms - acceptable for some workloads, fatal for others (high-frequency trading, real-time gaming).</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why can&rsquo;t you just replicate synchronously everywhere and have RPO = 0 for free? Physics. New York to London is about 5,600 km, and light in optical fiber travels at roughly 200,000 km/s, so a round trip takes at least about 56 ms before any routing or processing. A synchronous cross-Atlantic write therefore costs every user at least that much extra latency, on every write, forever. That is why RPO = 0 is usually bought with nearby regions (tens of milliseconds apart), and why truly global synchronous systems such as Spanner choose quorum placements carefully.</p>
+</blockquote>
 <p>A relaxed RPO (seconds to minutes) allows asynchronous replication: writes commit locally, then stream to the secondary region. Writes are cheaper and faster. If the primary region fails, you lose the last few seconds of writes - the replication lag at the moment of failure.</p>
 <hr>
 <h2 id="cross-region-replication-synchronous-vs-asynchronous">Cross-Region Replication: Synchronous vs Asynchronous</h2>
@@ -212,6 +218,10 @@
 <h2 id="active-active-vs-active-passive">Active-Active vs Active-Passive</h2>
 <p><strong>Active-passive</strong>: one region serves all traffic. The other sits warm, replicating data but not serving requests. On failure of the primary, a failover procedure promotes the passive region to primary. Traffic is redirected by DNS or global load balancer. This is simpler to reason about (no conflict resolution, no split-brain risk) but wastes the passive region&rsquo;s compute capacity during normal operation.</p>
 <p><strong>Active-active</strong>: all regions serve traffic simultaneously. A user in Europe hits the European region; a user in the US hits the US region. Writes may happen in any region and must be replicated to others. This is more efficient (capacity is never idle) and more complex (what happens if two regions accept conflicting writes to the same record? who wins?). Active-active requires either a globally consistent database (Spanner) or careful domain partitioning (European users only write to the European database, never to the US one).</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Active-active has a question that active-passive never faces: what if the same record is changed in two regions at the same moment? A user updates their address in Europe while a support agent edits it in the US. Both regions accept the write, and replication eventually delivers each to the other. Someone has to decide which one wins. <strong>Last-writer-wins</strong> is simple but silently drops one edit. <strong>CRDTs</strong> merge some data types cleanly (see the <a href="/posts/consistency-cap-theorem/" target="_blank" rel="noopener noreferrer">consistency post</a>
+). The most common practical answer is to avoid the conflict entirely: give each user a home region that owns their writes, and use the other regions for reads and failover.</p>
+</blockquote>
 <hr>
 <h2 id="global-load-balancing">Global Load Balancing</h2>
 <p>Routing users to the right region requires load balancing at a global level - above the level of any single region&rsquo;s infrastructure.</p>

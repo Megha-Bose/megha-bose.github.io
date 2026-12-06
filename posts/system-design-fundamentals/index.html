@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          15 min read
+          16 min read
         </div>
       </div>
     </header>
@@ -236,10 +236,16 @@
 <p>What do these numbers tell you? They tell you that accessing a remote database is roughly a million times slower than an L1 cache hit. That cross-region replication adds 100 - 150ms of irreducible latency - physics, not engineering. That if your service makes four serial network calls within a datacenter, you&rsquo;ve already spent ~2ms before doing any actual computation. Design for the numbers, not the words.</p>
 <div class="sf" data-sf="player" data-src="/data/system-design-fundamentals/humanscale.json"></div>
 <p>For quick estimation: 1 million requests/day ≈ 12 requests/second (divide by 86,400). A typical web request payload is 1 - 10 KB. A database row is 100 bytes to 1 KB. A single well-tuned PostgreSQL instance handles thousands of reads per second. A single Nginx instance handles tens of thousands of RPS.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Averages are the trap in these estimates. &ldquo;1 million requests a day is 12 per second&rdquo; is true over 24 hours, but traffic is not flat: a consumer app might see most of its day&rsquo;s traffic in a few evening hours, and a launch or a push notification can spike it 10× in a minute. A reasonable habit is to compute the average, multiply by a peak factor (2 to 3 for steady services, 10 or more for spiky ones), and design for that. Systems fail at the peak, not at the average.</p>
+</blockquote>
 <h2 id="horizontal-vs-vertical-scaling">Horizontal vs Vertical Scaling</h2>
 <p><strong>Vertical scaling</strong> means adding more resources to one machine - bigger CPU, more RAM, faster disk. It is operationally simple and requires no application changes. It also has a hard ceiling, and a single machine is always a single point of failure.</p>
 <p><strong>Horizontal scaling</strong> means adding more machines. It is theoretically unbounded, but it requires one critical architectural property: the application must be <strong>stateless</strong>. If a request can be routed to any server and produce the same result, you can scale horizontally. If request routing depends on which server holds the user&rsquo;s session in memory, adding servers makes things worse.</p>
 <p>Designing services to be stateless from the beginning is the highest-leverage architecture decision. It costs almost nothing early. It enables every scaling strategy later. State - sessions, caches, in-progress work - belongs in an external store: Redis, a database, or a distributed cache, not server memory.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Stateless servers&rdquo; can feel like a sleight of hand: the state did not disappear, it moved to the database and the cache. That is exactly the point. Scattered state (a session here, a counter there, in-memory on random servers) is hard to scale, replicate, and recover. Concentrated state, in systems built for durability and replication, is a problem with known solutions. Statelessness does not remove the hard part; it puts all of it in one place where specialized tools can handle it.</p>
+</blockquote>
 <p>The AWS Well-Architected Framework calls this out explicitly in its Performance Efficiency pillar: use stateless compute, externalize state, and scale horizontally. GCP&rsquo;s best practices for Compute Engine echo the same principle.</p>
 <h2 id="the-three-bottlenecks-cpu-io-network">The Three Bottlenecks: CPU, I/O, Network</h2>
 <p>Every performance problem is one of three things:</p>
@@ -269,6 +275,9 @@
 <p>The preceding sections describe what to build toward. Equally useful - and often more practically instructive - is asking the opposite question: what concretely causes each property to break down? The failure modes of scalability, reliability, and maintainability are specific, diagnosable, and usually present long before the system actually fails. Knowing them gives you a diagnostic lens: when you see the symptom, you know what&rsquo;s coming.</p>
 <h3 id="what-makes-a-system-non-scalable">What Makes a System Non-Scalable</h3>
 <p>A system fails to scale when its bottlenecks grow linearly with load instead of being absorbed by the architecture.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> One very common non-scalable pattern hides inside innocent-looking code: the <strong>N+1 query</strong>. Load 50 posts with one query, then loop over them and fetch each post&rsquo;s author with another query: 51 round trips. At 1 ms each that is 51 ms, which nobody notices in development with 5 rows, and which falls over in production with 500. ORMs make it especially easy to write by accident, because <code>post.author</code> looks like a field access. The fix is to fetch in bulk: a join, or one <code>WHERE author_id IN (...)</code> query for all authors (GraphQL servers use a &ldquo;DataLoader&rdquo; that batches these automatically).</p>
+</blockquote>
 <p><strong>Stateful servers.</strong> The moment session data lives in a server&rsquo;s local memory, adding servers makes routing harder, not easier. A user must always hit the same server. You cannot redistribute load freely. You cannot replace a server without losing in-flight sessions. Every horizontal scaling decision is constrained by this one early choice. The fix is cheap - externalize state from day one - but the damage of not doing it is compounding.</p>
 <p><strong>Synchronous call chains.</strong> If a request to your service triggers a synchronous chain A → B → C → D, your worst-case latency is the sum of all four hops plus business logic. More critically, the throughput of the entire chain is bounded by its slowest service. You cannot scale around a synchronous dependency; you can only wait for it.</p>
 <p><strong>Write-path centralization.</strong> Reads distribute easily: caches, read replicas, CDNs all absorb read load. Writes are harder because they require coordination and durability. A single primary database handling all writes is the most common scaling ceiling - it looks generous early (a tuned Postgres primary handles thousands of writes/second) and hits like a wall when approached. Systems that never separate their write path from their read path discover this at the worst possible time.</p>

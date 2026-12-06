@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -185,6 +185,9 @@
 <h2 id="the-polling-era-necessary-and-terrible">The Polling Era: Necessary and Terrible</h2>
 <p><strong>Simple polling</strong>: every N seconds, the client sends a fresh HTTP request. &ldquo;Anything new?&rdquo; The server responds immediately: usually &ldquo;no,&rdquo; occasionally &ldquo;yes, here&rsquo;s the update.&rdquo; At one request per second across 50,000 concurrent users, that&rsquo;s 50,000 HTTP requests per second, the vast majority returning nothing useful. The application server burns CPU and connections processing empty responses. This is how early email clients worked - and why they felt slow.</p>
 <p><strong>Long-polling</strong> was the first genuine improvement. The client sends an HTTP request, but instead of responding immediately, the server <em>holds the connection open</em> until it has data to send. When something happens, the server responds. The client immediately opens a new long-poll request. This cuts down on empty responses but keeps server threads or file descriptors occupied for the duration of each hold. Under load, this becomes a resource exhaustion problem.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Long-polling sounds like a relic, but it is alive in places you use every day. SQS&rsquo;s <code>ReceiveMessage</code> with <code>WaitTimeSeconds</code> (up to 20 seconds) is long-polling: the request hangs until a message arrives or the wait expires. Kafka consumers do the same with <code>fetch.max.wait.ms</code>, where the broker holds the fetch until there is enough data. When the client is a server rather than a browser, &ldquo;hold the request until something happens&rdquo; is still one of the simplest and most robust ways to push.</p>
+</blockquote>
 <p>COMET (coined around 2006) was the umbrella term for these techniques - streaming HTML, persistent XHR, multi-part responses. Browser vendors hadn&rsquo;t standardized anything, so implementations were fragile and browser-specific. It worked, but it was an infrastructure tax everyone paid to get a feature that felt like it should be native.</p>
 <h2 id="server-sent-events-the-underrated-solution">Server-Sent Events: The Underrated Solution</h2>
 <p>SSE (Server-Sent Events), specified as part of HTML5 and shipped in most browsers by 2011, is the simplest possible server push mechanism. The client makes one normal HTTP request. The server responds with <code>Content-Type: text/event-stream</code>. The response never ends. The server writes newline-delimited text events down the open connection whenever it has something to say.</p>
@@ -246,6 +249,9 @@ Sec-WebSocket-Version: 13
 <p>Binary frames are a meaningful advantage for certain workloads. Sending game state, audio/video data, or compressed payloads over WebSockets is more efficient than base64-encoding binary data into JSON for SSE.</p>
 <h2 id="the-connection-lifecycle-and-heartbeats">The Connection Lifecycle and Heartbeats</h2>
 <p>WebSocket connections are persistent by design, but networks are not. Firewalls and NAT devices drop idle connections after timeouts (typically 60 - 300 seconds). A WebSocket that sends no data for 2 minutes may find its connection silently dropped, with neither side knowing.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why doesn&rsquo;t TCP itself notice that the other side has vanished? Because an idle TCP connection sends nothing. If a peer closes cleanly, it sends a FIN and you find out. But if a laptop lid closes, a phone switches networks, or a NAT box quietly forgets the mapping, no packet is ever sent, and the other side&rsquo;s connection looks perfectly healthy until it tries to write. TCP does have a keepalive option, but on Linux it waits 2 hours of idleness by default before probing. Application-level heartbeats exist because &ldquo;no news&rdquo; and &ldquo;dead&rdquo; look identical at the TCP layer.</p>
+</blockquote>
 <p>The fix is heartbeats. The WebSocket spec defines ping/pong control frames for this purpose: the server sends a ping frame and the client must respond with a pong. Browsers answer pings automatically but give JavaScript no way to send them, so many apps also exchange small application-level &ldquo;ping&rdquo; messages, as in the example below. If no pong is received within a timeout, the server closes the connection. This also surfaces dead clients - a user who closed their laptop mid-session - so the server can clean up the associated state.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#75715e"># FastAPI WebSocket with heartbeat</span>
 <span style="color:#f92672">import</span> asyncio
@@ -276,6 +282,10 @@ Sec-WebSocket-Version: 13
 <p>An HTTP request is stateless. Any server in a fleet can handle any request - round-robin load balancing works perfectly. A WebSocket connection is <em>stateful</em>. The connection persists on a specific server process, and state accumulates there: room membership, message history, user presence. When user A on server-1 sends a message that user B on server-2 needs to receive, server-1 has no way to reach B&rsquo;s connection directly.</p>
 <p><strong>Sticky sessions</strong> are the naive fix: configure the load balancer to route a given user to the same server every time (using a session cookie or IP hash). This works until a server dies - all its connections are dropped and clients must reconnect, potentially to different servers. It also causes uneven load distribution: if a particular server got unlucky and has more active connections, it stays overloaded.</p>
 <p><strong>Pub/Sub backend</strong> is the proper solution. Each server process subscribes to a shared message bus (Redis Pub/Sub, Kafka). When server-1 needs to deliver a message to all users in a chat room, it publishes the message to the room&rsquo;s channel. Every server subscribed to that channel delivers it to their locally connected clients in that room.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> There is a herd hiding in long-lived connections. When a WebSocket server with 100,000 connected clients restarts for a deploy, all 100,000 clients notice at the same moment and reconnect at the same moment, landing on the remaining servers along with 100,000 authentication checks and state reloads. Clients should reconnect with randomized, exponential backoff (the same jitter that fixes <a href="/posts/rate-limiting-throttling/" target="_blank" rel="noopener noreferrer">retry storms</a>
+), and servers should drain connections gradually during deploys instead of dropping them all at once.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/the-live-web-websocketssse/fanout.json"></div>
 <p>Large chat systems use variations of this pattern. The individual WebSocket servers are stateless with respect to message routing - they just need to know which local connections are in which rooms.</p>
 <h2 id="real-systems-slack-discord-chatgpt">Real Systems: Slack, Discord, ChatGPT</h2>

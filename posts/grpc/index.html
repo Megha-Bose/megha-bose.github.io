@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -205,12 +205,18 @@
 <h2 id="protocol-buffers-schema-first-binary-serialization">Protocol Buffers: Schema-First Binary Serialization</h2>
 <p>Protocol Buffers (protobuf) is Google&rsquo;s language-neutral, platform-neutral, extensible mechanism for serializing structured data. Unlike JSON, it is binary and schema-first.</p>
 <p>Each field has a number (the <code>= 1</code>, <code>= 2</code> in the example) that is what actually goes on the wire. Field names are not serialized - only numbers. This makes the wire format compact. It also enables backward compatibility: if you add a new field to a message, old clients that don&rsquo;t know about it simply ignore the unknown field number. If you remove a field, old clients that expected it get the default value (zero, empty string, etc.). As long as you never reuse a field number for a different type, old and new code can interoperate.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why number the fields instead of just using names? Because the numbers are what goes over the wire, and that buys a lot. Renaming a field is free, since the bytes do not change. An old client that receives a field number it does not know simply skips it, which is how protobuf schemas evolve without breaking deployed code. The flip side is a sharp edge: reusing a deleted field&rsquo;s number for a different field makes old clients misread new data. Protobuf&rsquo;s <code>reserved</code> keyword exists so you can permanently retire numbers.</p>
+</blockquote>
 <p>The binary format is significantly smaller and faster to parse than JSON. Google&rsquo;s original documentation claimed 3-10x smaller and 20-100x faster than XML; against JSON the gap is smaller but still real, typically a few times smaller and several times faster to parse, depending on the data and the libraries.</p>
 <div class="sf" data-sf="player" data-src="/data/grpc/protobuf.json"></div> For services making millions of calls per minute, this is meaningful CPU and bandwidth savings.
 <p>The schema is also a contract. Renaming a field, changing its type or calling a method that does not exist shows up as a compile error when you regenerate the client code, not as a mysterious null pointer exception in production. (Proto3 deliberately has no &ldquo;required&rdquo; fields - a missing field just reads as its default - because required fields made it impossible to evolve schemas safely; validation of business rules stays in your code.)</p>
 <h2 id="http2-what-it-unlocks">HTTP/2: What It Unlocks</h2>
 <p>gRPC uses HTTP/2 as its transport, and this is not incidental. HTTP/2&rsquo;s properties are precisely what make gRPC&rsquo;s capabilities possible.</p>
 <p><strong>Multiplexing</strong>: multiple RPC calls can be in flight simultaneously over a single TCP connection. Unlike HTTP/1.1&rsquo;s one-request-at-a-time constraint, HTTP/2 assigns each request to a numbered stream. Response frames for different streams interleave on the wire. A slow response on one call does not block fast responses on others.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Does multiplexing finally eliminate head-of-line blocking? Only at the HTTP layer. Underneath, all streams still share one TCP connection, and TCP delivers bytes in order. If one packet is lost, every stream on that connection waits for the retransmission, even streams whose data arrived fine. On a lossy network, HTTP/2 can actually do worse than several HTTP/1.1 connections. This is the main reason HTTP/3 moved to QUIC over UDP, where each stream is ordered independently.</p>
+</blockquote>
 <p><strong>Header compression</strong>: HTTP/1.1 sends the full set of headers (content-type, authorization, etc.) on every request. HTTP/2 compresses headers using HPACK and can refer back to previously sent headers. For gRPC calls that send the same authorization token on every request, this saves significant bytes.</p>
 <p><strong>Binary framing</strong>: HTTP/2 frames are binary, not text. The HTTP/1.1 parsing problem (headers are free-form text with complex rules) is gone. This is both faster and less error-prone.</p>
 <p><strong>Full-duplex streaming</strong>: a single HTTP/2 stream can carry frames in both directions simultaneously. This enables gRPC&rsquo;s streaming modes in a way HTTP/1.1 cannot.</p>
@@ -282,6 +288,10 @@
 </table>
 <p>REST wins for: public APIs where consumers are unknown, browser clients (gRPC requires a translation proxy in browsers), APIs where human readability matters for debugging, teams without a good protobuf workflow.</p>
 <p>gRPC wins for: internal microservice communication where both client and server are under your control, high-throughput low-latency calls, streaming data, polyglot environments where you want type-safe generated clients in multiple languages, and anywhere you want the contract encoded and verified automatically.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A practical surprise when adopting gRPC: load balancing stops working. A gRPC client opens one long-lived HTTP/2 connection and sends all its RPCs over it. A Layer 4 load balancer balances connections, not requests, so every RPC from that client goes to the same backend forever, and newly added backends receive nothing. The fixes are a Layer 7 proxy that balances individual requests (Envoy, or a <a href="/posts/load-balancing-proxies/" target="_blank" rel="noopener noreferrer">service mesh</a>
+ sidecar) or client-side load balancing, where the client knows all backends and spreads calls itself.</p>
+</blockquote>
 <h2 id="where-grpc-is-used-in-production">Where gRPC Is Used in Production</h2>
 <p>gRPC is the open-source successor to Stubby, the RPC system Google has used internally for over a decade. Netflix, Square, Dropbox, Cisco and many other large tech companies use it for internal service-to-service calls. In Kubernetes, the API server speaks REST, but gRPC sits underneath it: etcd&rsquo;s API, and the container runtime (CRI) and storage (CSI) plugin interfaces. The Envoy proxy, the data plane of Istio and several other service meshes, speaks gRPC natively and uses it for its xDS configuration protocol.</p>
 <p>The pattern that emerges in practice: REST for the external-facing API layer (because public clients need it), gRPC for internal service-to-service communication (because the performance and contract guarantees matter, and you control both ends).</p>

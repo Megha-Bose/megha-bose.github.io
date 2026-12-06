@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -196,6 +196,9 @@
 <li><strong>Durability</strong>: once a transaction commits, it survives crashes and power failures.</li>
 </ul>
 <p>The common objection - &ldquo;SQL cannot scale&rdquo; - is mostly wrong. PostgreSQL, properly indexed and tuned, handles tens of thousands of queries per second and hundreds of millions of rows without breaking a sweat. The companies that moved away from SQL at scale were usually hitting specific access pattern problems, not raw capacity limits. Most teams that reach for a NoSQL database because they think their SQL database &ldquo;will not scale&rdquo; are premature.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If &ldquo;SQL cannot scale&rdquo; were true, Stack Overflow would be impossible: for years it served one of the busiest sites on the internet from a small number of SQL Server machines, with heavy caching in front. What does not scale easily on a single relational database is write throughput beyond one machine and data sizes beyond one machine&rsquo;s disks. Most applications never reach either limit. The ones that do usually know it well in advance, from numbers, not from a hunch.</p>
+</blockquote>
 <p>Start with PostgreSQL. Move to something else when you have a concrete reason, not a vague performance anxiety.</p>
 <h2 id="document-stores-the-whole-entity-in-one-place">Document Stores: The Whole Entity in One Place</h2>
 <p>Document stores - MongoDB, Firestore, DynamoDB in document mode, CouchDB - store each entity as a self-contained document, typically JSON. There is no fixed schema: documents in the same collection can have different fields.</p>
@@ -216,6 +219,10 @@
 }
 </code></pre></div><p>The entire user record - nested address, array of preferences, embedded subscription with its own nested features - is one document. Reading a user is one lookup. In a relational database, this might be four tables (users, addresses, user_preferences, subscriptions) requiring three joins to reconstruct.</p>
 <p>The core insight: document stores win when your dominant access pattern is &ldquo;give me everything about entity X.&rdquo; If you almost always read a full entity and rarely need to query across entities using relationships, document stores are faster to query and simpler to model.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Notice what a document really is: a join that was done once at write time and saved. That is the same trade as a <a href="/posts/feed-design-push-vs-pull/" target="_blank" rel="noopener noreferrer">precomputed feed</a>
+ or a database index - fast reads paid for with harder writes. The bill comes when shared data changes. If every order document embeds the customer&rsquo;s name and address, a customer moving house means updating every one of their orders, or accepting that old orders show the old address (which, for orders, may be exactly what you want). Embedding is right when the embedded data belongs to the parent and is not shared.</p>
+</blockquote>
 <p>The price is weaker joins. MongoDB has <code>$lookup</code> and, since version 4.0, multi-document transactions, but both are slower and less central than in a relational database. &ldquo;All users who placed orders over $1000 last month&rdquo; is awkward in a document store - you either denormalize (duplicate order data inside user documents, then keep it synchronized manually on every order), or join in application code (fetch all orders, then fetch each user - the N+1 problem, but now you chose it deliberately).</p>
 <p>Use document stores for: user profiles with variable structure, product catalogs where different product categories have different attributes, content management systems, configuration storage, any entity where the &ldquo;fetch everything about this one thing&rdquo; pattern dominates.</p>
 <h2 id="key-value-stores-the-lookup-table">Key-Value Stores: The Lookup Table</h2>
@@ -241,6 +248,9 @@ redis<span style="color:#f92672">.</span>set(<span style="color:#e6db74">&#34;lo
 <p>A concrete example: a messaging system stores each conversation&rsquo;s messages with <code>conversation_id</code> as the partition key and <code>timestamp</code> as the clustering key. Fetching the 50 most recent messages in a conversation is: locate the partition (one hop, O(1)) and scan the last 50 rows (sequential disk read). This is fast regardless of whether the table contains a billion rows, because it only touches one partition.</p>
 <p>Cassandra achieves high write throughput because writes append to an in-memory buffer (MemTable) and a sequential write-ahead log. No random writes, no immediate index updates. Writes are always fast. Reads can be more expensive - they may need to merge data from the MemTable and several on-disk SSTables.</p>
 <p>The constraint that trips people up: the schema must be designed around the queries you intend to run. You cannot query arbitrary columns. If you realize you need a query that does not match your partition key, you need a separate table with a different partition key, maintained via denormalization. The upfront design discipline is significant.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why can&rsquo;t Cassandra just add an index when you need a new query? Because the partition key decides which node holds the data. A query on any other column has no idea which node to ask, so it must ask all of them, and a scatter-gather across a hundred nodes is exactly the cost the design was meant to avoid. (Cassandra does have secondary indexes, and their documentation warns against them for high-cardinality columns for this reason.) The idiomatic answer is a second table with the same data, keyed for the new query, written alongside the first. In wide-column stores, you denormalize per query by design.</p>
+</blockquote>
 <p>Use wide-column stores for: time-series data (IoT sensor readings, application metrics), activity logs, message history, any high-write workload where the query patterns are known in advance.</p>
 <h2 id="graph-databases-when-relationships-are-the-data">Graph Databases: When Relationships Are the Data</h2>
 <p>In a relational database, a relationship between two entities is an implicit thing - a foreign key you join on. In a graph database (Neo4j, Amazon Neptune, ArangoDB), relationships are first-class objects stored explicitly with their own properties.</p>
