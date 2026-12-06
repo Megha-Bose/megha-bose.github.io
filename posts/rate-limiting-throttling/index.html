@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -203,12 +203,18 @@
 <p>The <strong>leaky bucket</strong> algorithm is related but inverts the metaphor. Requests flow into a bucket (a queue); the bucket leaks at a fixed rate regardless of how fast requests arrive. If the bucket is full, incoming requests are dropped.</p>
 <p>The difference from token bucket is that leaky bucket enforces a smooth output rate. No matter how fast requests arrive, they are processed at exactly the configured rate. This is useful when you need to protect a downstream system that cannot handle bursty load - a database that saturates at 100 writes per second, for instance.</p>
 <p>Token bucket allows bursts up to the bucket capacity. Leaky bucket smooths all bursts into a constant rate. The choice depends on whether your backend can tolerate short bursts.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If the two buckets feel like mirror images, that is because they are. Run as a meter rather than a queue, a leaky bucket that drains at rate $r$ with depth $b$ accepts exactly the same requests as a token bucket that fills at rate $r$ with capacity $b$. One counts tokens available; the other counts room left. The real difference in this post is what happens to excess requests: a token bucket rejects them now, while a leaky bucket with a queue delays them. Rejecting and delaying are policy choices, and both can sit on top of the same arithmetic.</p>
+</blockquote>
 <hr>
 <h2 id="fixed-and-sliding-windows">Fixed and Sliding Windows</h2>
 <p>The simplest limiter of all is the <strong>fixed window counter</strong>: count requests per client in each calendar window (&ldquo;1000 per hour, resetting at the top of the hour&rdquo;) and reject once the count hits the limit. It is one integer per client, and it has an edge case the buckets don&rsquo;t: a client can double its effective rate around the reset boundary. It can make 1000 requests at 11:59 and another 1000 at 12:00 - 2000 requests in two minutes while technically respecting the limit.</p>
 <p><strong>Sliding window</strong> eliminates this by maintaining a count over a rolling time window rather than a fixed one. At any point in time, the count is the number of requests in the last N seconds. This prevents the boundary burst at the cost of slightly more bookkeeping.</p>
 <div class="sf" data-sf="player" data-src="/data/rate-limiting-throttling/limiters.json"></div>
 <p>A practical implementation: store a sorted list of request timestamps for each client, and count how many fall within the last window. On each request, discard expired timestamps, count the remaining ones, and reject if the count exceeds the limit. This gets expensive for high-traffic clients because the list of timestamps grows large. A compromise is the <strong>sliding window counter</strong>: divide time into fixed buckets (1-minute buckets for an hourly limit), keep the last two buckets, and interpolate: current count = current bucket + previous bucket * (elapsed fraction of current period).</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A sorted list of every timestamp, per client, sounds expensive at scale, and it is. The common compromise is the <strong>sliding window counter</strong>: keep only two counts, the current fixed window and the previous one, and estimate the rolling count as $\text{prev} \times (\text{fraction of the previous window still in range}) + \text{current}$. It assumes requests were spread evenly across the previous window, which is not exactly true, but Cloudflare reported that this approximation misjudged only about 0.003% of requests across their traffic. Two integers per client instead of a list of timestamps.</p>
+</blockquote>
 <hr>
 <h2 id="where-rate-limits-live">Where Rate Limits Live</h2>
 <p>Rate limiting can happen at multiple layers, and which layer is appropriate depends on what you are protecting.</p>
@@ -232,6 +238,10 @@
 <p><strong>Exponential backoff</strong> is the standard: after the first failure, wait 1 second. After the second, wait 2 seconds. After the third, 4 seconds. After the fourth, 8 seconds, and so on. This prevents a client from hammering a struggling service with constant retries.</p>
 <p>The problem with pure exponential backoff across many clients is synchronization. If 1000 clients all back off after the same overload event, they will all retry at almost the same time, creating the same overload spike that caused the failure. This is the thundering herd.</p>
 <p><strong>Jitter</strong> is the fix: instead of waiting exactly 8 seconds, wait a random amount between 0 and 8 seconds. The clients spread their retries across the backoff window, smoothing out the retry wave. AWS&rsquo;s guidance recommends &ldquo;full jitter&rdquo; - a random wait between 0 and the full backoff ceiling - and its SDKs' standard retry mode uses it.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Randomized backoff is an old idea showing up again. Classic Ethernet used <strong>binary exponential backoff</strong>: after the $k$-th collision on a shared cable, a station waits a random number of slots between 0 and $2^k - 1$. <a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft</a>
+ uses randomized election timeouts for the same reason. Whenever many independent parties react to the same event, a deterministic rule makes them collide again in lockstep, and randomness is the cheapest way to break the symmetry without any coordination.</p>
+</blockquote>
 <p>The rule: whenever you implement a retry loop, add jitter. A retry loop without jitter is a thundering herd waiting to happen.</p>
 <hr>
 <h2 id="summary">Summary</h2>

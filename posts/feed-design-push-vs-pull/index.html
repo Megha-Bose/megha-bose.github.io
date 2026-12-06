@@ -166,7 +166,7 @@ This question turns out to be the central design decision in social feed archite
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -199,6 +199,10 @@ This question turns out to be the central design decision in social feed archite
 <p><strong>Where push fails:</strong></p>
 <p>Write amplification is the fundamental problem. A user with 10 million followers generates 10 million writes per post. Storage cost grows as followers multiplied by posts - every post is duplicated across every follower&rsquo;s feed. Deleting a post means removing it from potentially millions of feed entries. A user unfollowing someone requires cleaning up past feed entries retroactively - or accepting that stale entries will be filtered at read time.</p>
 <p>The inactive user problem is subtle but real. Users who have not logged in for months still have feeds being updated. Storage accumulates for feeds no one will read.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If push versus pull feels like a brand-new problem, it is an old one. A precomputed feed is a <strong>materialized view</strong>: the result of a query (&ldquo;recent posts by people I follow&rdquo;) stored ahead of time and updated on every write. Pull is just running the query when asked. Databases face the same tradeoff with <a href="/posts/databases-indexes/" target="_blank" rel="noopener noreferrer">indexes</a>
+: every index makes some reads fast and every write slower. Fan-out on write is an index on &ldquo;posts by people I follow,&rdquo; and a celebrity&rsquo;s post is an index update with 100 million entries.</p>
+</blockquote>
 <hr>
 <h2 id="pull-fan-out-on-read">Pull: Fan-Out on Read</h2>
 <p>The pull model computes a user&rsquo;s feed on demand. When a user loads their feed, the system queries the post store for recent posts from each account they follow, merges and sorts the results in application memory, and returns the result.</p>
@@ -224,6 +228,10 @@ This question turns out to be the central design decision in social feed archite
 </ol>
 <p>This bounds both failure modes. Write amplification is bounded: no fan-out for high-follower accounts, regardless of follower count. Read latency is bounded: pull only applies to a small number of celebrity accounts, not to every followed account.</p>
 <p>The system must classify accounts dynamically. A user who gains a million followers becomes a celebrity in the system&rsquo;s view. Other large platforms use variations of the same idea; the exact thresholds are rarely published, and they are tuned to each system&rsquo;s ratio of reads to writes.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Does the hybrid model just move the pain to readers who follow many celebrities? Somewhat: a user following 50 celebrities merges 50 timelines on every load. But those 50 timelines are the same ones millions of other users are reading, so they are the best-cached data in the system. Each celebrity&rsquo;s recent posts become one hot, read-heavy key, and <a href="/posts/the-hot-partition-problem/" target="_blank" rel="noopener noreferrer">hot read keys</a>
+ are the easy kind: you serve them from many cache copies. The hybrid turns a write problem that cannot be cached into a read problem that can.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/feed-design-push-vs-pull/hybrid.json"></div>
 <hr>
 <h2 id="kafka-as-the-fan-out-backbone">Kafka as the Fan-Out Backbone</h2>

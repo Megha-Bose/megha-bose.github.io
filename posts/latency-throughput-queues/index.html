@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -197,11 +197,17 @@
 <p>Little&rsquo;s Law is a mathematical result from queuing theory, proven under remarkably general conditions. You don&rsquo;t need Poisson arrivals or exponential service times. It holds almost universally:</p>
 <p>$$L = \lambda W$$</p>
 <p>Where $L$ is the average number of items in the system (queued <em>plus</em> being processed), $\lambda$ is the arrival rate (items per second), and $W$ is the average time an item spends in the system (seconds, including queue wait time plus service time).</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How can a law hold &ldquo;under remarkably general conditions&rdquo; with no assumption about arrival or service distributions? Because it is accounting, not probability. Draw how many requests are in the system over a long period $T$. The area under that curve can be added up two ways: as average occupancy times time ($L \cdot T$), or as the sum of every request&rsquo;s time in the system (number of requests $\lambda T$ times average stay $W$). The same area counted twice gives $L \cdot T = \lambda T \cdot W$. No distributions needed, which is why it works for coffee shops, CPUs, and Kafka consumers alike.</p>
+</blockquote>
 <p>This equation is a sizing tool. If your request processing time is 50ms and you&rsquo;re receiving 1,000 requests per second, Little&rsquo;s Law says you need the system to support $L = 1000 \times 0.05 = 50$ concurrent requests in flight at any time. If your application thread pool has 20 threads, requests start queuing - and queued requests add to $W$, which increases $L$, which creates more queuing. The feedback loop tightens.</p>
 <p>Little&rsquo;s Law also explains why latency spikes when throughput is sustained near capacity. If $\lambda$ stays constant but the time in system $W$ increases (say, the database gets slower under load), $L$ must grow - more requests pile up. Those queued requests then experience additional wait time, further increasing $W$. This is not a metaphor. It is arithmetic.</p>
 <h2 id="the-hockey-stick-why-85-utilization-is-the-danger-zone">The Hockey Stick: Why 85% Utilization Is the Danger Zone</h2>
 <p>The M/M/1 queue is the simplest queuing theory model - Poisson arrivals, exponential service times, one server. Its closed-form result for mean queue length as a function of utilization $\rho = \lambda / \mu$ (arrival rate divided by service rate):</p>
 <p>$$L_q = \frac{\rho^2}{1 - \rho}$$</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If real traffic is not exponential, why trust this formula? Treat it as a shape, not a prediction. The general rule (Kingman&rsquo;s approximation) is that waiting time grows like $\frac{\rho}{1-\rho}$ times a variability factor, $\frac{C_a^2 + C_s^2}{2}$, where $C_a$ and $C_s$ measure how variable arrivals and service times are. With perfectly constant service times, queues are half as long as M/M/1 ($L_q = \frac{\rho^2}{2(1-\rho)}$). Bursty traffic or a few very slow requests make them longer. The $\frac{1}{1-\rho}$ blow-up near full load is always there; only the multiplier changes.</p>
+</blockquote>
 <p>Work through the numbers:</p>
 <table>
 <thead>
@@ -243,6 +249,10 @@
 </table>
 <div class="sf" data-sf="player" data-src="/data/latency-throughput-queues/queue.json"></div>
 <p>The hockey stick shape is unmistakable. From 50% to 80% utilization, queue length grows slowly and manageably. Then at around 85%, the curve bends sharply upward. A small additional load increase causes a dramatic increase in queue depth and, through Little&rsquo;s Law, in latency. This is the hockey stick - and it&rsquo;s why you never run a production system above 70-80% sustained utilization.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A surprising consequence: one shared queue served by several servers beats separate queues for each server, even with the same total capacity. With separate lines, one server can sit idle while another&rsquo;s line is long; with a single line, that never happens. This is why banks and airports use one snaking line, and why it matters how a <a href="/posts/load-balancing-proxies/" target="_blank" rel="noopener noreferrer">load balancer</a>
+ picks backends: round-robin behaves like separate queues, while &ldquo;least connections&rdquo; or &ldquo;pick the less busy of two random servers&rdquo; behave much more like one shared queue.</p>
+</blockquote>
 <p>Real systems violate M/M/1 assumptions constantly: traffic is bursty, not Poisson; service times are multimodal, not exponential; there are many servers, not one. But the qualitative shape holds universally. Near-100% utilization causes nonlinear latency growth in every queuing system, under every workload. The math is unambiguous.</p>
 <p>Cloud auto-scaling triggers should account for this. Scaling at 90% CPU utilization means you&rsquo;re already in the hockey stick region - latency has already spiked. Scaling at 60-70% gives headroom. AWS auto-scaling groups support custom metrics, including queue depth, as scaling triggers - and queue depth is often a better signal than CPU percentage because it directly reflects the user experience.</p>
 <h2 id="back-pressure-what-happens-when-queues-fill">Back-Pressure: What Happens When Queues Fill</h2>

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -200,6 +200,9 @@
 <p><strong>Closed</strong> (normal operation): requests flow through normally. The breaker tracks the failure rate. If failures stay below the threshold, the circuit stays closed.</p>
 <p><strong>Open</strong> (dependency failing): the failure rate exceeded the threshold. The breaker stops sending requests to the dependency immediately and returns a fast failure to callers. This is key: a fast failure, not a slow one. The caller gets an error quickly rather than waiting for a timeout. Threads are not held waiting. The call chain does not cascade.</p>
 <p><strong>Half-open</strong> (recovery probe): after a configured cooldown period, the breaker allows a single test request through. If that request succeeds, the breaker closes and normal traffic resumes. If it fails, the breaker returns to open and the cooldown resets.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why does half-open let only one or a few requests through instead of reopening fully? A dependency that has just come back is at its most fragile: caches cold, connection pools empty, possibly still catching up on a backlog. Sending it full traffic at once can knock it straight back over, and the breaker would bounce between open and closed indefinitely. Many implementations go further and ramp traffic up gradually after closing, which is the same idea as TCP&rsquo;s slow start: probe gently, then grow.</p>
+</blockquote>
 <p>The circuit breaker serves two purposes. First, it protects the caller from slow failures - instead of waiting 30 seconds for a timeout, you get an immediate error you can handle. Second, it gives the failing dependency space to recover. A dependency that is failing under load gets fewer requests when the circuit is open, which may be exactly what it needs.</p>
 <div class="sf" data-sf="player" data-src="/data/reliability-patterns/breaker.json"></div>
 <p>Netflix&rsquo;s Hystrix library popularized circuit breakers in the JVM ecosystem (it has been in maintenance mode since 2018; Resilience4j is its usual successor). In modern microservices, circuit breaker logic often lives in a service mesh like Envoy or Istio, which implements it transparently without requiring each service to implement it in code.</p>
@@ -217,6 +220,9 @@
 <p><strong>Synchronized retries:</strong> if many clients back off for the same fixed interval (say, all retry after 5 seconds), they all send their requests at the same moment, creating a load spike every 5 seconds.</p>
 <p><strong>Exponential backoff with jitter</strong> addresses both. The wait time grows exponentially with each retry (1s, 2s, 4s, 8s, 16s&hellip;) and is randomized within the interval (wait between 0 and 8 seconds, not exactly 8). This reduces load during outages and desynchronizes retries across clients.</p>
 <p>Retries should also respect a maximum attempt count. A request that has failed five times in a row is not going to succeed on the sixth attempt if the underlying failure is persistent. Stop retrying and surface the error.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Retries at every layer feel like defense in depth. They are the opposite. If the frontend, the API service, and the data service each retry 3 times, one failing database call can turn into $3 \times 3 \times 3 = 27$ attempts, all arriving exactly when the database is already struggling. The usual rules: retry at one layer only (normally the one closest to the user), and give each client a <strong>retry budget</strong>, for example &ldquo;retries may add at most 10% on top of normal traffic,&rdquo; so retries switch off automatically when most requests are failing.</p>
+</blockquote>
 <hr>
 <h2 id="backpressure">Backpressure</h2>
 <p>When a consumer cannot keep up with a producer, what should the producer do?</p>
@@ -224,6 +230,9 @@
 <p><strong>Backpressure</strong> is the mechanism by which a consumer signals to a producer to slow down. In synchronous systems, this is simple: the producer calls the consumer and waits for a response, so a slow consumer naturally throttles the producer. In asynchronous systems - queues, event streams - the producer and consumer are decoupled, and backpressure requires explicit signaling.</p>
 <p>Reactive programming frameworks (Rx, Akka Streams, Project Reactor) build backpressure into their abstractions. A consumer signals how many items it can handle; a producer respects that signal and does not emit faster than the consumer can absorb. Kafka&rsquo;s consumer group lag is a visible manifestation of backpressure: if lag is growing, the consumer is behind the producer, and something needs to change.</p>
 <p>In a simpler form: if your queue depth is growing beyond a threshold, start rejecting new items at the producer side rather than continuing to enqueue. It is better to reject new requests cleanly than to accept them into a queue that will deliver them too late or not at all.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Here is the uncomfortable part: removing the cause of an overload does not always end it. A brief spike makes requests slow; slow requests time out; clients retry; retries keep load above capacity; the server spends its time on requests whose callers have already given up. The trigger is gone, yet the system stays down. This is called a <strong>metastable failure</strong> (Bronson et al., 2021), and it explains many outages that &ldquo;recovered only after we blocked all traffic.&rdquo; The defense is <strong>load shedding</strong>: drop work you cannot finish in time, such as requests that have already waited longer than the caller&rsquo;s deadline. Some systems even switch the queue to LIFO under overload, so that the freshest requests, whose callers are still waiting, get served first.</p>
+</blockquote>
 <hr>
 <h2 id="graceful-degradation">Graceful Degradation</h2>
 <p>When a dependency is unavailable, there are often two options: fail the entire request, or degrade gracefully and return something less than optimal.</p>

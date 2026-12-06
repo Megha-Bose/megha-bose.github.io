@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -181,6 +181,9 @@
 <hr>
 <h2 id="what-creates-hot-partitions">What Creates Hot Partitions</h2>
 <p><strong>Power-law distributions in access patterns</strong> are the fundamental cause. Hash-based sharding distributes keys evenly across the keyspace - but only if traffic is distributed evenly across keys. In almost every real system it is not. User-generated content follows a power law: a tiny fraction of content accounts for the vast majority of reads. A single tweet from Beyoncé gets hundreds of millions of impressions; the average tweet gets three. The shard holding Beyoncé&rsquo;s data absorbs traffic proportional to her popularity, not to the total number of users.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How lopsided is &ldquo;power law,&rdquo; in numbers? Under a Zipf distribution with exponent 1, the $k$-th most popular key gets traffic proportional to $1/k$. With a million keys, the normalizing constant is about $\ln(10^6) + 0.58 \approx 14.4$, so the single most popular key receives roughly $1/14.4 \approx 7%$ of all requests. Spread the keys over 100 shards and a fair shard should carry 1% of traffic, but the shard holding the top key carries at least 7%. No hash function can fix that, because the problem is one key, not many.</p>
+</blockquote>
 <p><strong>Celebrity and viral content</strong> is the acute version. An account with 50 million followers posts something. That post&rsquo;s shard absorbs a spike orders of magnitude larger than any typical post. The shard has no way to adapt - it is a fixed slice of the keyspace, and all requests for that content must go through it.</p>
 <p><strong>Sequential and time-based partition keys</strong> create a different failure mode: monotonic hot partitions. If your shard key is a timestamp or auto-incrementing integer, all new writes go to the &ldquo;latest&rdquo; partition - always the same one. This is one of the most common operational mistakes in systems using Bigtable, HBase, or DynamoDB with a poorly chosen key. The last partition is always hot; all prior partitions are cold and idle. You get the worst of both worlds: wasted capacity and a saturated write path.</p>
 <p><strong>Thundering herd at cache miss:</strong> a thundering herd is what happens when many processes or requests are all waiting for the same event and then all wake up simultaneously when it occurs. The classic example: a cached item expires. Thousands of concurrent requests all simultaneously see an empty cache and all rush to fetch the data from the underlying database at the same time. The spike is brief but can be catastrophic. This is structurally the same problem as viral content - concentrated traffic on one destination - triggered by a timer rather than popularity.</p>
@@ -213,6 +216,9 @@ product:viral-item:N-1
 </code></pre><p>Pick the shard suffix randomly on write. On read, you need to retrieve data from all N shards and combine the results - this is called <strong>scatter-gather</strong>: you scatter the query outward to multiple locations in parallel, then gather (merge) the responses back into a single answer. The hot key&rsquo;s traffic is now distributed N-ways.</p>
 <div class="sf" data-sf="player" data-src="/data/the-hot-partition-problem/hot.json"></div>
 <p>The cost of scatter-gather is that reads become N parallel requests instead of one, plus the work of merging. For write-heavy hot keys, this is a good trade. For read-heavy keys with high N, the overhead of merging becomes significant. N is tunable - size it to the actual hotness factor, not a fixed number.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Salting a hot key that is mostly read is often the wrong tool, and it is worth seeing why. Salting helps writes, because a counter split into N sub-counters takes N times the write rate and you sum on read. For a hot read, every reader now pays for N reads instead of one. Read-hot keys are better served by more copies of the same value: a cache, an in-process copy on each app server, or extra replicas of that one item. Split what is written hot; copy what is read hot.</p>
+</blockquote>
 <hr>
 <h2 id="solution-2-dynamodb-adaptive-capacity---and-why-it-is-not-enough">Solution 2: DynamoDB Adaptive Capacity - and Why It Is Not Enough</h2>
 <p>DynamoDB has a feature called adaptive capacity that automatically redistributes provisioned throughput from cold partitions to hot ones. It detects usage imbalance and shifts capacity in response. For moderate, sustained hot partitions - where one item legitimately needs more throughput than its partition was allocated - this buys significant relief without application changes.</p>
@@ -242,6 +248,10 @@ product:viral-item:N-1
 <hr>
 <h2 id="real-world-architectures">Real-World Architectures</h2>
 <p><strong>Twitter&rsquo;s hybrid fan-out:</strong> Twitter resolved the celebrity problem by setting a follower-count threshold. Accounts below the threshold use write-time fan-out: a post is pushed into each follower&rsquo;s precomputed timeline at post time. Accounts above the threshold are handled differently - their posts are not fanned out on write. Instead, they are pulled and merged into each requesting user&rsquo;s feed at read time. This bounds write amplification for high-follower accounts. The fan-out workers are no longer asked to write to 100 million timelines for a single post.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Step back and the Beyoncé fix is a general pattern, worked out in detail in <a href="/posts/feed-design-push-vs-pull/" target="_blank" rel="noopener noreferrer">feed design</a>
+. Push (fan-out on write) is cheap for reads and explodes when one writer has huge reach. Pull (fan-out on read) is cheap for writes and explodes when one reader follows too much. The hybrid treats the few extreme keys differently from the many ordinary ones. The same move shows up in hot-key caches, in DynamoDB&rsquo;s split-for-heat, and in databases that store &ldquo;heavy hitters&rdquo; separately: design for the typical key, then special-case the head of the power law.</p>
+</blockquote>
 <p><strong>Redis Cluster and hot slots:</strong> Redis Cluster divides its entire keyspace into 16,384 hash slots. Every key is mapped to one of these slots via a hash function, and each slot lives on exactly one node. If multiple high-traffic keys happen to map to the same slot, that node is hot. Redis Cluster does not automatically rebalance within a slot - the application must use key salting and perform scatter-gather at the application layer.</p>
 <p><strong>Consistent hashing and virtual nodes:</strong> Most distributed databases use a technique called consistent hashing to distribute keys across nodes. Imagine the keyspace arranged in a circle - a hash ring. Each node owns a segment of that ring, and a key is routed to the node whose segment starts closest to the key&rsquo;s position on the ring. The advantage over simple modular hashing is that when you add or remove a node, only the keys in the affected segment need to be moved - not all keys.</p>
 <p>Virtual nodes extend this: instead of each physical node owning one segment of the ring, each physical node is assigned multiple smaller segments scattered around the ring. This improves distribution, especially when nodes have different capacities. But consistent hashing and virtual nodes distribute keyspace uniformly - they do not distribute access patterns uniformly. A hot key on consistent hashing is still a hot key; you have just made it cheaper to add more nodes around it.</p>

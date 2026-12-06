@@ -166,7 +166,7 @@ This is the moment every successful data-intensive system eventually faces: the 
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -198,6 +198,10 @@ This is the moment every successful data-intensive system eventually faces: the 
 <p>When the primary fails, a replica must be promoted. Automated failover tools (Patroni for PostgreSQL, AWS RDS Multi-AZ) detect primary failure and elect a new primary within seconds to minutes. During this window, writes fail.</p>
 <p>The more dangerous failure is <strong>split-brain</strong>: two nodes both believe they are the primary and accept writes simultaneously. This happens when the primary becomes unreachable due to a network partition but is still running. Both the primary and the promoted replica accept writes. When the partition heals, the two divergent write histories must be reconciled - some data is lost.</p>
 <p>The standard countermeasure is <strong>fencing</strong>. Before a replica promotes, it ensures the old primary cannot accept writes. In cloud environments, this means revoking the old primary&rsquo;s network access or terminating its instance. In bare-metal environments, STONITH (Shoot The Other Node In The Head) literally powers off the old primary via a remote management interface. Fencing sounds violent; it prevents data loss.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If split-brain and fencing sound familiar, it is because consensus protocols solve the same problem with a number. <a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft</a>
+ tags every leader with a term, and nodes reject messages from older terms. Fencing tokens in lock services work the same way. A promoted replica gets a higher epoch, and storage rejects writes stamped with the old epoch. A stale primary that wakes up and keeps accepting writes is harmless if every write it sends is rejected. Most real fencing comes down to &ldquo;increment a counter and make everyone check it.&rdquo;</p>
+</blockquote>
 <h2 id="sharding-split-the-data-itself">Sharding: Split the Data Itself</h2>
 <p>Sharding <strong>horizontally partitions</strong> the dataset across multiple servers. Each server owns a subset of the data - a <strong>shard</strong>. A write for user 5001 goes to the shard that owns users 5000 - 6000; a write for user 1001 goes to a different shard. Total storage and write throughput scale with the number of shards.</p>
 <h3 id="range-sharding">Range Sharding</h3>
@@ -209,6 +213,10 @@ This is the moment every successful data-intensive system eventually faces: the 
 <p>Apply a hash function to the shard key and use modulo:</p>
 <pre tabindex="0"><code>shard_id = hash(user_id) % num_shards
 </code></pre><p><strong>Advantage</strong>: distributes data uniformly regardless of key ordering. No hot spots.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;No hot spots&rdquo; is true for keys, not for traffic. Hashing spreads distinct keys evenly, but every request for the same key still lands on the same shard. One celebrity account, one viral product, one tenant with a cron job firing at midnight, and a perfectly uniform hash still produces one overloaded shard. Hash sharding fixes skew in the key space, not skew in access frequency, which is why <a href="/posts/the-hot-partition-problem/" target="_blank" rel="noopener noreferrer">the hot partition problem</a>
+ gets its own post.</p>
+</blockquote>
 <p><strong>Disadvantage</strong>: range queries require hitting all shards (scatter-gather). <code>WHERE user_id BETWEEN 50000 AND 75000</code> could have users scattered across every shard - the database must query all of them and merge results. Aggregate queries (<code>COUNT</code>, <code>SUM</code>, <code>AVG</code>) require collecting partial results from every shard and combining.</p>
 <p>Hash sharding is the default choice when write uniformity is more important than range query efficiency. For most key-value access patterns (look up a user by ID, look up an order by ID), hash sharding is appropriate.</p>
 <h3 id="directory-sharding">Directory Sharding</h3>
@@ -254,6 +262,9 @@ This is the moment every successful data-intensive system eventually faces: the 
 <li>Merge and return.</li>
 </ol>
 <p>Scatter-gather latency is the maximum latency across all shards, not the average - the slow shard determines the total response time. This tail latency problem compounds as the number of shards grows.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;The slow shard determines the total response time&rdquo; deserves a number. If each shard has a 1% chance of a slow response, a query fanned out to 100 shards hits at least one slow shard $1 - 0.99^{100} \approx 63%$ of the time. Scatter-gather turns each shard&rsquo;s rare tail into your typical latency. This is one more reason to pick a shard key that matches your most common query: a query that hits one shard pays one shard&rsquo;s tail, not the worst of a hundred.</p>
+</blockquote>
 <p>Cross-shard joins are generally not supported natively. If user data is on one shard and order data is on another, joining them requires fetching one result set and doing the join in application memory. At scale, this means denormalizing data so related entities are co-located on the same shard, or giving up on online joins entirely and running cross-entity analytics in a data warehouse (BigQuery, Redshift, Snowflake) where scatter-gather over many nodes is the normal operational model.</p>
 <h2 id="mysql-sharding-at-youtube-vitess">MySQL Sharding at YouTube: Vitess</h2>
 <p>YouTube sharded MySQL long before the managed alternatives existed. By 2010, they were running hundreds of MySQL shards manually. The operational overhead was brutal: schema changes required coordinating across hundreds of databases, shard management was manual, and query routing was application-side.</p>

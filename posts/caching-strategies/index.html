@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -192,6 +192,9 @@
 <p>The most common pattern. The application explicitly manages the cache.</p>
 <p>Read path: check the cache first. On a hit, return immediately. On a miss, query the database, store the result in cache, then return it.</p>
 <p>Write path: write to the database, then delete the cache entry for that key. The next read will re-populate from the fresh database value.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why delete the cache entry instead of writing the new value into it? Because two concurrent writers can race. Writer A sets the database to 1, writer B sets it to 2, then B updates the cache to 2, then A (delayed) updates the cache to 1. The database says 2, the cache says 1, and it stays wrong until the TTL expires. A delete has no value to get out of order: whichever delete lands last, the next read fetches the truth. Deleting is the idempotent, order-insensitive choice.</p>
+</blockquote>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">get_user</span>(user_id):
     key <span style="color:#f92672">=</span> <span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;user:</span><span style="color:#e6db74">{</span>user_id<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
     cached <span style="color:#f92672">=</span> redis<span style="color:#f92672">.</span>get(key)
@@ -218,6 +221,10 @@
 <h3 id="write-back-write-behind">Write-Back (Write-Behind)</h3>
 <p>Write to the cache first. Return the response to the user immediately. Flush to the database asynchronously, in batches.</p>
 <p>This is how operating systems handle ordinary file writes: writes go to an in-memory page cache and are flushed to disk in the background. The write feels instant; the actual disk write happens later in the background.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Write-back sounds reckless next to a database&rsquo;s durability promise, yet databases do it all the time: the buffer pool is a write-back cache, and dirty pages reach disk much later. The trick that makes it safe is the <a href="/posts/write-ahead-log/" target="_blank" rel="noopener noreferrer">write-ahead log</a>
+. The change is durably appended to a log first, then the cached page is updated, and the flush happens whenever convenient. Write-back plus a log gives you write-back&rsquo;s speed with write-through&rsquo;s safety, which is exactly why every serious storage engine is built that way.</p>
+</blockquote>
 <p>The appeal: dramatically faster writes. A counter that increments on every page view - if you wrote that to the database on every increment, you would be doing millions of database writes per day. Write-back accumulates the increments in Redis and flushes the total every few seconds. The database sees one write per flush interval, not one per page view.</p>
 <p>The risk: data in the cache that has not been flushed to the database is at risk. If the cache server crashes before the flush, those writes are lost. This is acceptable for like counters and analytics (losing a few events in a crash is fine), and completely unacceptable for financial transactions.</p>
 <h3 id="write-around">Write-Around</h3>
@@ -261,6 +268,9 @@
         time<span style="color:#f92672">.</span>sleep(<span style="color:#ae81ff">0.05</span>)
         <span style="color:#66d9ef">return</span> get_with_lock(key, fetch_fn, ttl)
 </code></pre></div><p><strong>Probabilistic early expiration (XFetch)</strong>: instead of waiting for TTL to hit zero, start probabilistically refreshing the cache before it expires. The closer the key is to expiry, the higher the probability that any given request triggers a background refresh. Popular keys stay warm continuously; the cache is never actually empty when traffic is high. On its own it does not stop several requests from refreshing at once - at thousands of requests per second, many can roll a refresh within the same few milliseconds - so it is often combined with the lock above.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why does XFetch involve the logarithm of a random number? The rule is: refresh early if $\text{now} - \Delta \cdot \beta \cdot \ln(\text{rand}()) \geq \text{expiry}$, where $\Delta$ is how long a recompute takes. Since $\text{rand}() \in (0,1)$, $-\ln(\text{rand}())$ is a positive number drawn from an exponential distribution. Each request looks a random distance into the future and refreshes if that lands past expiry. Far from expiry almost nobody refreshes; close to expiry the chance climbs quickly. With heavy traffic, one request almost surely refreshes just before expiry, and the herd never forms.</p>
+</blockquote>
 <p><strong>Stale-while-revalidate</strong>: serve the stale cached value immediately, while triggering a background refresh. The user gets a fast response (possibly 1-2 minutes stale). The cache refreshes asynchronously. The HTTP <code>Cache-Control: stale-while-revalidate=60</code> directive instructs CDNs to do exactly this. For application-level caching, the same idea applies: return the old value now, refresh the cache in a background thread.</p>
 <p><strong>Request coalescing</strong>: if a thousand requests arrive for a cold key simultaneously, funnel them into a single upstream database request. All pending requests wait for the one upstream call to complete, then share its result. The Dataloader library (used heavily in GraphQL resolvers) implements this as its core primitive.</p>
 <h2 id="redis-data-structures-for-practical-caching">Redis Data Structures for Practical Caching</h2>
