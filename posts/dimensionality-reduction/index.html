@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -218,6 +218,9 @@
 <p>$$\text{KL}(P \| Q) = \sum_{i \neq j} p_{ij} \log \frac{p_{ij}}{q_{ij}}$$</p>
 <p>The asymmetry of KL divergence matters: it penalizes heavily when $p_{ij}$ is large but $q_{ij}$ is small (nearby points mapped far apart) more than when $p_{ij}$ is small but $q_{ij}$ is large (distant points mapped nearby). The result is that local neighborhood structure is well-preserved; global distances are not.</p>
 <p><strong>Limitations of t-SNE.</strong> The 2D embedding is not a projection - you cannot apply it to new points without rerunning the algorithm. The result depends on hyperparameters (perplexity, learning rate, number of iterations) and the random initialization. Cluster sizes and inter-cluster distances in a t-SNE plot are not meaningful - two clusters that appear close may be globally distant. t-SNE is useful for visualization and exploration, not for learning representations used in downstream tasks.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> t-SNE plots are easy to over-read. The sizes of clusters mean nothing, because t-SNE adapts to local density and expands tight clusters and shrinks loose ones. The distances between clusters mostly mean nothing either, because the objective only cares about neighbors. And with a low perplexity, t-SNE can draw convincing clumps from pure random noise. (Wattenberg, Viégas, and Johnson&rsquo;s interactive article &ldquo;How to Use t-SNE Effectively&rdquo; shows all three.) Read t-SNE for &ldquo;which points are neighbors,&rdquo; and confirm anything else with another method.</p>
+</blockquote>
 <hr>
 <h2 id="umap-faster-with-better-global-structure">UMAP: Faster with Better Global Structure</h2>
 <p><strong>Uniform Manifold Approximation and Projection</strong> (McInnes et al., 2018) shares t-SNE&rsquo;s goal of visualizing high-dimensional data in 2D or 3D, but is faster and better at preserving global structure.</p>
@@ -233,6 +236,10 @@
 <p>The encoder $f: \mathbb{R}^d \to \mathbb{R}^k$ compresses the input to a low-dimensional latent representation $z$. The decoder $g: \mathbb{R}^k \to \mathbb{R}^d$ reconstructs the original from $z$. Training minimizes reconstruction loss $\|x - \hat{x}\|^2$.</p>
 <p>The bottleneck dimension $k$ is the dimensionality of the representation. By forcing information through this bottleneck, the network must learn to compress - keeping only the most important structure and discarding noise.</p>
 <p><strong>Why autoencoders can do what PCA cannot.</strong> PCA can only learn linear projections. If the low-dimensional structure is nonlinear (a curved manifold, a set of discrete clusters, a generative factor like &ldquo;rotation angle&rdquo; or &ldquo;facial expression&rdquo;), PCA will miss it. An autoencoder with nonlinear activations can represent and exploit this structure. A nonlinear encoder can &ldquo;unfold&rdquo; the Swiss roll that PCA cannot.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> There is a neat bridge between the two methods in this post. An autoencoder with <strong>linear</strong> encoder and decoder, trained with squared reconstruction error, learns exactly the subspace spanned by the top $k$ principal components (Baldi and Hornik, 1989). It may not find the components themselves, since any rotation within that subspace reconstructs equally well, but it finds the same subspace. So PCA is the linear special case of an autoencoder, and the nonlinearity is the only thing the neural network adds. Both are closely tied to the <a href="/posts/singular-value-decomposition/" target="_blank" rel="noopener noreferrer">SVD</a>
+, whose truncation gives the best rank-$k$ approximation of the data.</p>
+</blockquote>
 <p><strong>Variants.</strong> A <strong>variational autoencoder</strong> (VAE) enforces a probabilistic structure on the latent space, making it useful for generation, not just compression. A <strong>denoising autoencoder</strong> is trained to reconstruct clean inputs from noisy ones, learning more robust representations. A <strong>sparse autoencoder</strong> adds a sparsity penalty to the latent code, encouraging each feature to activate for a small number of inputs.</p>
 <p><strong>The cost of nonlinearity.</strong> Autoencoders require training (choosing architecture, learning rate, number of epochs). The latent representation is not interpretable in the way PCA components are (the components have no natural ordering or meaning). Different random initializations may learn different representations. PCA, by contrast, gives a unique and globally optimal linear projection.</p>
 <hr>

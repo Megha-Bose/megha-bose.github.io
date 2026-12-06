@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -218,6 +218,9 @@ labels <span style="color:#f92672">=</span> clf<span style="color:#f92672">.</sp
 <h2 id="statistical-baselines">Statistical Baselines</h2>
 <p>Before reaching for Isolation Forest, statistical baselines deserve consideration. They are transparent, fast, and surprisingly effective for low-dimensional data with known distributions.</p>
 <p><strong>Z-score</strong>: flag points where $|x - \mu| / \sigma &gt; 3$ (more than 3 standard deviations from the mean). Works well for univariate Gaussian data. Breaks down for skewed distributions or when the mean and standard deviation are themselves distorted by the anomalies you are trying to find.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The z-score has a self-defeating flaw called <strong>masking</strong>: outliers inflate the very statistics used to detect them. A few huge values push the mean toward themselves and blow up the standard deviation, so they end up fewer standard deviations from the mean than they deserve, sometimes under the threshold. With a small sample, one extreme value can even make it mathematically impossible to exceed $|z| &gt; 3$. Robust alternatives replace the mean with the median and the standard deviation with the <strong>median absolute deviation (MAD)</strong>, which a handful of outliers cannot move.</p>
+</blockquote>
 <p><strong>IQR method</strong>: flag points below $Q1 - 1.5 \times IQR$ or above $Q3 + 1.5 \times IQR$. More robust than z-score because quartiles are not affected by extreme values.</p>
 <p><strong>Multivariate Gaussian</strong>: fit a Gaussian to the data (estimate $\mu$ and $\Sigma$), then compute the Mahalanobis distance of each new point. Points with high Mahalanobis distance are anomalous. The Mahalanobis distance accounts for correlations between features: a point can be normal on every individual feature but anomalous in their combination.</p>
 <p>Statistical methods require assuming a distribution. When the assumption holds, they are powerful and interpretable. When it does not, Isolation Forest or LOF are safer bets.</p>
@@ -289,6 +292,10 @@ labels <span style="color:#f92672">=</span> clf<span style="color:#f92672">.</sp
 <li>Set thresholds based on the acceptable false positive rate for your application.</li>
 </ol>
 <p>The contamination fraction and score threshold are the decisions that matter most in deployment. A fraud system that flags 0.01% of transactions for review has very different operational requirements than one that flags 0.1%. The ML model produces scores; the threshold determines the operating point.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Before choosing a threshold, multiply by your traffic. At ten million transactions a day, a detector with a 0.1% false positive rate produces 10,000 false alerts every day, which no review team can handle; the few hundred real frauds drown in them. The usable false positive rate is set by how many alerts humans can actually review, and that is often far lower than what looks &ldquo;accurate&rdquo; on paper. It is the <a href="/posts/imbalanced-classification/" target="_blank" rel="noopener noreferrer">imbalanced classification</a>
+ base-rate problem in its operational form.</p>
+</blockquote>
 <hr>
 <table>
 <thead>

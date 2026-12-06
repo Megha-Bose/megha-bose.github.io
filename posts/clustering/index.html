@@ -166,7 +166,7 @@ Clustering does something harder: it finds structure in data when nobody told yo
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -186,6 +186,9 @@ Clustering does something harder: it finds structure in data when nobody told yo
 <h2 id="what-a-cluster-actually-is">What a Cluster Actually Is</h2>
 <p>A cluster is a group of points that are more similar to each other than they are to points in other groups. The tricky part: what &ldquo;similar&rdquo; means, and how to measure it, is a modeling choice that shapes the entire result.</p>
 <p>Euclidean distance in feature space is the default: two customers are similar if their age, income, purchase frequency, and average basket size are close numerically. But if features have different scales (age in years vs income in rupees), Euclidean distance is dominated by the high-magnitude features. Standardizing features before clustering is not optional.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Euclidean distance quietly makes a decision for you: features measured in big units matter more. Cluster customers on annual income (in rupees, ranging over hundreds of thousands) and age (in years, ranging over a few dozen), and the distance is almost entirely income; age might as well not exist. Changing income to lakhs would change the clusters even though nothing about the customers changed. Standardize features (or choose weights on purpose) before clustering, because the algorithm will treat whatever spread the numbers happen to have as meaningful.</p>
+</blockquote>
 <p>Other similarity measures appear in specific domains: cosine similarity for text (measures angle, not magnitude - two documents with the same word distribution but different lengths are considered identical), Jaccard similarity for sets (shared items / total items), edit distance for strings.</p>
 <h2 id="k-means-the-workhorse">k-Means: The Workhorse</h2>
 <p>k-means is the algorithm most people learn first and use most often, and for good reason - it scales to millions of points, runs fast, and produces interpretable results.</p>
@@ -196,6 +199,9 @@ Clustering does something harder: it finds structure in data when nobody told yo
 <p>The local minimum problem is real. Different random initializations can produce very different clusterings. The standard fix is <strong>k-means++</strong> initialization (Arthur and Vassilvitskii, 2007): instead of choosing initial centroids uniformly at random, choose each successive centroid with probability proportional to its squared distance from the nearest already-chosen centroid. This spreads the initial centroids across the data space, dramatically reducing the probability of a bad local minimum. Scikit-learn uses k-means++ by default for this reason.</p>
 <p><strong>The k problem</strong>: you must specify $k$ upfront. Two approaches to choose it:</p>
 <p>The <strong>elbow method</strong> plots within-cluster sum of squares (inertia) against $k$. Inertia always decreases as $k$ increases (at $k = n$ each point is its own cluster). Look for the &ldquo;elbow&rdquo; - the point where adding another cluster gives diminishing returns. The elbow is often ambiguous but gives a reasonable starting range.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> In practice the elbow is often not there: on many real datasets, the inertia curve bends smoothly, and two people looking at the same plot pick different $k$. That is not a failure of the method so much as an honest answer: the data may not have a single natural number of clusters. Inertia also always decreases as $k$ grows (with $k = n$ it is zero), so it can never pick $k$ by itself. Treat $k$ as a choice that depends on what the clusters are for, and check that the clusters are stable across random seeds and subsamples.</p>
+</blockquote>
 <p>The <strong>silhouette score</strong> for each point measures how similar it is to its own cluster versus the nearest other cluster. Score of 1 means well inside its cluster; score near 0 means on the boundary; score of -1 means likely in the wrong cluster. Average silhouette across all points peaks at the best $k$. Unlike inertia, silhouette can be compared across different values of $k$ without ambiguity.</p>
 <p><strong>What k-means assumes and gets wrong:</strong></p>
 <p>k-means minimizes squared Euclidean distance to centroids. This implicitly assumes clusters are:</p>

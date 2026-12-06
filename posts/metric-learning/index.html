@@ -168,7 +168,7 @@ This distance treats every dimension as equally important. If your features are 
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -227,6 +227,9 @@ This distance treats every dimension as equally important. If your features are 
 <p>$$\mathcal{L} = \max\!\left(0,\ d(f(a), f(p))^2 - d(f(a), f(n))^2 + \alpha\right)$$</p>
 <p>If the anchor is already closer to the positive than the negative by more than $\alpha$, the loss is zero - this triplet is &ldquo;easy&rdquo; and contributes nothing. Gradient only flows for triplets where the constraint is violated or nearly so.</p>
 <p><strong>Hard negative mining.</strong> For a given anchor and positive, choose the negative that is closest to the anchor in the current embedding space - the &ldquo;hardest&rdquo; negative. This ensures that most triplets in a batch are &ldquo;hard&rdquo; and contribute meaningful gradient. Without hard negative mining, most triplets are easy and training stagnates. In practice, semi-hard negatives (negatives farther than the positive but within the margin) are often more stable than the absolute hardest negatives.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Hard negative mining has a trap: choosing the very hardest negatives can make training collapse, with every embedding pushed to the same point, which satisfies nothing but stops the gradients. The hardest negatives are also disproportionately likely to be mislabeled examples. FaceNet (Schroff et al., 2015) therefore used <strong>semi-hard</strong> negatives: negatives farther from the anchor than the positive, but still within the margin. These are hard enough to teach something and easy enough to learn from.</p>
+</blockquote>
 <p><strong>Worked example.</strong> Anchor $a$ is a photo of person A. Positive $p$ is a different photo of person A. Negative $n$ is a photo of person B. The triplet loss says: the squared distance from $a$ to $p$ must be smaller than to $n$ by at least $\alpha = 0.2$. If $d(f(a), f(p)) = 0.5$ and $d(f(a), f(n)) = 0.6$, the loss is $\max(0, 0.25 - 0.36 + 0.2) = \max(0, 0.09) = 0.09$. There is a constraint violation and the loss is positive. If instead $d(f(a), f(n)) = 0.8$, the loss is $\max(0, 0.25 - 0.64 + 0.2) = \max(0, -0.19) = 0$. The triplet is easy and contributes no gradient.</p>
 <h2 id="applications">Applications</h2>
 <p><strong>Face verification.</strong> Face verification asks: are these two photos the same person? Not &ldquo;who is this person?&rdquo; (face recognition) but &ldquo;are these the same?&rdquo; FaceNet (Schroff et al., Google, 2015) trains a deep CNN with triplet loss to produce 128-dimensional embeddings of face images. It was trained on 100 to 200 million face images of about 8 million identities. At test time, two faces are embedded and their L2 distance is computed. If the distance is below a learned threshold, the system says &ldquo;same person.&rdquo; The system is not asked to recognize any specific identity - only to determine sameness. This allows it to verify identities it never saw during training.</p>
@@ -236,6 +239,10 @@ This distance treats every dimension as equally important. If your features are 
 <h2 id="why-this-differs-from-training-a-classifier">Why This Differs From Training a Classifier</h2>
 <p>A softmax classifier learns a fixed set of $C$ output classes. The final layer maps the embedding to $C$ scores. Everything the classifier knows is about those $C$ classes. At test time, it can only assign inputs to one of those classes.</p>
 <p>A metric learner learns a similarity function. Its output is an embedding, not a class label. Because the network has learned what similarity means in general - not which specific classes to recognize - it generalizes to new classes at test time. Give it 5 examples of a class it never saw and it can tell you which new examples belong to that class by distance. This is the fundamental reason metric learning is useful for few-shot and open-set recognition problems: the learned distance function transfers; the class boundaries do not.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If you have heard of CLIP or SimCLR, you have already met metric learning at scale. Contrastive pretraining pulls together two views of the same thing (an image and its caption, or two augmentations of one photo) and pushes apart everything else in the batch, using the <strong>InfoNCE</strong> loss. That loss is a softmax over similarities that treats every other example in the batch as a negative, a version of triplet loss with thousands of negatives at once. The embedding spaces behind modern image search and <a href="/posts/rag-vector-databases/" target="_blank" rel="noopener noreferrer">retrieval-augmented generation</a>
+ are learned metrics.</p>
+</blockquote>
 <hr>
 <table>
 <thead>
