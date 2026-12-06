@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
 
     
     <meta name="twitter:card" content="summary_large_image"/>
@@ -296,7 +299,7 @@ legacy <span style="color:#f92672">=</span> LegacyPaymentGateway()
 adapter <span style="color:#f92672">=</span> ModernPaymentAdapter(legacy)
 adapter<span style="color:#f92672">.</span>pay(<span style="color:#ae81ff">29.99</span>, <span style="color:#e6db74">&#34;4111111111111234&#34;</span>)   <span style="color:#75715e"># modern interface, legacy implementation</span>
 </code></pre></div><p>Adapters appear everywhere third-party libraries and legacy systems must coexist. Python&rsquo;s own <code>io.TextIOWrapper</code> wraps a binary stream to provide a text interface - that is an Adapter.</p>
-<p><strong>Decorator</strong> adds behavior to an object without subclassing. We covered Python&rsquo;s function decorators in depth earlier - but the object-level version works the same way:</p>
+<p><strong>Decorator</strong> adds behavior to an object without subclassing, by wrapping it in another object with the same interface that forwards calls and adds something on the way. Python&rsquo;s <code>@decorator</code> syntax is a close cousin rather than the GoF pattern itself - it wraps functions at definition time - but the idea of wrapping to add behavior is the same:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> time
 <span style="color:#f92672">from</span> functools <span style="color:#f92672">import</span> wraps
 
@@ -373,6 +376,7 @@ bus<span style="color:#f92672">.</span>emit(<span style="color:#e6db74">&#34;use
 <span style="color:#75715e"># Create audit log for 42</span>
 </code></pre></div><p>The emitter (<code>emit</code>) does not know who is listening. Listeners can be added and removed independently. New behavior (e.g., sending a Slack notification on signup) is added by subscribing, not by modifying the signup code. This is the <strong>open/closed principle</strong>: open for extension, closed for modification.</p>
 <p>Observer powers virtually every event-driven system: UI frameworks (button clicks), message brokers (Kafka, RabbitMQ), WebSockets, Node.js&rsquo;s EventEmitter, and game engine event systems.</p>
+<div class="sf" data-sf="player" data-src="/data/design-patterns/observer.json"></div>
 <p><strong>Strategy</strong> encapsulates an algorithm behind an interface so it can be swapped at runtime:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">from</span> typing <span style="color:#f92672">import</span> Protocol
 
@@ -438,6 +442,7 @@ sorter<span style="color:#f92672">.</span>set_strategy(type(<span style="color:#
         <span style="color:#66d9ef">if</span> self<span style="color:#f92672">.</span>_history:
             self<span style="color:#f92672">.</span>_history<span style="color:#f92672">.</span>pop()<span style="color:#f92672">.</span>undo()
 </code></pre></div><p>Command is the pattern behind undo/redo systems, task queues, and transaction logs. When you record what happened rather than just doing it, you get auditability and reversibility for free.</p>
+<div class="sf" data-sf="player" data-src="/data/design-patterns/command.json"></div>
 <h2 id="the-criticism-patterns-as-workarounds">The Criticism: Patterns as Workarounds</h2>
 <p>Here is the argument that the GoF book does not make, but that is increasingly hard to dismiss.</p>
 <p>In 2002, Paul Graham wrote that when he sees patterns in his programs, he considers it a sign of trouble: the program is doing by hand what a more powerful language would do for it. Peter Norvig&rsquo;s 1996 analysis showed that 16 of the 23 GoF patterns are either &ldquo;invisible or simpler&rdquo; in Lisp or Dylan, both of which have first-class functions.</p>
@@ -456,8 +461,8 @@ sorter<span style="color:#f92672">.</span>set_strategy(type(<span style="color:#
 <p>Modern web frameworks implement patterns so thoroughly that you use them without naming them:</p>
 <ul>
 <li><strong>Django models</strong> are the Active Record pattern (data object + database persistence).</li>
-<li><strong>Django views and middleware</strong> use the Chain of Responsibility pattern.</li>
-<li><strong>Flask&rsquo;s <code>@app.route</code></strong> is the Front Controller and Command patterns.</li>
+<li><strong>Django middleware</strong> is a Chain of Responsibility: each layer can handle the request or pass it on.</li>
+<li><strong>Flask&rsquo;s application object</strong> is a Front Controller - one entry point that dispatches every request - and <code>@app.route</code> registers handlers with it.</li>
 <li><strong>React&rsquo;s component tree</strong> uses Composite (components containing components) and Observer (state changes propagating down).</li>
 <li><strong>Redux</strong> is an explicit implementation of Command and Observer.</li>
 <li><strong>SQLAlchemy&rsquo;s Unit of Work</strong> tracks all changes during a session and commits them atomically.</li>
