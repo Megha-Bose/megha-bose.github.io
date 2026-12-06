@@ -166,7 +166,7 @@ In a multi-agent system, this assumption collapses." />
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -193,6 +193,10 @@ In a multi-agent system, this assumption collapses." />
 </ul>
 <p>Each agent $i$ has a policy $\pi_i: S \to \Delta(A_i)$ mapping states to distributions over its own actions. The <strong>joint policy</strong> is $\boldsymbol{\pi} = (\pi_1, \ldots, \pi_n)$. When $n = 1$, the stochastic game recovers the standard MDP exactly.</p>
 <p><strong>Non-stationarity.</strong> From agent $i$&rsquo;s perspective, the effective environment is determined by the joint transition</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If non-stationarity sounds abstract, you have already seen its effects in <a href="/posts/generative-adversarial-networks/" target="_blank" rel="noopener noreferrer">GANs</a>
+. The generator and discriminator are two agents in a zero-sum game, each one&rsquo;s environment is the other, and their training shows exactly the pathologies listed below: oscillation, cycling, and failure to settle even when an equilibrium exists. Much of the GAN stabilization toolbox (two-timescale learning rates, gradient penalties, averaging past iterates) is multi-agent learning theory applied to one particular game.</p>
+</blockquote>
 <p>$$P^{\boldsymbol{\pi}}(s' \mid s, a_i) = \sum_{a_{-i}} \left(\prod_{j \neq i} \pi_j(a_j \mid s)\right) P(s' \mid s, a_i, a_{-i}),$$</p>
 <p>where $a_{-i} = (a_1, \ldots, a_{i-1}, a_{i+1}, \ldots, a_n)$. As other agents update their policies, $P^{\boldsymbol{\pi}}$ changes - so the MDP that agent $i$ is trying to solve is a moving target. This violates the stationarity requirement of standard Q-learning convergence proofs and most policy gradient analyses.</p>
 <hr>
@@ -225,6 +229,10 @@ In a multi-agent system, this assumption collapses." />
 <p>$$D_i(s, \mathbf{a}) = R_{\text{joint}}(s, \mathbf{a}) - R_{\text{joint}}(s, \mathbf{a}_{-i}^0),$$</p>
 <p>where $\mathbf{a}_{-i}^0$ is the joint action with agent $i$ replaced by a default (e.g., do-nothing) action. This measures how much agent $i$&rsquo;s action changed the outcome. It is more informative than the global reward but requires evaluating a counterfactual, which may be expensive or ambiguous depending on the choice of default.</p>
 <p><strong>Shapley value.</strong> The Shapley value from cooperative game theory provides a uniquely axiomatically justified attribution:</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The Shapley value turns up again, under a different name, in explainable ML. <a href="/posts/model-interpretability-shap/" target="_blank" rel="noopener noreferrer">SHAP</a>
+ treats input features as the &ldquo;players&rdquo; and the model&rsquo;s prediction as the &ldquo;payout,&rdquo; then splits the prediction among the features using exactly this formula. The four axioms that make Shapley the unique fair division (efficiency, symmetry, null player, additivity) are the same reasons SHAP attributions are considered principled. So is the cost: an exact computation over all $2^n$ coalitions, which both fields approximate by sampling.</p>
+</blockquote>
 <p>$$\phi_i = \sum_{C \subseteq N \setminus \{i\}} \frac{|C|!(n - |C| - 1)!}{n!} \left[ v(C \cup \{i\}) - v(C) \right],$$</p>
 <p>where $N = \{1, \ldots, n\}$ and $v(C)$ is the value (expected reward) achievable by coalition $C$. The Shapley value is the unique attribution satisfying efficiency, symmetry, linearity, and null-player axioms. Computing it exactly requires summing over all $2^n$ subsets, making it tractable only for small $n$.</p>
 <p><strong>Counterfactual baselines (COMA).</strong> Rather than replacing agent $i$ with a default, COMA constructs a policy-gradient update using a counterfactual baseline that marginalizes over agent $i$&rsquo;s actions while holding others fixed:</p>
@@ -255,6 +263,9 @@ In a multi-agent system, this assumption collapses." />
 <p>(Or the inverse ratio for maximization problems.) A PoA of 1 means selfish behavior is socially optimal. A PoA of 2 means the worst-case Nash equilibrium is twice as costly as the coordinated optimum.</p>
 <p><strong>Routing and Braess&rsquo;s paradox.</strong> Selfish routing is the canonical example. Consider a network where agents choose routes to minimize their own travel time, and congestion increases travel time. The social optimum may require some agents to take longer routes so others can go faster. Self-interest prevents this coordination.</p>
 <p>More striking: <strong>Braess&rsquo;s paradox</strong> shows that adding capacity to a network can make everyone worse off. Consider two routes (up-down) from S to T, each with one high-latency fixed-cost link and one low-latency load-dependent link. All agents use a mix of routes: 30 min each. Now add a zero-cost express link between the midpoints. Every agent now has a dominant strategy to deviate to the faster path through the new link - ending up with 40 min each. The new link made everyone worse off. Several cities have removed road links and seen traffic improve: Seoul&rsquo;s Cheonggyecheon highway removal, Stuttgart&rsquo;s B14 closure.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Braess&rsquo;s paradox is not just a textbook curiosity. In the standard example, 4,000 drivers split evenly between two routes, each taking 65 minutes. Add a free shortcut between the routes, and every driver&rsquo;s individually rational choice is to use it, raising everyone&rsquo;s travel time to 80 minutes. Cities have seen the reverse: when Seoul demolished the elevated highway over the Cheonggyecheon stream in 2003 and replaced it with a park, traffic in the area did not collapse as feared. Removing an option from selfish players can make all of them better off.</p>
+</blockquote>
 <p><strong>PoA for load balancing.</strong> Jobs are assigned to identical machines selfishly: each job sits on a machine where it cannot lower its own completion time by moving. With $m$ machines, the makespan (max load on any machine) of a pure Nash equilibrium is at most $2 - 2/(m+1)$ times optimal, and this bound is tight. Selfishness costs less than a factor of 2 here. (With mixed strategies the picture is worse: the expected makespan can be a factor of order $\log m / \log \log m$ above optimal.)</p>
 <p><strong>Smoothness framework.</strong> A cost-minimization game is $(\lambda, \mu)$-smooth if for any strategy profiles $s$ and $s^*$:</p>
 <p>$$\sum_i C_i(s_i^*, s_{-i}) \leq \lambda \cdot OPT + \mu \cdot C(s)$$</p>

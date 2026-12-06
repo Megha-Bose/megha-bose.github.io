@@ -189,6 +189,9 @@
 <p>The fix is to search over meaning, not tokens. And the way you represent meaning computationally is with embeddings: dense vectors in a high-dimensional space where semantically similar things are geometrically nearby.</p>
 <p>An embedding model (a neural network, usually a transformer) takes a piece of text and produces a vector - say, 768 or 1536 numbers. The model is trained such that &ldquo;I enjoy running&rdquo; and &ldquo;I like jogging&rdquo; produce vectors that are close together, while &ldquo;I enjoy running&rdquo; and &ldquo;the French Revolution began in 1789&rdquo; produce vectors that are far apart. The embedding is a learned compression of semantic content.</p>
 <p>Now retrieval becomes a geometric problem: given a query vector, find the document vectors that are most similar to it. Similarity is typically measured by cosine similarity (the angle between vectors) or dot product.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Cosine similarity, dot product, or Euclidean distance: which should you use? For <strong>normalized</strong> embeddings (length 1, which most embedding models produce or recommend), they rank results identically. The dot product of unit vectors is their cosine, and $|a - b|^2 = 2 - 2\cos(a, b)$, so the smallest distance is the largest cosine. The choice matters only for unnormalized vectors, where the dot product also rewards length. Many vector databases simply normalize at insert time and use the fastest of the three.</p>
+</blockquote>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> numpy <span style="color:#66d9ef">as</span> np
 
 <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">cosine_similarity</span>(a, b):
@@ -207,6 +210,10 @@ similarities <span style="color:#f92672">=</span> [cosine_similarity(query_vec, 
 <h2 id="the-scale-problem-why-exact-search-fails">The Scale Problem: Why Exact Search Fails</h2>
 <p>Searching over thousands of documents with exact cosine similarity is fine. Over millions or billions, it is not. Computing the cosine similarity between a query vector and every document vector in a corpus of 100 million items, where each vector has 768 dimensions, requires around 150 billion floating-point operations per query, over roughly 300 GB of float32 vectors. On a CPU that is on the order of a second per query; a GPU can do it in tens of milliseconds, but only if the whole corpus fits in its memory. At high query volumes, either way is untenable.</p>
 <p>This is the approximate nearest neighbor (ANN) problem: find the vectors most similar to a query, not exactly, but fast enough to be practical. The approximation is a deliberate tradeoff - you will occasionally miss the single most similar vector, but you will get very good results in milliseconds rather than exact results in seconds.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why does approximate search work at all in 768 dimensions, when the curse of dimensionality says nearest neighbors become meaningless there? Because embeddings of real text do not fill the space. They sit near a much lower-dimensional structure, as the <a href="/posts/manifold-hypothesis/" target="_blank" rel="noopener noreferrer">manifold hypothesis</a>
+ predicts, so neighborhoods stay meaningful and a graph of local neighbors can be navigated. HNSW on uniformly random high-dimensional vectors performs much worse than on real embeddings. ANN indexes are betting on structure in the data, and real data usually pays out.</p>
+</blockquote>
 <p>The most successful algorithm for this problem in practice is HNSW.</p>
 <hr>
 <h2 id="hnsw-hierarchical-navigable-small-world">HNSW: Hierarchical Navigable Small World</h2>

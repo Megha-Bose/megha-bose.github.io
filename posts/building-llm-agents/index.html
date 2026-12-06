@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -222,6 +222,9 @@ Observation: Tokyo's population is approximately 13.96 million (city proper) or 
 Thought: I have enough information to answer.
 Answer: The capital of Japan, Tokyo, has a city population of about 14 million and a metro population of about 37 million.
 </code></pre><p>The Thought step is crucial and often underappreciated. It makes the model&rsquo;s reasoning visible (useful for debugging), and it helps the model plan its next action better by explicitly stating what it has learned and what it still needs. Without the thought step, models tend to take actions more impulsively - calling a tool without reasoning about whether the result will actually help.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why would writing out a thought make a model smarter? Part of the answer is computational. A transformer does a fixed amount of computation per generated token, the same number of layers no matter how hard the question is. Every token of reasoning it writes becomes input to everything after it, so a model that thinks out loud gets many more sequential steps of computation before committing to an action. The Thought step is not only for human readers; it is extra working memory and extra compute that the model gives itself.</p>
+</blockquote>
 <p><strong>Why ReAct works better than pure chain-of-thought</strong>: chain-of-thought generates a long reasoning trace from the model&rsquo;s parametric memory alone. For tasks requiring current information, arithmetic, or code execution, that memory is unreliable. ReAct grounds each reasoning step with real observations, correcting the model&rsquo;s course when its initial assumptions are wrong.</p>
 <hr>
 <h2 id="working-with-different-types-of-data">Working With Different Types of Data</h2>
@@ -285,6 +288,10 @@ Executing step 2...
 <p><strong>Parallelism</strong>: a coordinator agent decomposes a task into independent sub-tasks and spawns worker agents to handle each in parallel. A research agent might split &ldquo;summarize 10 papers&rdquo; into 10 parallel summarization agents, then aggregate the results. This reduces latency by running subtasks concurrently.</p>
 <p><strong>Specialization</strong>: different agents have different system prompts, tools, and fine-tuning. A coding agent has access to code execution tools and a system prompt focused on software engineering. A data analysis agent has access to database tools and visualization libraries. A coordinator routes tasks to the appropriate specialist.</p>
 <p><strong>Self-critique with a separate agent</strong>: instead of asking the same model to generate and evaluate, use two separate agent instances - one generates, one critiques. The generator is optimized for creativity and completeness; the critic is optimized for accuracy and catching errors. Separating these roles reduces the &ldquo;self-congratulatory&rdquo; failure mode where the model approves its own output uncritically.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why use a separate agent for critique, rather than asking the same model to check its own work? For the same reason <a href="/posts/ensembles-forests-boosting/" target="_blank" rel="noopener noreferrer">ensembles</a>
+ need diverse members: a check is only as useful as its errors are independent of the original&rsquo;s. A model reviewing its own output shares its blind spots, so the mistakes it made it will tend to approve. A different prompt, different context, a different model, or best of all an external check (tests, a calculator, a source document) makes the critic&rsquo;s errors less correlated with the author&rsquo;s, and that independence is where the value comes from.</p>
+</blockquote>
 <p><strong>Debate</strong>: two agents take opposing positions on a question and argue for their view. A judge agent evaluates the arguments. Research shows this can improve accuracy on hard questions by forcing both models to steelman alternative views.</p>
 <hr>
 <h2 id="practical-engineering-considerations">Practical Engineering Considerations</h2>
