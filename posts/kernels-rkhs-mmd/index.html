@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Kernels, RKHS &amp; MMD - Comparing Distributions Through Feature Space // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Kernels, RKHS &amp; MMD - Comparing Distributions Through Feature Space"/>
+<meta name="twitter:description" content="Helpful context:
+ k-NN &amp; SVMs - Two Classifiers, Two Geometries  Functional Analysis - Linear Algebra With Infinitely Many Dimensions  Gaussian Processes - A Distribution Over Functions, Not Points    Linear models are easy to fit, easy to analyze and come with guarantees. Their problem is that they are linear. The classic workaround is to map inputs into a richer feature space, $x \mapsto \phi(x)$, and fit a linear model there."/>
+
+    <meta property="og:title" content="Kernels, RKHS &amp; MMD - Comparing Distributions Through Feature Space" />
+<meta property="og:description" content="Helpful context:
+ k-NN &amp; SVMs - Two Classifiers, Two Geometries  Functional Analysis - Linear Algebra With Infinitely Many Dimensions  Gaussian Processes - A Distribution Over Functions, Not Points    Linear models are easy to fit, easy to analyze and come with guarantees. Their problem is that they are linear. The classic workaround is to map inputs into a richer feature space, $x \mapsto \phi(x)$, and fit a linear model there." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/kernels-rkhs-mmd/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-06T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-06T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/ml/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Kernels, RKHS &amp; MMD - Comparing Distributions Through Feature Space</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          11 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/classical-ml-k-nn-svms/" target="_blank" rel="noopener noreferrer">k-NN &amp; SVMs - Two Classifiers, Two Geometries</a>
+</li>
+<li><a href="/posts/functional-analysis/" target="_blank" rel="noopener noreferrer">Functional Analysis - Linear Algebra With Infinitely Many Dimensions</a>
+</li>
+<li><a href="/posts/gaussian-processes/" target="_blank" rel="noopener noreferrer">Gaussian Processes - A Distribution Over Functions, Not Points</a>
+</li>
+</ul>
+<hr>
+<p>Linear models are easy to fit, easy to analyze and come with guarantees. Their problem is that they are linear. The classic workaround is to map inputs into a richer feature space, $x \mapsto \phi(x)$, and fit a linear model there. With degree-2 polynomial features, a linear classifier in feature space draws quadratic boundaries in input space.</p>
+<p>The cost is dimension. Degree-$p$ polynomial features of a $d$-dimensional input number $\binom{d + p}{p}$, which explodes. Kernel methods sidestep this with an observation: many algorithms only ever use inner products $\langle \phi(x), \phi(x') \rangle$, never $\phi(x)$ itself. If you can compute that inner product directly, as a <strong>kernel</strong> $k(x, x')$, the feature space can be enormous - even infinite-dimensional - at no extra cost.</p>
+<p>Deep learning displaced kernel methods as the default for perception tasks, but the theory did not go away. It is how we understand infinitely wide networks (the <a href="/posts/neural-tangent-kernels/" target="_blank" rel="noopener noreferrer">neural tangent kernel</a>
+), it underlies <a href="/posts/gaussian-processes/" target="_blank" rel="noopener noreferrer">Gaussian processes</a>
+ and Bayesian optimization, and it gives one of the most useful tools for comparing distributions: the <strong>maximum mean discrepancy</strong>, used to evaluate generative models and detect distribution shift.</p>
+<h2 id="kernels">Kernels</h2>
+<p>A function $k: \mathcal{X} \times \mathcal{X} \to \mathbb{R}$ is a <strong>positive definite kernel</strong> if it is symmetric and, for any points $x_1, \ldots, x_n$, the <strong>Gram matrix</strong> $K_{ij} = k(x_i, x_j)$ is positive semi-definite:</p>
+<p>$$\sum_{i, j} c_i c_j k(x_i, x_j) \geq 0 \quad \text{for all } c \in \mathbb{R}^n.$$</p>
+<p>Every inner product of features, $k(x, x') = \langle \phi(x), \phi(x') \rangle$, is a kernel, since the sum above equals $\|\sum_i c_i \phi(x_i)\|^2$. The remarkable converse, below, is that every kernel is an inner product of <em>some</em> features.</p>
+<p>Common kernels on $\mathbb{R}^d$:</p>
+<ul>
+<li><strong>Linear</strong>: $k(x, x') = x^\top x'$.</li>
+<li><strong>Polynomial</strong>: $k(x, x') = (x^\top x' + c)^p$. Its features are all monomials of degree up to $p$, but evaluating it costs $O(d)$.</li>
+<li><strong>Gaussian (RBF)</strong>: $k(x, x') = \exp\left(-\frac{\|x - x'\|^2}{2\sigma^2}\right)$. The bandwidth $\sigma$ sets the scale at which points count as similar.</li>
+<li><strong>Laplacian</strong>: $k(x, x') = \exp(-\|x - x'\|/\sigma)$. Rougher functions than the Gaussian.</li>
+<li><strong>Matérn</strong>: a family interpolating between Laplacian and Gaussian smoothness, the default in Gaussian process regression and Bayesian optimization.</li>
+</ul>
+<p>Kernels also exist on strings, graphs, sets and probability distributions, which is one of their great practical strengths: you only need a similarity function, not a vector representation.</p>
+<p>New kernels can be built from old ones. If $k_1, k_2$ are kernels, so are $k_1 + k_2$, $k_1 k_2$, $c\,k_1$ for $c &gt; 0$, $f(x)k_1(x, x')f(x')$ for any function $f$, $k_1(\psi(x), \psi(x'))$ for any map $\psi$, and $\exp(k_1)$. Closure under products is the Schur product theorem: the elementwise product of PSD matrices is PSD.</p>
+<h3 id="the-gaussian-kernel-has-infinitely-many-features">The Gaussian kernel has infinitely many features</h3>
+<p>In one dimension with $\sigma = 1$,</p>
+<p>$$e^{-(x - x')^2/2} = e^{-x^2/2}\,e^{-x'^2/2}\,e^{x x'} = \sum_{n=0}^\infty \left(e^{-x^2/2}\frac{x^n}{\sqrt{n!}}\right)\left(e^{-x'^2/2}\frac{x'^n}{\sqrt{n!}}\right),$$</p>
+<p>using the Taylor series of $e^{xx'}$. So $\phi(x) = \left(e^{-x^2/2} x^n / \sqrt{n!}\right)_{n \geq 0}$, an infinite sequence. A linear model in this feature space is a weighted sum of infinitely many polynomial-times-Gaussian features, and the kernel computes inner products between them in constant time.</p>
+<h2 id="reproducing-kernel-hilbert-spaces">Reproducing Kernel Hilbert Spaces</h2>
+<p>Every kernel defines a Hilbert space of functions in which it acts as an inner product. The construction is concrete.</p>
+<p>Start with the functions $k_x = k(x, \cdot)$, one bump centered at each point $x$. Take all finite combinations $f = \sum_i \alpha_i k_{x_i}$ and define the inner product on these building blocks by</p>
+<p>$$\langle k_x, k_{x'} \rangle = k(x, x'),$$</p>
+<p>extended bilinearly. Positive definiteness of $k$ is exactly what makes this a valid inner product. Complete the space, and the result is the <strong>reproducing kernel Hilbert space</strong> $\mathcal{H}_k$. The <strong>Moore-Aronszajn theorem</strong> says this RKHS is unique.</p>
+<p>The defining property is the <strong>reproducing property</strong>:</p>
+<p>$$f(x) = \langle f, k_x \rangle_{\mathcal{H}} \quad \text{for every } f \in \mathcal{H}_k.$$</p>
+<p>Evaluating a function at a point is an inner product with that point&rsquo;s kernel bump. Taking $f = k_{x'}$ gives back $k(x, x') = \langle k_x, k_{x'} \rangle$, so $\phi(x) = k_x$ is a feature map for $k$ - every kernel is an inner product of features, as promised. In the language of <a href="/posts/functional-analysis/" target="_blank" rel="noopener noreferrer">functional analysis</a>
+, an RKHS is exactly a Hilbert space of functions where point evaluation is a bounded linear functional, and $k_x$ is its Riesz representer.</p>
+<p>The RKHS norm measures smoothness. Cauchy-Schwarz gives</p>
+<p>$$|f(x) - f(x')| = |\langle f, k_x - k_{x'} \rangle| \leq \|f\|_{\mathcal{H}}\,\|k_x - k_{x'}\|_{\mathcal{H}}.$$</p>
+<p>A function with small RKHS norm cannot change much between points that the kernel considers similar. For the Gaussian kernel, functions with small norm are very smooth; in terms of the Mercer eigen-expansion $k(x, x') = \sum_n \lambda_n \psi_n(x)\psi_n(x')$, the norm is $\|f\|^2 = \sum_n \langle f, \psi_n \rangle_{L^2}^2 / \lambda_n$, which heavily penalizes components along eigenfunctions with small eigenvalues - the high-frequency ones.</p>
+<h3 id="the-representer-theorem">The representer theorem</h3>
+<p>Consider a regularized learning problem over the RKHS:</p>
+<p>$$\min_{f \in \mathcal{H}_k} \sum_{i=1}^n L(y_i, f(x_i)) + \lambda\|f\|_{\mathcal{H}}^2.$$</p>
+<p>This is an optimization over an infinite-dimensional space. But:</p>
+<p><strong>Representer theorem.</strong> A minimizer has the form $f^* = \sum_{i=1}^n \alpha_i k(x_i, \cdot)$.</p>
+<p><em>Proof.</em> Split any $f$ as $f = f_\parallel + f_\perp$, with $f_\parallel$ in the span of $k_{x_1}, \ldots, k_{x_n}$ and $f_\perp$ orthogonal to it. By the reproducing property, $f(x_i) = \langle f, k_{x_i} \rangle = \langle f_\parallel, k_{x_i} \rangle = f_\parallel(x_i)$, so the loss term ignores $f_\perp$. Meanwhile $\|f\|^2 = \|f_\parallel\|^2 + \|f_\perp\|^2$, so the regularizer strictly prefers $f_\perp = 0$. $\blacksquare$</p>
+<p>The infinite-dimensional problem collapses to $n$ unknowns. This is why SVMs, kernel ridge regression and kernel logistic regression are computable at all.</p>
+<h3 id="kernel-ridge-regression">Kernel ridge regression</h3>
+<p>With squared loss, substituting $f = \sum_i \alpha_i k_{x_i}$ gives $\|y - K\alpha\|^2 + \lambda\alpha^\top K \alpha$, minimized by</p>
+<p>$$\alpha = (K + \lambda I)^{-1} y, \qquad f(x) = k_x^\top (K + \lambda I)^{-1} y,$$</p>
+<p>where $k_x = (k(x, x_1), \ldots, k(x, x_n))^\top$. This is identical to the posterior mean of a Gaussian process with covariance $k$ and noise variance $\lambda$. Kernel ridge regression and GP regression are the same computation interpreted two ways: one as regularized optimization, one as Bayesian inference.</p>
+<p>The catch is cost: forming $K$ takes $O(n^2)$ memory and solving the system $O(n^3)$ time. Beyond tens of thousands of points, approximations are needed:</p>
+<ul>
+<li><strong>Nyström</strong>: approximate $K$ by a low-rank matrix built from $m \ll n$ landmark points.</li>
+<li><strong>Random Fourier features</strong>: by Bochner&rsquo;s theorem, a shift-invariant kernel is the Fourier transform of a probability distribution, $k(x - x') = \mathbb{E}_{\omega}[\cos(\omega^\top(x - x'))]$. Sampling $D$ frequencies gives explicit features $z(x) \in \mathbb{R}^D$ with $z(x)^\top z(x') \approx k(x, x')$, turning kernel regression into ordinary linear regression. The same trick reappears as Fourier feature embeddings for coordinate networks and NeRF.</li>
+</ul>
+<h2 id="embedding-distributions">Embedding Distributions</h2>
+<p>The feature map embeds points. It can embed whole distributions too. The <strong>kernel mean embedding</strong> of a distribution $P$ is</p>
+<p>$$\mu_P = \mathbb{E}_{X \sim P}[k(X, \cdot)] \in \mathcal{H}_k,$$</p>
+<p>the average feature vector. By the reproducing property, $\langle f, \mu_P \rangle = \mathbb{E}_P[f(X)]$ for every $f \in \mathcal{H}_k$: inner products with the embedding compute expectations. From a sample, the empirical embedding is $\hat\mu_P = \frac1n\sum_i k(x_i, \cdot)$, a sum of bumps - a kernel density estimate without normalization.</p>
+<p>For the linear kernel, $\mu_P$ is just the mean of $P$, which forgets nearly everything about the distribution. For the polynomial kernel of degree $p$, it captures the moments up to order $p$. For a <strong>characteristic</strong> kernel, the map $P \mapsto \mu_P$ is injective: different distributions have different embeddings, so the embedding loses nothing. The Gaussian and Laplacian kernels are characteristic on $\mathbb{R}^d$.</p>
+<h2 id="maximum-mean-discrepancy">Maximum Mean Discrepancy</h2>
+<p>Given two distributions $P$ and $Q$, the <strong>maximum mean discrepancy</strong> is the distance between their embeddings:</p>
+<p>$$\mathrm{MMD}(P, Q) = \|\mu_P - \mu_Q\|_{\mathcal{H}}.$$</p>
+<p>Equivalently, it is the largest difference in expectations over the unit ball of the RKHS:</p>
+<p>$$\mathrm{MMD}(P, Q) = \sup_{\|f\|_{\mathcal{H}} \leq 1} \left(\mathbb{E}_P[f(X)] - \mathbb{E}_Q[f(Y)]\right).$$</p>
+<p>The equivalence is Cauchy-Schwarz: $\mathbb{E}_P f - \mathbb{E}_Q f = \langle f, \mu_P - \mu_Q \rangle \leq \|\mu_P - \mu_Q\|$, with equality at $f = (\mu_P - \mu_Q)/\|\mu_P - \mu_Q\|$. This optimal $f$ is the <strong>witness function</strong>: positive where $P$ has more mass than $Q$, negative where $Q$ has more. MMD searches for the smooth test function that best distinguishes the two distributions, and the RKHS makes that search solvable in closed form.</p>
+<p>With a characteristic kernel, $\mathrm{MMD}(P, Q) = 0$ if and only if $P = Q$. So MMD is a metric on distributions.</p>
+<h3 id="computing-it">Computing it</h3>
+<p>Expanding the squared norm with the reproducing property:</p>
+<p>$$\mathrm{MMD}^2(P, Q) = \mathbb{E}[k(X, X')] + \mathbb{E}[k(Y, Y')] - 2\,\mathbb{E}[k(X, Y)],$$</p>
+<p>with $X, X' \sim P$ and $Y, Y' \sim Q$ all independent. It is &ldquo;within-$P$ similarity plus within-$Q$ similarity minus twice the cross-similarity&rdquo;. Given samples $x_1, \ldots, x_m$ and $y_1, \ldots, y_n$, replace expectations with averages. The <strong>unbiased</strong> estimator (a U-statistic) excludes the diagonal terms:</p>
+<p>$$\widehat{\mathrm{MMD}}^2_u = \frac{1}{m(m-1)}\sum_{i \neq j} k(x_i, x_j) + \frac{1}{n(n-1)}\sum_{i \neq j} k(y_i, y_j) - \frac{2}{mn}\sum_{i, j} k(x_i, y_j).$$</p>
+<p>It costs $O((m + n)^2)$ and can be slightly negative when $P = Q$. Including the diagonal terms gives the <strong>biased</strong> (V-statistic) estimator, which is always non-negative and is the squared norm of the difference of the empirical embeddings.</p>
+<p>When quadratic time is too slow, the <strong>linear-time estimator</strong> pairs up samples and averages a single term per pair:</p>
+<p>$$\widehat{\mathrm{MMD}}^2_{\ell} = \frac{2}{n}\sum_{i=1}^{n/2} \left[k(x_{2i-1}, x_{2i}) + k(y_{2i-1}, y_{2i}) - k(x_{2i-1}, y_{2i}) - k(x_{2i}, y_{2i-1})\right].$$</p>
+<p>It is unbiased and computable in a stream, at the price of much higher variance: it uses $O(n)$ of the $O(n^2)$ available pairs.</p>
+<h3 id="the-two-sample-test">The two-sample test</h3>
+<p>To test $H_0: P = Q$, compare the observed $\widehat{\mathrm{MMD}}^2$ to its distribution under the null. The null distribution is complicated (an infinite weighted sum of chi-squares), so the practical approach is a <strong>permutation test</strong>: pool the samples, shuffle the labels many times, recompute the statistic, and see how extreme the observed value is. See <a href="/posts/bootstrap-resampling/" target="_blank" rel="noopener noreferrer">bootstrap and resampling</a>
+.</p>
+<div class="sf" data-sf="player" data-src="/data/kernels-rkhs-mmd/mmd.json"></div>
+<p>The second scenario is the important one. The two samples have the same mean, so a $t$-test is blind to the difference, but a characteristic kernel compares the whole distribution and detects that one is wider.</p>
+<p><strong>Choosing the bandwidth.</strong> MMD&rsquo;s power depends heavily on $\sigma$. Too small, and every point is only similar to itself; too large, and every point looks the same. The <strong>median heuristic</strong> sets $\sigma$ to the median pairwise distance in the pooled sample, which works reasonably. Better tests choose the kernel to maximize estimated test power on a held-out split, or aggregate over several bandwidths.</p>
+<h3 id="mmd-among-distances-between-distributions">MMD among distances between distributions</h3>
+<p>MMD belongs to the family of <strong>integral probability metrics</strong>, $\sup_{f \in \mathcal{F}} |\mathbb{E}_P f - \mathbb{E}_Q f|$, which differ only in the class $\mathcal{F}$ of test functions:</p>
+<table>
+<thead>
+<tr>
+<th>Test function class $\mathcal{F}$</th>
+<th>Distance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit ball of an RKHS</td>
+<td>MMD</td>
+</tr>
+<tr>
+<td>1-Lipschitz functions</td>
+<td>Wasserstein-1 (Kantorovich-Rubinstein duality)</td>
+</tr>
+<tr>
+<td>Functions bounded by 1</td>
+<td>Total variation (up to a factor 2)</td>
+</tr>
+<tr>
+<td>Indicators of half-lines $(-\infty, t]$</td>
+<td>Kolmogorov-Smirnov</td>
+</tr>
+</tbody>
+</table>
+<p>Unlike <a href="/posts/kl-divergence/" target="_blank" rel="noopener noreferrer">KL divergence</a>
+, integral probability metrics are finite and informative even when $P$ and $Q$ have disjoint supports. Unlike Wasserstein distance, which requires solving an optimal transport problem (or training a Lipschitz critic, as in WGANs), MMD has a closed-form estimator with no optimization at all. Its weakness is that in high dimensions, a fixed kernel on raw inputs (pixels, say) may not capture the differences that matter, and the test power drops. Applying MMD to learned features fixes much of this.</p>
+<h2 id="where-kernels-show-up-in-ml">Where Kernels Show Up in ML</h2>
+<ul>
+<li><strong>Evaluating generative models.</strong> The Kernel Inception Distance computes an unbiased MMD with a polynomial kernel on Inception features of real and generated images. Unlike FID, its estimator is unbiased, so it is comparable across sample sizes.</li>
+<li><strong>Training generative models.</strong> Generative moment matching networks and MMD-GANs train a generator to minimize MMD to the data distribution, replacing the adversarial discriminator with a kernel (or a kernel on learned features).</li>
+<li><strong>Distribution shift and drift detection.</strong> A two-sample MMD test between training features and recent production features flags when inputs have changed. Libraries for drift monitoring implement exactly this.</li>
+<li><strong>Domain adaptation.</strong> Adding an MMD penalty between source and target feature distributions encourages domain-invariant representations.</li>
+<li><strong>Independence testing.</strong> The Hilbert-Schmidt Independence Criterion (HSIC) is the MMD between a joint distribution $P_{XY}$ and the product of its marginals $P_X P_Y$, detecting arbitrary nonlinear dependence. It is used in feature selection and representation learning objectives.</li>
+<li><strong>Infinitely wide networks.</strong> A wide network trained by gradient descent behaves like kernel regression with the neural tangent kernel, so everything above - RKHS norms, eigenvalue decay, the representer theorem - describes its learned function. See <a href="/posts/neural-tangent-kernels/" target="_blank" rel="noopener noreferrer">Neural Tangent Kernels</a>
+.</li>
+<li><strong>Gaussian processes and Bayesian optimization.</strong> The kernel is the prior covariance, so choosing a kernel is choosing what functions you consider plausible. See <a href="/posts/bayesian-optimization/" target="_blank" rel="noopener noreferrer">Bayesian optimization</a>
+.</li>
+<li><strong>Attention.</strong> Softmax attention computes $\sum_j \frac{\exp(q^\top k_j)}{\sum_l \exp(q^\top k_l)} v_j$, a kernel smoother with an exponential kernel. Linear-attention methods replace it with explicit random features, as in random Fourier features, to get linear time.</li>
+<li><strong>Stein discrepancies.</strong> Kernelized Stein discrepancy compares a sample with a distribution known only up to its normalizing constant, using only the score $\nabla \log p$. It powers Stein variational gradient descent and goodness-of-fit tests for unnormalized models.</li>
+</ul>
+<hr>
+<p><strong>Read Next:</strong></p>
+<ul>
+<li><a href="/posts/neural-tangent-kernels/" target="_blank" rel="noopener noreferrer">Neural Tangent Kernels - What Infinitely Wide Networks Actually Learn</a>
+</li>
+<li><a href="/posts/generative-adversarial-networks/" target="_blank" rel="noopener noreferrer">GANs - Two Networks Playing a Game Neither Can Win Alone</a>
+</li>
+<li><a href="/posts/bootstrap-resampling/" target="_blank" rel="noopener noreferrer">Bootstrap &amp; Resampling - Pulling Error Bars Out of Your Own Data</a>
+</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

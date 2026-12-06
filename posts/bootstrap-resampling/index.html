@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Bootstrap &amp; Resampling - Pulling Error Bars Out of Your Own Data // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Bootstrap &amp; Resampling - Pulling Error Bars Out of Your Own Data"/>
+<meta name="twitter:description" content="Helpful context:
+ Law of Large Numbers &amp; CLT - Why Averages Behave  Confidence Intervals - The Estimate and Its Honest Margin of Error    You have trained a classifier and measured its AUC on a test set of 800 examples: 0.874. A colleague&rsquo;s model scores 0.861. Is yours better, or did you get a lucky test set?
+To answer, you need the standard error of the AUC."/>
+
+    <meta property="og:title" content="Bootstrap &amp; Resampling - Pulling Error Bars Out of Your Own Data" />
+<meta property="og:description" content="Helpful context:
+ Law of Large Numbers &amp; CLT - Why Averages Behave  Confidence Intervals - The Estimate and Its Honest Margin of Error    You have trained a classifier and measured its AUC on a test set of 800 examples: 0.874. A colleague&rsquo;s model scores 0.861. Is yours better, or did you get a lucky test set?
+To answer, you need the standard error of the AUC." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/bootstrap-resampling/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-06T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-06T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/math/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Bootstrap &amp; Resampling - Pulling Error Bars Out of Your Own Data</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          12 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/law-of-large-numbers-clt/" target="_blank" rel="noopener noreferrer">Law of Large Numbers &amp; CLT - Why Averages Behave</a>
+</li>
+<li><a href="/posts/confidence-intervals/" target="_blank" rel="noopener noreferrer">Confidence Intervals - The Estimate and Its Honest Margin of Error</a>
+</li>
+</ul>
+<hr>
+<p>You have trained a classifier and measured its AUC on a test set of 800 examples: 0.874. A colleague&rsquo;s model scores 0.861. Is yours better, or did you get a lucky test set?</p>
+<p>To answer, you need the standard error of the AUC. For a sample mean the formula is $\sigma / \sqrt n$, courtesy of the <a href="/posts/law-of-large-numbers-clt/" target="_blank" rel="noopener noreferrer">central limit theorem</a>
+. For an AUC, a median, a correlation coefficient, the ratio of two means, a trimmed mean, or the 90th percentile of latency, there is either no closed-form formula or one so messy nobody uses it.</p>
+<p>The bootstrap, introduced by Bradley Efron in 1979, answers all of these with a single recipe and no algebra: resample your data with replacement, recompute the statistic, and look at how much it varies. It replaced pages of derivation with a for-loop, and it is one of the most used ideas in applied statistics.</p>
+<h2 id="the-plug-in-principle">The Plug-In Principle</h2>
+<p>Suppose the data $X_1, \ldots, X_n$ are i.i.d. from an unknown distribution $F$, and you compute a statistic $\hat\theta = s(X_1, \ldots, X_n)$. Its uncertainty is described by its <strong>sampling distribution</strong>: the distribution of $\hat\theta$ over many hypothetical datasets drawn from $F$. If you could draw fresh datasets from $F$, you would just do that, compute $\hat\theta$ on each, and read off the spread.</p>
+<p>You cannot, because you do not know $F$. But you have an estimate of it: the <strong>empirical distribution</strong> $\hat F_n$, which puts mass $1/n$ on each observed data point. The bootstrap replaces $F$ with $\hat F_n$ everywhere:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Real world</th>
+<th>Bootstrap world</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Population</td>
+<td>$F$ (unknown)</td>
+<td>$\hat F_n$ (known)</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>$X_1, \ldots, X_n \sim F$</td>
+<td>$X_1^*, \ldots, X_n^* \sim \hat F_n$</td>
+</tr>
+<tr>
+<td>Statistic</td>
+<td>$\hat\theta = s(X)$</td>
+<td>$\hat\theta^* = s(X^*)$</td>
+</tr>
+<tr>
+<td>Target</td>
+<td>distribution of $\hat\theta - \theta$</td>
+<td>distribution of $\hat\theta^* - \hat\theta$</td>
+</tr>
+</tbody>
+</table>
+<p>Drawing $n$ points from $\hat F_n$ is the same as drawing $n$ points from your data <em>with replacement</em>. The bootstrap world is fully known, so you can simulate it as many times as you like.</p>
+<p>The bet is that the relationship between $\hat\theta^*$ and $\hat\theta$ in the bootstrap world mimics the relationship between $\hat\theta$ and $\theta$ in the real world. When $\hat F_n$ is close to $F$ and the statistic depends smoothly on the distribution, that bet pays off.</p>
+<h2 id="the-algorithm">The Algorithm</h2>
+<p>For $b = 1, \ldots, B$:</p>
+<ol>
+<li>Draw a <strong>bootstrap sample</strong> $X^{*b}$ of size $n$ from the data, with replacement.</li>
+<li>Compute $\hat\theta^{*b} = s(X^{*b})$.</li>
+</ol>
+<p>The collection $\hat\theta^{*1}, \ldots, \hat\theta^{*B}$ approximates the sampling distribution. From it:</p>
+<ul>
+<li><strong>Standard error</strong>: $\widehat{\mathrm{SE}} = \operatorname{sd}(\hat\theta^{*1}, \ldots, \hat\theta^{*B})$.</li>
+<li><strong>Bias</strong>: $\widehat{\mathrm{bias}} = \bar\theta^* - \hat\theta$, where $\bar\theta^*$ is the mean of the bootstrap replicates. A bias-corrected estimate is $\hat\theta - \widehat{\mathrm{bias}} = 2\hat\theta - \bar\theta^*$, though correcting bias often adds more variance than it removes.</li>
+<li><strong>Confidence intervals</strong>: see below.</li>
+</ul>
+<p>In Python:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> numpy <span style="color:#66d9ef">as</span> np
+
+<span style="color:#66d9ef">def</span> <span style="color:#a6e22e">bootstrap</span>(data, stat, B<span style="color:#f92672">=</span><span style="color:#ae81ff">2000</span>, rng<span style="color:#f92672">=</span>np<span style="color:#f92672">.</span>random<span style="color:#f92672">.</span>default_rng(<span style="color:#ae81ff">0</span>)):
+    n <span style="color:#f92672">=</span> len(data)
+    idx <span style="color:#f92672">=</span> rng<span style="color:#f92672">.</span>integers(<span style="color:#ae81ff">0</span>, n, size<span style="color:#f92672">=</span>(B, n))
+    <span style="color:#66d9ef">return</span> np<span style="color:#f92672">.</span>array([stat(data[i]) <span style="color:#66d9ef">for</span> i <span style="color:#f92672">in</span> idx])
+
+reps <span style="color:#f92672">=</span> bootstrap(x, np<span style="color:#f92672">.</span>median)
+se <span style="color:#f92672">=</span> reps<span style="color:#f92672">.</span>std(ddof<span style="color:#f92672">=</span><span style="color:#ae81ff">1</span>)
+lo, hi <span style="color:#f92672">=</span> np<span style="color:#f92672">.</span>percentile(reps, [<span style="color:#ae81ff">2.5</span>, <span style="color:#ae81ff">97.5</span>])
+</code></pre></div><div class="sf" data-sf="player" data-src="/data/bootstrap-resampling/bootstrap.json"></div>
+<h3 id="how-many-resamples">How many resamples?</h3>
+<p>There are two sources of error. The <strong>statistical error</strong> comes from $\hat F_n \neq F$ and does not shrink with $B$ - only more data helps. The <strong>Monte Carlo error</strong> comes from using finitely many resamples and goes to zero as $B \to \infty$. You want $B$ large enough that Monte Carlo error is negligible next to statistical error. As rules of thumb, $B = 200$ to $1000$ is plenty for a standard error, while percentile intervals need the tails of the distribution and so want $B \geq 2000$. Resampling is embarrassingly parallel, so this is rarely a constraint.</p>
+<h3 id="what-a-resample-looks-like">What a resample looks like</h3>
+<p>A bootstrap sample contains duplicates and misses some points. The chance a given point is left out of a resample is $(1 - 1/n)^n \to e^{-1} \approx 0.368$. So each resample contains about <strong>63.2%</strong> of the distinct original points. The left-out 36.8% are the <strong>out-of-bag</strong> points, which random forests use as a free validation set.</p>
+<h2 id="confidence-intervals">Confidence Intervals</h2>
+<p>Several bootstrap intervals exist. They agree when the bootstrap distribution is symmetric and centered on $\hat\theta$, and differ when it is not.</p>
+<p><strong>Normal interval.</strong> $\hat\theta \pm z_{1-\alpha/2}\,\widehat{\mathrm{SE}}$. Uses the bootstrap only for the standard error and assumes normality for the shape. Simple, and wrong when the sampling distribution is skewed.</p>
+<p><strong>Percentile interval.</strong> $[q_{\alpha/2}, q_{1-\alpha/2}]$, the quantiles of the bootstrap replicates. This is what the demo shows. It respects skewness and is invariant to monotone transformations: the percentile interval for $\log\theta$ is the log of the interval for $\theta$.</p>
+<p><strong>Basic (reverse percentile) interval.</strong> $[2\hat\theta - q_{1-\alpha/2}, \; 2\hat\theta - q_{\alpha/2}]$. This one follows the logic of the table above more literally. The bootstrap tells you the distribution of the error $\hat\theta^* - \hat\theta$; assume $\hat\theta - \theta$ has the same distribution; then solve for $\theta$. Solving flips the interval around $\hat\theta$, so if the bootstrap distribution has a long right tail, the basic interval has a long <em>left</em> tail. When the percentile and basic intervals disagree substantially, that is a signal the bootstrap distribution is skewed or biased and neither is fully trustworthy.</p>
+<p><strong>Studentized (bootstrap-$t$) interval.</strong> Bootstrap the $t$-statistic $(\hat\theta^* - \hat\theta)/\widehat{\mathrm{SE}}^*$ instead of $\hat\theta^*$ itself, where $\widehat{\mathrm{SE}}^*$ is the standard error computed inside each resample. Dividing by the standard error makes the statistic closer to <strong>pivotal</strong> - its distribution depends less on the unknown $F$ - and that is the key to accuracy. The catch is that you need a standard error for each resample, often via a nested bootstrap.</p>
+<p><strong>BCa (bias-corrected and accelerated).</strong> Adjusts the percentile levels using an estimated bias and an &ldquo;acceleration&rdquo; constant that measures how the standard error changes with $\theta$. It is the default recommendation in Efron and Tibshirani&rsquo;s book and in <code>scipy.stats.bootstrap</code>.</p>
+<p>The accuracy difference is quantifiable. For smooth statistics, a nominal 95% interval has true coverage $95\% + O(n^{-1/2})$ for the normal and percentile intervals and $95\% + O(n^{-1})$ for bootstrap-$t$ and BCa. The second-order accurate intervals converge to the right coverage much faster as $n$ grows.</p>
+<h2 id="why-it-works">Why It Works</h2>
+<p>Two ingredients.</p>
+<p><strong>$\hat F_n$ converges to $F$.</strong> The Glivenko-Cantelli theorem says $\sup_x |\hat F_n(x) - F(x)| \to 0$ almost surely, and the Dvoretzky-Kiefer-Wolfowitz inequality gives the rate: $P(\sup_x |\hat F_n(x) - F(x)| &gt; \varepsilon) \leq 2e^{-2n\varepsilon^2}$. The empirical distribution is a uniformly good estimate of the true one.</p>
+<p><strong>The statistic is a smooth function of the distribution.</strong> Write $\hat\theta = T(\hat F_n)$ and $\theta = T(F)$ for a functional $T$ (the mean is $T(F) = \int x \, dF$, the median is $T(F) = F^{-1}(\tfrac12)$). If $T$ is differentiable in a suitable sense, then a small change from $F$ to $\hat F_n$ produces a small, approximately linear change in $T$. Under the same linearization, the bootstrap fluctuation $T(\hat F_n^*) - T(\hat F_n)$ has the same limiting normal distribution as $T(\hat F_n) - T(F)$. This is the <strong>delta method</strong> applied in the space of distributions, and it is why the bootstrap is consistent for means, smooth functions of means, quantiles of continuous distributions, M-estimators and many more.</p>
+<p>For the mean specifically, the bootstrap does slightly better than the CLT. It captures the skewness of the sampling distribution, a correction of order $n^{-1/2}$ that the normal approximation ignores. This is the formal reason bootstrap-$t$ intervals are more accurate than normal-theory ones.</p>
+<h2 id="when-it-fails">When It Fails</h2>
+<p>The bootstrap is not magic, and its failures are instructive. Every failure is a case where one of the two ingredients breaks.</p>
+<p><strong>Extremes.</strong> The sample maximum of Uniform$(0, \theta)$ estimates $\theta$. Its sampling distribution is continuous: $n(\theta - \hat\theta)/\theta$ converges to an Exponential(1). But a resample&rsquo;s maximum can never exceed the sample&rsquo;s maximum, and it <em>equals</em> the sample maximum with probability $1 - (1 - 1/n)^n \to 1 - e^{-1} \approx 0.632$. The bootstrap distribution has a point mass that the true distribution lacks, at every sample size. The maximum depends on the extreme tail of $F$, where $\hat F_n$ has no information. The second scenario in the demo shows this.</p>
+<p><strong>Heavy tails.</strong> If $X$ has infinite variance (say, a Pareto with tail index between 1 and 2), the bootstrap distribution of the sample mean does not converge to the right limit.</p>
+<p><strong>Non-smooth functionals at the kink.</strong> For $\theta = |\mu|$ with true $\mu = 0$, the estimator $|\bar X|$ is not differentiable at the truth, and the bootstrap fails. The same issue arises for parameters on the boundary of the parameter space and for statistics after model selection.</p>
+<p><strong>Dependent data.</strong> Resampling individual observations destroys any dependence structure. For a time series, it shuffles away the autocorrelation that drives the true uncertainty, and the bootstrap standard error comes out far too small. The fix is the <strong>block bootstrap</strong>: resample contiguous blocks of length $\ell$, with $\ell$ growing slowly with $n$ so that most dependence is preserved inside blocks. For grouped data (multiple measurements per patient, multiple sentences per document), resample whole groups - the <strong>cluster bootstrap</strong>.</p>
+<p><strong>Small samples.</strong> With $n = 10$, $\hat F_n$ is a crude estimate of $F$, and no amount of resampling fixes that. The bootstrap is an asymptotic method that tends to work at moderate $n$, not a cure for tiny datasets.</p>
+<p>A repair that handles many of these cases is the <strong>$m$-out-of-$n$ bootstrap</strong>: draw resamples of size $m \ll n$ (with $m \to \infty$ and $m/n \to 0$) and rescale. It is consistent in many situations where the ordinary bootstrap is not, including the maximum, at the cost of choosing $m$.</p>
+<h2 id="variations">Variations</h2>
+<p><strong>Parametric bootstrap.</strong> If you believe a parametric model $F_\eta$, fit $\hat\eta$ and resample from $F_{\hat\eta}$ instead of $\hat F_n$. More efficient when the model is right, misleading when it is wrong. It is the standard way to get uncertainty for complicated likelihood models, and to calibrate likelihood ratio tests with non-standard null distributions.</p>
+<p><strong>Residual bootstrap.</strong> For regression $y = f(x) + \varepsilon$ with fixed design, fit $\hat f$, compute residuals $\hat\varepsilon_i$, and create new responses $y_i^* = \hat f(x_i) + \varepsilon_i^*$ with $\varepsilon^*$ resampled from the residuals. This keeps the $x_i$ fixed. It assumes the errors are exchangeable, which fails under heteroskedasticity.</p>
+<p><strong>Wild bootstrap.</strong> Set $y_i^* = \hat f(x_i) + \hat\varepsilon_i v_i$ with random signs or weights $v_i$ of mean 0 and variance 1. Each residual stays attached to its own $x_i$, so heteroskedasticity is preserved.</p>
+<p><strong>Bayesian bootstrap.</strong> Instead of resampling, which gives each point an integer weight from a Multinomial$(n; 1/n, \ldots, 1/n)$, draw continuous weights from a Dirichlet$(1, \ldots, 1)$ and compute the weighted statistic. Rubin showed this is the posterior distribution under a non-informative Dirichlet process prior. Numerically it gives nearly the same answers, and smooth weights avoid duplicate-point artifacts.</p>
+<h2 id="the-jackknife">The Jackknife</h2>
+<p>The bootstrap&rsquo;s predecessor (Quenouille 1949, Tukey 1958) uses $n$ deterministic leave-one-out samples instead of random resamples. Let $\hat\theta_{(i)}$ be the statistic with point $i$ removed and $\hat\theta_{(\cdot)}$ their average. Then</p>
+<p>$$\widehat{\mathrm{SE}}_{\text{jack}} = \sqrt{\frac{n - 1}{n} \sum_{i=1}^n \left(\hat\theta_{(i)} - \hat\theta_{(\cdot)}\right)^2}, \qquad \widehat{\mathrm{bias}}_{\text{jack}} = (n - 1)(\hat\theta_{(\cdot)} - \hat\theta).$$</p>
+<p>The factor $n - 1$ compensates for the leave-one-out samples being much more similar to each other than independent datasets would be. The jackknife is a linear approximation to the bootstrap: it is exact for linear statistics, cheap and deterministic, but it fails for non-smooth statistics such as the median, where removing one point changes the answer only in jumps. Its bias correction removes the $O(1/n)$ term of the bias exactly, which is still useful. Leave-one-out <a href="/posts/cross-validation/" target="_blank" rel="noopener noreferrer">cross-validation</a>
+ is the same idea applied to prediction error.</p>
+<h2 id="permutation-tests">Permutation Tests</h2>
+<p>Resampling <em>without</em> replacement answers a different question. To test whether two groups differ, with null hypothesis that the group labels are irrelevant (the data are exchangeable across groups), compute the observed difference, then shuffle the labels many times and recompute the difference each time. The p-value is the fraction of shuffles with a difference at least as extreme as the observed one.</p>
+<p>Under the null, every relabeling is equally likely, so this test is <strong>exact</strong> for any sample size and any distribution, with no normality assumption. The bootstrap estimates the sampling distribution of a statistic under the data-generating process; the permutation test constructs the distribution of a statistic under a null hypothesis. Use the bootstrap for intervals, permutation for tests of &ldquo;no effect&rdquo;. See <a href="/posts/hypothesis-testing-p-values/" target="_blank" rel="noopener noreferrer">hypothesis testing</a>
+ for the general framework.</p>
+<h2 id="in-machine-learning">In Machine Learning</h2>
+<p><strong>Error bars on evaluation metrics.</strong> Resample the test set, recompute accuracy, F1, AUC, BLEU or calibration error, and report the percentile interval. This takes one line of code and should be standard practice. On small benchmarks the intervals are often embarrassingly wide.</p>
+<p><strong>Comparing two models.</strong> Use a <strong>paired bootstrap</strong>: resample test examples, and evaluate <em>both</em> models on the same resample. The paired difference has much lower variance than the difference of two independent bootstraps, because both models share the easy and hard examples. The fraction of resamples where model B beats model A is a common significance measure in NLP. If examples are clustered (several questions per document, several turns per conversation), resample clusters.</p>
+<p><strong>Bagging.</strong> Bootstrap aggregating trains one model per bootstrap sample and averages them. Averaging reduces variance, and the bootstrap supplies the different training sets. Random forests are bagged decision trees with extra feature randomization - see <a href="/posts/ensembles-forests-boosting/" target="_blank" rel="noopener noreferrer">ensembles</a>
+. Out-of-bag points, the 36.8% left out of each resample, give a validation estimate without a held-out set. The <strong>.632 estimator</strong> of prediction error weights the optimistic training error and the pessimistic out-of-bag error as $0.368 \cdot \text{err}_{\text{train}} + 0.632 \cdot \text{err}_{\text{OOB}}$.</p>
+<p><strong>Uncertainty in deep learning and RL.</strong> Training an ensemble of networks on bootstrap resamples, or with independent initializations and bootstrap masks, gives cheap epistemic uncertainty. Bootstrapped DQN uses such an ensemble of value heads to drive exploration.</p>
+<p>A naming warning: in reinforcement learning, &ldquo;bootstrapping&rdquo; means something unrelated - updating a value estimate toward another value estimate, as in temporal-difference learning. Both uses come from &ldquo;pulling yourself up by your bootstraps&rdquo;, using what you already have instead of outside information.</p>
+<hr>
+<p><strong>Read Next:</strong></p>
+<ul>
+<li><a href="/posts/statistical-decision-theory/" target="_blank" rel="noopener noreferrer">Statistical Decision Theory - Choosing Estimators When There Is No Free Lunch</a>
+</li>
+<li><a href="/posts/ensembles-forests-boosting/" target="_blank" rel="noopener noreferrer">Ensembles - Weak Learners That Combine Into Something Stronger</a>
+</li>
+<li><a href="/posts/hypothesis-testing-p-values/" target="_blank" rel="noopener noreferrer">Hypothesis Testing &amp; p-values - The Formal Language of Probably Not a Coincidence</a>
+</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Multi-Armed Bandits - The Price of Learning While You Earn // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Multi-Armed Bandits - The Price of Learning While You Earn"/>
+<meta name="twitter:description" content="Helpful context:
+ Concentration Inequalities - How Far Can a Random Variable Stray From Its Mean?  Online Learning - Updating Models One Example at a Time  Reinforcement Learning Theory - Learning to Act Without Being Told What Is Right    You walk into a casino with a row of slot machines - &ldquo;one-armed bandits&rdquo; - each paying out with a different, unknown probability. You have 10,000 pulls."/>
+
+    <meta property="og:title" content="Multi-Armed Bandits - The Price of Learning While You Earn" />
+<meta property="og:description" content="Helpful context:
+ Concentration Inequalities - How Far Can a Random Variable Stray From Its Mean?  Online Learning - Updating Models One Example at a Time  Reinforcement Learning Theory - Learning to Act Without Being Told What Is Right    You walk into a casino with a row of slot machines - &ldquo;one-armed bandits&rdquo; - each paying out with a different, unknown probability. You have 10,000 pulls." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/multi-armed-bandits/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-06T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-06T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/ml/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Multi-Armed Bandits - The Price of Learning While You Earn</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          11 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/concentration-inequalities/" target="_blank" rel="noopener noreferrer">Concentration Inequalities - How Far Can a Random Variable Stray From Its Mean?</a>
+</li>
+<li><a href="/posts/online-learning/" target="_blank" rel="noopener noreferrer">Online Learning - Updating Models One Example at a Time</a>
+</li>
+<li><a href="/posts/reinforcement-learning/" target="_blank" rel="noopener noreferrer">Reinforcement Learning Theory - Learning to Act Without Being Told What Is Right</a>
+</li>
+</ul>
+<hr>
+<p>You walk into a casino with a row of slot machines - &ldquo;one-armed bandits&rdquo; - each paying out with a different, unknown probability. You have 10,000 pulls. Every pull spent on a bad machine is money lost, but you cannot know which machines are bad without pulling them. Pull only the machine that has looked best so far and you may never discover a better one. Keep sampling all of them and you waste pulls on machines you already know are poor.</p>
+<p>This is the <strong>exploration-exploitation tradeoff</strong> in its purest form, and the multi-armed bandit is the cleanest mathematical model of it. It strips reinforcement learning down to a single state: no transitions, no delayed consequences, just repeated choices with noisy feedback. The problem looks like a toy but sits underneath real systems: choosing which headline, ad or recommendation to show, adaptive clinical trials, routing requests between model versions, hyperparameter search, and the selection rule inside Monte Carlo tree search.</p>
+<h2 id="the-problem">The Problem</h2>
+<p>There are $K$ arms. Pulling arm $a$ yields a random reward from an unknown distribution with mean $\mu_a$. At each round $t = 1, \ldots, T$, you pick an arm $A_t$ based on everything you have seen so far and observe its reward - only that arm&rsquo;s reward, not the others'. That restriction is what makes it a <em>bandit</em> problem rather than the full-information setting of <a href="/posts/online-learning/" target="_blank" rel="noopener noreferrer">online learning</a>
+.</p>
+<p>Let $\mu^* = \max_a \mu_a$ and the <strong>gap</strong> $\Delta_a = \mu^* - \mu_a$. Performance is measured by <strong>regret</strong>: how much expected reward you lose compared with always pulling the best arm,</p>
+<p>$$R_T = T\mu^* - \mathbb{E}\left[\sum_{t=1}^T \mu_{A_t}\right] = \sum_a \Delta_a\, \mathbb{E}[N_a(T)],$$</p>
+<p>where $N_a(T)$ is the number of times arm $a$ is pulled in $T$ rounds. The second form, the <strong>regret decomposition</strong>, says regret is just the sum over bad arms of (how bad the arm is) times (how often you pulled it). Good algorithms pull bad arms rarely, and pull very bad arms even more rarely.</p>
+<p>Any algorithm that never stops exploring at a fixed rate, or that stops exploring too early, has <strong>linear regret</strong>: $R_T$ grows proportionally to $T$, so its average reward never converges to $\mu^*$. The goal is <strong>sublinear regret</strong>, ideally logarithmic in $T$.</p>
+<h2 id="why-simple-strategies-fail">Why Simple Strategies Fail</h2>
+<p><strong>Greedy.</strong> Pull each arm once, then always pull the arm with the highest empirical mean. If the best arm happens to pay 0 on its first pull while a worse arm pays 1, greedy may never return to the best arm. With positive probability it locks onto a suboptimal arm forever, so its expected regret is linear.</p>
+<p><strong>$\varepsilon$-greedy.</strong> With probability $\varepsilon$ pull a uniformly random arm, otherwise act greedily. Exploration never stops, so a fraction $\varepsilon$ of pulls goes to random arms forever, giving regret at least $\varepsilon T \cdot \frac1K\sum_a \Delta_a$ - linear. Decaying $\varepsilon_t \propto 1/t$ fixes this in theory, but the right constant depends on the unknown gaps, so in practice it either explores too long or too little.</p>
+<p><strong>Explore-then-commit.</strong> Pull every arm $m$ times, then commit to the best. If $m$ is tuned with knowledge of the gaps it does reasonably, but the optimal $m$ depends on the gaps, which are exactly what you do not know.</p>
+<p>The trouble with all three is that exploration ignores evidence. Random exploration keeps trying an arm with a terrible track record exactly as often as one that is nearly tied with the leader.</p>
+<h2 id="how-well-can-anyone-do">How Well Can Anyone Do?</h2>
+<p>Lai and Robbins (1985) proved a lower bound. For any algorithm that is reasonable across all problem instances (it does not just get lucky on one), every suboptimal arm must be pulled at least</p>
+<p>$$\liminf_{T \to \infty} \frac{\mathbb{E}[N_a(T)]}{\ln T} \geq \frac{1}{\mathrm{KL}(\mu_a, \mu^*)}$$</p>
+<p>times, where $\mathrm{KL}(\mu_a, \mu^*)$ is the <a href="/posts/kl-divergence/" target="_blank" rel="noopener noreferrer">KL divergence</a>
+ between the reward distributions of arm $a$ and the best arm. The intuition: to be confident that arm $a$ is worse, you need enough samples to distinguish its distribution from one with mean $\mu^*$, and the number of samples needed for a test with error rate $1/T$ scales like $\ln T / \mathrm{KL}$. So the best achievable regret is <strong>logarithmic in $T$</strong>, with a constant determined by how hard the arms are to tell apart. Close arms are expensive.</p>
+<p>There is also a <strong>worst-case</strong> bound that does not depend on the gaps: for any algorithm there is a problem instance with regret $\Omega(\sqrt{KT})$. Problems with gaps around $\sqrt{K/T}$ are the hardest: small enough to be hard to detect, large enough to cost something.</p>
+<h2 id="ucb-optimism-in-the-face-of-uncertainty">UCB: Optimism in the Face of Uncertainty</h2>
+<p>The <strong>upper confidence bound</strong> principle: for each arm, compute a plausible upper bound on its mean, and pull the arm whose upper bound is highest. Be optimistic - act as if every arm is as good as the data allow.</p>
+<p>Optimism is self-correcting. If an arm with a high upper bound is actually good, pulling it costs nothing. If it is actually bad, pulling it shrinks its confidence interval, which lowers its upper bound, and eventually the arm stops being chosen. Either way, the algorithm learns or earns.</p>
+<p>For rewards in $[0, 1]$, <a href="/posts/concentration-inequalities/" target="_blank" rel="noopener noreferrer">Hoeffding&rsquo;s inequality</a>
+ says the empirical mean $\hat\mu_a$ of $n$ samples satisfies</p>
+<p>$$P\left(\mu_a &gt; \hat\mu_a + \sqrt{\frac{\ln(1/\delta)}{2n}}\right) \leq \delta.$$</p>
+<p>Choosing $\delta = t^{-4}$ gives the <strong>UCB1</strong> algorithm (Auer, Cesa-Bianchi and Fischer, 2002): after pulling each arm once, at round $t$ pull</p>
+<p>$$A_t = \arg\max_a \left(\hat\mu_a + \sqrt{\frac{2\ln t}{N_a}}\right).$$</p>
+<p>The bonus is large for arms pulled rarely and shrinks as $1/\sqrt{N_a}$ as data accumulate. It also grows slowly with $t$, so no arm is ever abandoned completely: an arm that has been neglected long enough will eventually be retried, just in case.</p>
+<p><strong>Regret bound.</strong> UCB1 satisfies</p>
+<p>$$\mathbb{E}[N_a(T)] \leq \frac{8\ln T}{\Delta_a^2} + 1 + \frac{\pi^2}{3}, \qquad R_T \leq \sum_{a: \Delta_a &gt; 0} \frac{8\ln T}{\Delta_a} + O(K).$$</p>
+<p><em>Proof sketch.</em> A suboptimal arm $a$ is pulled at round $t$ only if its upper bound beats the best arm&rsquo;s. That requires one of three things: the best arm&rsquo;s bound is below $\mu^*$ (its confidence interval failed), arm $a$&rsquo;s mean is overestimated beyond its interval (its confidence interval failed), or arm $a$&rsquo;s interval is still wider than $\Delta_a/2$. By Hoeffding, the first two have probability at most $t^{-4}$ each, which sums to a constant over all $t$. The third happens only while $\sqrt{2\ln t / N_a} &gt; \Delta_a/2$, that is, while $N_a &lt; 8\ln t / \Delta_a^2$. $\blacksquare$</p>
+<p>Logarithmic regret, matching the Lai-Robbins rate up to constants. Taking the worst case over gaps gives $R_T = O(\sqrt{KT\ln T})$, matching the minimax lower bound up to the log factor. The constant 8 is loose in practice, and UCB1 tends to over-explore. <strong>KL-UCB</strong> replaces the Hoeffding interval with one based on the exact KL divergence for the reward family and matches the Lai-Robbins constant exactly.</p>
+<div class="sf" data-sf="player" data-src="/data/multi-armed-bandits/bandits.json"></div>
+<p>The demo shows both sides. UCB1 explores heavily early on and is behind $\varepsilon$-greedy for the first few thousand pulls, but its regret curve bends over while $\varepsilon$-greedy&rsquo;s stays a straight line, and it overtakes. Asymptotic guarantees describe the shape of the curve, not who leads at any particular moment.</p>
+<h2 id="thompson-sampling">Thompson Sampling</h2>
+<p><strong>Thompson sampling</strong> (1933, the oldest bandit algorithm, and rediscovered in practice decades later) is Bayesian. Maintain a posterior over each arm&rsquo;s mean. Each round, <strong>sample</strong> a mean from each arm&rsquo;s posterior and pull the arm whose sample is largest. Update that arm&rsquo;s posterior with the observed reward.</p>
+<p>For Bernoulli rewards, use a Beta$(1, 1)$ prior. After $s$ successes and $f$ failures the posterior is Beta$(1 + s, 1 + f)$ - see <a href="/posts/conjugate-priors/" target="_blank" rel="noopener noreferrer">conjugate priors</a>
+:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> numpy <span style="color:#66d9ef">as</span> np
+
+<span style="color:#66d9ef">def</span> <span style="color:#a6e22e">thompson</span>(pull, K, T, rng<span style="color:#f92672">=</span>np<span style="color:#f92672">.</span>random<span style="color:#f92672">.</span>default_rng()):
+    s, f <span style="color:#f92672">=</span> np<span style="color:#f92672">.</span>zeros(K), np<span style="color:#f92672">.</span>zeros(K)
+    <span style="color:#66d9ef">for</span> t <span style="color:#f92672">in</span> range(T):
+        a <span style="color:#f92672">=</span> np<span style="color:#f92672">.</span>argmax(rng<span style="color:#f92672">.</span>beta(<span style="color:#ae81ff">1</span> <span style="color:#f92672">+</span> s, <span style="color:#ae81ff">1</span> <span style="color:#f92672">+</span> f))
+        r <span style="color:#f92672">=</span> pull(a)
+        s[a] <span style="color:#f92672">+=</span> r
+        f[a] <span style="color:#f92672">+=</span> <span style="color:#ae81ff">1</span> <span style="color:#f92672">-</span> r
+    <span style="color:#66d9ef">return</span> s, f
+</code></pre></div><p>Thompson sampling is <strong>probability matching</strong>: it pulls each arm with exactly the posterior probability that the arm is optimal. An arm that is almost certainly bad has a posterior concentrated at low values and almost never produces the largest sample. An arm with a wide posterior occasionally produces a large sample and gets explored. Uncertainty drives exploration automatically, without any confidence-bound tuning.</p>
+<p>For Bernoulli bandits, Thompson sampling is <strong>asymptotically optimal</strong>: it achieves the Lai-Robbins constant. Empirically it usually beats UCB1 by a wide margin, as in the demo. It extends naturally to any model where you can sample from the posterior (or an approximation of it): Gaussian rewards, linear models, neural networks with approximate posteriors, and delayed or batched feedback, where its randomization avoids the problem of UCB choosing the same arm for a whole batch.</p>
+<h2 id="beyond-the-basic-problem">Beyond the Basic Problem</h2>
+<p><strong>Adversarial bandits.</strong> Drop the assumption that rewards are drawn from fixed distributions: an adversary may choose them, even adapting to your past choices. Deterministic algorithms like UCB can then be exploited. <strong>EXP3</strong> maintains exponential weights over arms as in the Hedge algorithm of online learning, but since only the pulled arm&rsquo;s reward is seen, it uses the <strong>importance-weighted</strong> estimate $\hat r_a = r_a \mathbf{1}[A_t = a] / p_a$, which is unbiased for every arm&rsquo;s reward. EXP3 achieves regret $O(\sqrt{TK\ln K})$ against any reward sequence.</p>
+<p><strong>Contextual bandits.</strong> Before choosing, you observe a context $x_t$ - the user&rsquo;s features, the query - and the best arm depends on it. <strong>LinUCB</strong> assumes the expected reward is linear in features, $\mathbb{E}[r \mid x, a] = \theta_a^\top x$, fits each $\theta_a$ by ridge regression, and adds a bonus $\alpha\sqrt{x^\top A_a^{-1} x}$ from the ridge covariance, which is large in directions of feature space the arm has rarely seen. Linear Thompson sampling samples $\theta_a$ from its Gaussian posterior instead. Contextual bandits power news recommendation, ad selection and many personalization systems, sitting between supervised learning (which ignores the effect of your choices on what data you get) and full reinforcement learning (which models long-term consequences). See <a href="/posts/recommendation-systems/" target="_blank" rel="noopener noreferrer">recommendation systems</a>
+.</p>
+<p><strong>Off-policy evaluation.</strong> Logged bandit data - the context, the chosen arm, its reward, and the probability with which it was chosen - can evaluate a <em>new</em> policy without deploying it. The <strong>inverse propensity score</strong> estimator reweights logged rewards by $\pi_{\text{new}}(a \mid x) / \pi_{\text{log}}(a \mid x)$, an importance sampling estimator that is unbiased but can have high variance, which doubly robust estimators reduce. This only works if the logging policy explored, which is one strong reason to log propensities and randomize in production.</p>
+<p><strong>Best-arm identification.</strong> Sometimes you do not care about reward during learning, only about finding the best arm at the end, as with hyperparameter search or choosing a model to ship. This <strong>pure exploration</strong> problem has different optimal algorithms. Successive elimination drops arms whose upper bound falls below another arm&rsquo;s lower bound. <strong>Successive halving</strong> and <strong>Hyperband</strong> treat hyperparameter configurations as arms, give each a small training budget, and repeatedly discard the worse half.</p>
+<p><strong>Non-stationarity.</strong> If arm means drift over time (user preferences change, a new competitor appears), old data mislead. Discounted UCB down-weights old observations geometrically, sliding-window UCB keeps only recent ones, and Thompson sampling can add noise to its posteriors so they never become overconfident.</p>
+<h2 id="bandits-elsewhere-in-ml">Bandits Elsewhere in ML</h2>
+<ul>
+<li><strong>A/B testing.</strong> A classic A/B test is explore-then-commit with a fixed exploration budget: split traffic evenly, then pick the winner. A bandit shifts traffic toward the better variant during the test and loses less reward, at the cost of messier statistical inference, since the sample sizes now depend on the outcomes. Use a fixed-split test when the goal is a clean estimate of the effect, and a bandit when the goal is reward. See <a href="/posts/experimental-design-ab-testing/" target="_blank" rel="noopener noreferrer">A/B testing</a>
+.</li>
+<li><strong>Monte Carlo tree search.</strong> The UCT algorithm treats each node&rsquo;s children as a bandit and selects among them with UCB, so the search spends its simulations on promising branches while still exploring. AlphaGo&rsquo;s PUCT rule adds a learned prior to the bonus. See <a href="/posts/monte-carlo-tree-search-llms/" target="_blank" rel="noopener noreferrer">Monte Carlo tree search</a>
+.</li>
+<li><strong>Bayesian optimization.</strong> GP-UCB chooses the next point to evaluate by maximizing the Gaussian process posterior mean plus a multiple of its standard deviation: a bandit with infinitely many arms correlated through a kernel. See <a href="/posts/bayesian-optimization/" target="_blank" rel="noopener noreferrer">Bayesian optimization</a>
+.</li>
+<li><strong>Reinforcement learning.</strong> Exploration bonuses in deep RL (count-based bonuses, optimism in value estimates, posterior sampling over value functions) are the bandit ideas transplanted into problems with state. Each state&rsquo;s action choice is, locally, a bandit.</li>
+<li><strong>LLM systems.</strong> Routing queries between models of different cost and quality, choosing prompts or decoding strategies online, and adaptive selection of evaluation examples are increasingly framed as contextual bandits.</li>
+</ul>
+<hr>
+<p><strong>Read Next:</strong></p>
+<ul>
+<li><a href="/posts/reinforcement-learning/" target="_blank" rel="noopener noreferrer">Reinforcement Learning Theory - Learning to Act Without Being Told What Is Right</a>
+</li>
+<li><a href="/posts/bayesian-optimization/" target="_blank" rel="noopener noreferrer">Bayesian Optimization - Searching for the Best Hyperparameters Without Burning the Budget</a>
+</li>
+<li><a href="/posts/monte-carlo-tree-search-llms/" target="_blank" rel="noopener noreferrer">Monte Carlo Tree Search - Planning by Sampling, Not Exhaustion</a>
+</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

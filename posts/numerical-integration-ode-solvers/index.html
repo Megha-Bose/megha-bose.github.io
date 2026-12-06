@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Numerical Integration &amp; ODE Solvers - Euler, Runge-Kutta, Quadrature and Quasi-Monte Carlo // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1795421180" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Numerical Integration &amp; ODE Solvers - Euler, Runge-Kutta, Quadrature and Quasi-Monte Carlo"/>
+<meta name="twitter:description" content="Helpful context:
+ Taylor Series - Every Smooth Function Is a Polynomial in Disguise  Ordinary Differential Equations - Equations Whose Unknown Is a Function  Numerical Methods - When Exact Answers Cost Too Much to Compute    Two computations sit underneath a surprising amount of machine learning. The first is computing an integral - an expectation, a marginal likelihood, a normalizing constant. The second is solving a differential equation - running a diffusion model&rsquo;s sampler, evaluating a neural ODE, simulating Hamiltonian dynamics inside an MCMC sampler."/>
+
+    <meta property="og:title" content="Numerical Integration &amp; ODE Solvers - Euler, Runge-Kutta, Quadrature and Quasi-Monte Carlo" />
+<meta property="og:description" content="Helpful context:
+ Taylor Series - Every Smooth Function Is a Polynomial in Disguise  Ordinary Differential Equations - Equations Whose Unknown Is a Function  Numerical Methods - When Exact Answers Cost Too Much to Compute    Two computations sit underneath a surprising amount of machine learning. The first is computing an integral - an expectation, a marginal likelihood, a normalizing constant. The second is solving a differential equation - running a diffusion model&rsquo;s sampler, evaluating a neural ODE, simulating Hamiltonian dynamics inside an MCMC sampler." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/numerical-integration-ode-solvers/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-06T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-06T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/math/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Numerical Integration &amp; ODE Solvers - Euler, Runge-Kutta, Quadrature and Quasi-Monte Carlo</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          13 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/taylor-series/" target="_blank" rel="noopener noreferrer">Taylor Series - Every Smooth Function Is a Polynomial in Disguise</a>
+</li>
+<li><a href="/posts/ordinary-differential-equations/" target="_blank" rel="noopener noreferrer">Ordinary Differential Equations - Equations Whose Unknown Is a Function</a>
+</li>
+<li><a href="/posts/numerical-methods-stability/" target="_blank" rel="noopener noreferrer">Numerical Methods - When Exact Answers Cost Too Much to Compute</a>
+</li>
+</ul>
+<hr>
+<p>Two computations sit underneath a surprising amount of machine learning. The first is computing an integral - an expectation, a marginal likelihood, a normalizing constant. The second is solving a differential equation - running a diffusion model&rsquo;s sampler, evaluating a neural ODE, simulating Hamiltonian dynamics inside an MCMC sampler. Neither usually has a closed form, so both are done numerically.</p>
+<p>The ideas behind the numerical methods are few and recurring. Approximate the function locally by a polynomial. Match as many Taylor terms as possible to get a high <strong>order</strong> of accuracy. Make sure errors do not grow from step to step, which is <strong>stability</strong>. And when dimension makes grids hopeless, use randomness, or carefully arranged non-randomness.</p>
+<h2 id="quadrature-in-one-dimension">Quadrature in One Dimension</h2>
+<p><strong>Quadrature</strong> means approximating $\int_a^b f(x)\,dx$ by a weighted sum $\sum_i w_i f(x_i)$. Each rule is a choice of nodes $x_i$ and weights $w_i$.</p>
+<p>Split $[a, b]$ into $n$ intervals of width $h$. The simplest rules integrate a low-degree polynomial approximation on each interval:</p>
+<ul>
+<li><strong>Midpoint rule</strong>: $h \sum f(m_i)$, with $m_i$ the interval midpoints. Exact for linear functions.</li>
+<li><strong>Trapezoid rule</strong>: $\frac h2 \sum \left(f(x_i) + f(x_{i+1})\right)$. Also exact for linear functions.</li>
+<li><strong>Simpson&rsquo;s rule</strong>: fit a parabola through each pair of intervals; weights $\frac h3(1, 4, 2, 4, \ldots, 4, 1)$. Exact for cubics (one degree more than you would expect, by symmetry).</li>
+</ul>
+<p>For smooth $f$, the total errors are $O(h^2)$ for midpoint and trapezoid and $O(h^4)$ for Simpson. Halving $h$ cuts the trapezoid error by 4 and Simpson&rsquo;s by 16. The error constants involve derivatives of $f$, so all bets are off for functions with kinks or singularities - there, adaptive rules that refine the grid only where the integrand misbehaves do far better.</p>
+<p>A curiosity worth knowing: for smooth <strong>periodic</strong> functions integrated over a full period, the trapezoid rule converges <em>exponentially</em> fast, not at $O(h^2)$, because the error terms cancel around the period. This is why the discrete Fourier transform computes Fourier coefficients so accurately.</p>
+<h3 id="why-not-just-use-high-degree-polynomials">Why not just use high-degree polynomials?</h3>
+<p>If degree-2 interpolation gives $O(h^4)$, why not interpolate with one degree-20 polynomial through 21 equally spaced points? Because of <strong>Runge&rsquo;s phenomenon</strong>: for $f(x) = 1/(1 + 25x^2)$ on $[-1, 1]$, the equispaced interpolant oscillates wildly near the endpoints, and the oscillations grow as the degree increases. High-degree interpolation is fine - but only at the right nodes.</p>
+<h2 id="chebyshev-polynomials">Chebyshev Polynomials</h2>
+<p>The <strong>Chebyshev polynomials</strong> are defined by</p>
+<p>$$T_n(\cos\theta) = \cos(n\theta).$$</p>
+<p>That this defines a polynomial follows from the recurrence $T_0 = 1$, $T_1 = x$, $T_{n+1}(x) = 2x\,T_n(x) - T_{n-1}(x)$, which is the trig identity $\cos((n+1)\theta) + \cos((n-1)\theta) = 2\cos\theta\cos(n\theta)$ in disguise. So $T_2 = 2x^2 - 1$, $T_3 = 4x^3 - 3x$, and so on.</p>
+<p>On $[-1, 1]$, $T_n$ oscillates between $-1$ and $1$, touching each extreme $n + 1$ times, like a cosine wave wrapped onto the interval. Its properties make it the right basis for approximation:</p>
+<ul>
+<li><strong>Minimax property.</strong> Among all monic polynomials of degree $n$, the scaled $2^{1-n}T_n$ has the smallest maximum absolute value on $[-1, 1]$, namely $2^{1-n}$. Its equal-height oscillation is what optimality looks like.</li>
+<li><strong>Chebyshev nodes.</strong> The interpolation error at nodes $x_0, \ldots, x_n$ contains the factor $\prod_i (x - x_i)$. Choosing the $x_i$ as the roots of $T_{n+1}$, namely $x_i = \cos\left(\frac{(2i+1)\pi}{2n+2}\right)$, makes that product a scaled Chebyshev polynomial, minimizing its worst case. The nodes cluster near the endpoints, exactly where equispaced interpolation goes wrong. Runge&rsquo;s phenomenon disappears.</li>
+<li><strong>Spectral convergence.</strong> For an analytic function, Chebyshev interpolation converges <strong>geometrically</strong>: the error falls like $\rho^{-n}$ for some $\rho &gt; 1$ depending on how far $f$ extends analytically into the complex plane. Twenty Chebyshev coefficients often give machine precision. Under the substitution $x = \cos\theta$, Chebyshev expansion <em>is</em> a Fourier cosine series, so it inherits Fourier&rsquo;s fast convergence and the FFT gives the coefficients in $O(n \log n)$.</li>
+</ul>
+<p>Integrating the Chebyshev interpolant gives <strong>Clenshaw-Curtis quadrature</strong>, which is nearly as accurate as Gaussian quadrature and easier to compute. The Chebfun project takes the idea to its conclusion: represent every function by its Chebyshev interpolant to machine precision, and then calculus on functions becomes linear algebra on coefficients.</p>
+<p>Chebyshev polynomials also show up in places with no integral in sight. <strong>Chebyshev iteration</strong> accelerates iterative linear solvers by choosing the polynomial in the matrix that is smallest over the spectrum. <strong>ChebNet</strong> builds graph convolution filters as Chebyshev polynomials of the graph Laplacian, so a degree-$K$ filter is exactly $K$-hop localized and needs no eigendecomposition (see <a href="/posts/graph-neural-networks/" target="_blank" rel="noopener noreferrer">graph neural networks</a>
+). And polynomial approximations of activation functions for encrypted inference use Chebyshev fits.</p>
+<h2 id="gaussian-quadrature">Gaussian Quadrature</h2>
+<p>A rule with $n$ free nodes and $n$ free weights has $2n$ degrees of freedom, so it should be able to integrate polynomials up to degree $2n - 1$ exactly. <strong>Gaussian quadrature</strong> achieves this: for a weight function $w(x)$, take the nodes to be the roots of the degree-$n$ orthogonal polynomial for $w$, and solve for the weights.</p>
+<p>The most useful case in ML is <strong>Gauss-Hermite quadrature</strong>, for the weight $e^{-x^2}$:</p>
+<p>$$\mathbb{E}_{X \sim N(\mu, \sigma^2)}[f(X)] \approx \frac{1}{\sqrt\pi}\sum_{i=1}^n w_i f(\mu + \sqrt 2\,\sigma\,x_i).$$</p>
+<p>With 10 to 20 nodes, this computes one-dimensional Gaussian expectations of smooth functions essentially exactly. It is the standard way to compute expected log-likelihoods in variational inference with non-conjugate likelihoods, Gaussian process classification, and generalized linear mixed models.</p>
+<h3 id="the-curse-of-dimensionality">The curse of dimensionality</h3>
+<p>In $d$ dimensions, a tensor-product grid with $n$ points per axis has $n^d$ points. With 10 points per axis, that is $10^{10}$ points for $d = 10$ - and ML integrals live in hundreds or millions of dimensions. A rule with error $O(h^k)$ using $N$ total points has error $O(N^{-k/d})$, which for large $d$ is hopeless. Grids are for low dimensions (sparse grids push the limit to perhaps $d \approx 20$ for very smooth functions).</p>
+<h2 id="monte-carlo">Monte Carlo</h2>
+<p>Write the integral as an expectation, $I = \mathbb{E}[f(U)]$ with $U$ uniform on the domain, and average $N$ random samples:</p>
+<p>$$\hat I_N = \frac1N \sum_{i=1}^N f(U_i).$$</p>
+<p>By the <a href="/posts/law-of-large-numbers-clt/" target="_blank" rel="noopener noreferrer">central limit theorem</a>
+, the error is approximately $N(0, \sigma^2/N)$ with $\sigma^2 = \operatorname{Var}(f(U))$. The rate $O(N^{-1/2})$ is slow - 100 times more samples for one more digit - but it <strong>does not depend on dimension</strong>. In 1000 dimensions, Monte Carlo converges at the same rate as in one. That is why almost every high-dimensional expectation in ML, from stochastic gradients to ELBO estimates, is a Monte Carlo average, and why <a href="/posts/variance-reduction/" target="_blank" rel="noopener noreferrer">variance reduction</a>
+ matters so much: it shrinks the $\sigma^2$, the only knob available.</p>
+<h2 id="quasi-monte-carlo">Quasi-Monte Carlo</h2>
+<p>Random points clump. By chance, some regions get several points and others none, and that unevenness is where Monte Carlo error comes from. <strong>Quasi-Monte Carlo</strong> replaces random points with deterministic <strong>low-discrepancy sequences</strong> designed to fill space as evenly as possible.</p>
+<p>The <strong>star discrepancy</strong> $D_N^*$ of a point set measures the worst mismatch, over all boxes $[0, t_1) \times \cdots \times [0, t_d)$, between the fraction of points in the box and the box&rsquo;s volume. The <strong>Koksma-Hlawka inequality</strong> bounds the integration error:</p>
+<p>$$\left|\frac1N\sum_{i=1}^N f(x_i) - \int_{[0,1]^d} f\right| \leq V(f)\,D_N^*,$$</p>
+<p>where $V(f)$ is a measure of how much $f$ varies (its Hardy-Krause variation). Good sequences achieve $D_N^* = O\left(\frac{(\log N)^d}{N}\right)$, nearly $1/N$ instead of Monte Carlo&rsquo;s $1/\sqrt N$.</p>
+<p>Standard constructions:</p>
+<ul>
+<li><strong>Van der Corput</strong> (1D): write $i$ in base 2 and mirror the digits about the decimal point. $1, 2, 3, 4 \to 0.1_2, 0.01_2, 0.11_2, 0.001_2 = \tfrac12, \tfrac14, \tfrac34, \tfrac18$. Each new point lands in the largest remaining gap.</li>
+<li><strong>Halton</strong>: use van der Corput in a different prime base for each coordinate. Simple, good in low dimensions, degrades in high dimensions as the bases get large.</li>
+<li><strong>Sobol</strong>: base-2 digital sequences with carefully chosen direction numbers. The default in practice; works well in hundreds of dimensions for many integrands, best at sample sizes that are powers of 2.</li>
+</ul>
+<div class="sf" data-sf="player" data-src="/data/numerical-integration-ode-solvers/solvers.json"></div>
+<p>The $(\log N)^d$ factor suggests QMC should be useless in high dimensions, yet it often works well there. The explanation is <strong>effective dimension</strong>: many integrands depend mostly on a few coordinates or on low-order interactions, and Sobol sequences are very even in their low-dimensional projections. QMC helps most for smooth integrands; for discontinuous ones, like the indicator in the demo, the gain is smaller.</p>
+<p>A deterministic point set gives no error estimate. <strong>Randomized QMC</strong> fixes that: apply a random shift or Owen scrambling to the sequence, which keeps the low discrepancy but makes each estimate unbiased. Repeat with a few independent randomizations and use their spread as the standard error. For smooth integrands, scrambled Sobol sequences achieve errors near $O(N^{-3/2})$. In practice, <code>scipy.stats.qmc</code> provides Sobol and Halton, and BoTorch uses QMC samples to estimate acquisition functions in <a href="/posts/bayesian-optimization/" target="_blank" rel="noopener noreferrer">Bayesian optimization</a>
+.</p>
+<h2 id="solving-odes">Solving ODEs</h2>
+<p>Now the second problem: given $y'(t) = f(t, y)$ and $y(t_0) = y_0$, approximate $y$ at later times. Time is cut into steps of size $h$.</p>
+<h3 id="eulers-method">Euler&rsquo;s method</h3>
+<p>The Taylor expansion $y(t + h) = y(t) + h y'(t) + O(h^2)$ suggests</p>
+<p>$$y_{n+1} = y_n + h f(t_n, y_n).$$</p>
+<p>Follow the tangent line for one step, then re-evaluate the slope. Each step makes a <strong>local error</strong> of $O(h^2)$. Covering an interval of length $T$ takes $T/h$ steps, so the <strong>global error</strong> is $O(h)$: Euler&rsquo;s method is <strong>first order</strong>. Halve the step and you halve the error. This is too slow to be practical for accurate solutions, but Euler&rsquo;s method is the template for everything else, and it is what a <a href="/posts/neural-networks-as-odes/" target="_blank" rel="noopener noreferrer">residual network</a>
+ computes: $x_{l+1} = x_l + f(x_l)$ is an Euler step with $h = 1$.</p>
+<h3 id="heuns-method">Heun&rsquo;s method</h3>
+<p>Euler uses the slope at the start of the step. Using the average of the slopes at the start and the end is more accurate, but the endpoint is unknown. <strong>Heun&rsquo;s method</strong> predicts it with an Euler step and then corrects:</p>
+<p>$$\tilde y = y_n + h f(t_n, y_n), \qquad y_{n+1} = y_n + \frac h2\left(f(t_n, y_n) + f(t_{n+1}, \tilde y)\right).$$</p>
+<p>This is the trapezoid rule applied to the ODE, with a predictor for the unknown endpoint. It costs two evaluations of $f$ per step and is <strong>second order</strong>: halving $h$ quarters the error.</p>
+<h3 id="runge-kutta-methods">Runge-Kutta methods</h3>
+<p>Heun is the simplest of the <strong>explicit Runge-Kutta</strong> family, which evaluates $f$ at several intermediate points within a step and combines them with weights chosen to cancel Taylor terms up to some order. The classical <strong>RK4</strong>:</p>
+<p>$$\begin{aligned}
+k_1 &amp;= f(t_n, y_n), \\
+k_2 &amp;= f\left(t_n + \tfrac h2, y_n + \tfrac h2 k_1\right), \\
+k_3 &amp;= f\left(t_n + \tfrac h2, y_n + \tfrac h2 k_2\right), \\
+k_4 &amp;= f(t_n + h, y_n + h k_3), \\
+y_{n+1} &amp;= y_n + \tfrac h6 (k_1 + 2k_2 + 2k_3 + k_4).
+\end{aligned}$$</p>
+<p>Four evaluations per step, <strong>fourth order</strong>. For $f$ depending only on $t$, it reduces to Simpson&rsquo;s rule. In the demo, after one full period of the oscillator with $h = 0.2$, Euler&rsquo;s radius has drifted to 1.84, Heun&rsquo;s to 1.006, and RK4&rsquo;s to 0.99999 - each extra order buys orders of magnitude.</p>
+<p><strong>Adaptive step size.</strong> Real solvers do not use a fixed $h$. An <strong>embedded pair</strong> computes two solutions of different orders from the same function evaluations; their difference estimates the local error, and the step is shrunk or grown to keep that estimate within a tolerance. <strong>Dormand-Prince</strong> (RK45, the default in <code>scipy.integrate.solve_ivp</code> and MATLAB&rsquo;s <code>ode45</code>) and <strong>Tsitouras 5/4</strong> (<code>Tsit5</code>, the Julia and Diffrax default) are the workhorses. You specify relative and absolute tolerances, not step sizes.</p>
+<h3 id="stability-and-stiffness">Stability and stiffness</h3>
+<p>Accuracy is about how close each step is. <strong>Stability</strong> is about whether errors grow. Apply Euler to the test equation $y' = \lambda y$ with $\lambda &lt; 0$, whose true solution decays:</p>
+<p>$$y_{n+1} = (1 + h\lambda)\,y_n.$$</p>
+<p>The numerical solution decays only if $|1 + h\lambda| &lt; 1$, which for real $\lambda &lt; 0$ means $h &lt; 2/|\lambda|$. Take a bigger step and the numerical solution oscillates with growing amplitude, even though the true solution decays to zero. Every explicit method has a bounded stability region like this.</p>
+<p>A problem is <strong>stiff</strong> when it contains a fast-decaying component (large $|\lambda|$) alongside the slow behavior you care about. The fast component dies out almost immediately, but its $\lambda$ still caps the step size of every explicit method for the entire simulation. Chemical kinetics, circuit simulation and many physical models are stiff. In the demo, $y' = -50(y - \cos t)$ has a transient that decays in about 0.1 time units, yet explicit Euler needs $h &lt; 0.04$ forever after.</p>
+<p>The cure is an <strong>implicit method</strong>. <strong>Implicit (backward) Euler</strong> evaluates the slope at the <em>end</em> of the step:</p>
+<p>$$y_{n+1} = y_n + h f(t_{n+1}, y_{n+1}).$$</p>
+<p>On the test equation, $y_{n+1} = y_n / (1 - h\lambda)$, which decays for <em>every</em> $h &gt; 0$ when $\lambda &lt; 0$. A method stable on the whole left half-plane is <strong>A-stable</strong>. The price is that $y_{n+1}$ appears on both sides, so each step requires solving an equation. One way is fixed-point iteration $y^{(k+1)} = y_n + h f(t_{n+1}, y^{(k)})$, which is a contraction - and therefore converges by the <a href="/posts/metric-spaces-topology/" target="_blank" rel="noopener noreferrer">contraction mapping theorem</a>
+ - when $hL &lt; 1$, with $L$ the Lipschitz constant of $f$. But that condition is as restrictive as explicit stability, so stiff solvers use Newton&rsquo;s method, which needs the Jacobian of $f$. Production stiff solvers use higher-order implicit families: BDF (backward differentiation formulas) and implicit Runge-Kutta methods such as Radau.</p>
+<h3 id="structure-preserving-integrators">Structure-preserving integrators</h3>
+<p>For Hamiltonian systems (frictionless mechanics, where energy is conserved), even RK4 slowly drifts in energy over long times. <strong>Symplectic integrators</strong> preserve the geometric structure of Hamiltonian flow instead of minimizing local error. The <strong>leapfrog</strong> (Störmer-Verlet) method alternates half-steps in momentum and full steps in position:</p>
+<p>$$p_{n+1/2} = p_n - \tfrac h2 \nabla U(q_n), \quad q_{n+1} = q_n + h\,p_{n+1/2}, \quad p_{n+1} = p_{n+1/2} - \tfrac h2 \nabla U(q_{n+1}).$$</p>
+<p>It is only second order, but its energy error stays bounded forever instead of drifting, and it is exactly reversible and volume-preserving. Those properties are what <strong>Hamiltonian Monte Carlo</strong> needs: volume preservation and reversibility make the Metropolis acceptance probability simple, and bounded energy error keeps it high even for long trajectories. See <a href="/posts/metropolis-hastings-mcmc/" target="_blank" rel="noopener noreferrer">Metropolis-Hastings</a>
+.</p>
+<h3 id="which-solver">Which solver?</h3>
+<ul>
+<li>Non-stiff, moderate accuracy: an adaptive explicit Runge-Kutta pair (RK45, Tsit5).</li>
+<li>Stiff: an implicit method (BDF, Radau, or Rosenbrock methods).</li>
+<li>Long-time Hamiltonian dynamics: a symplectic integrator.</li>
+<li>Very cheap $f$ and very high accuracy needed: high-order methods (DOP853, Vern7/9).</li>
+<li>Expensive $f$ and smooth solution: fewer, larger steps of a high-order method usually beat many small steps.</li>
+</ul>
+<h2 id="in-machine-learning">In Machine Learning</h2>
+<p><strong>Diffusion model sampling.</strong> Sampling from a <a href="/posts/score-based-diffusion/" target="_blank" rel="noopener noreferrer">score-based diffusion model</a>
+ means integrating the reverse-time SDE or the equivalent <strong>probability flow ODE</strong> from noise to data. Each step costs a full network evaluation, so the number of function evaluations is the bottleneck. DDIM is essentially an Euler-type step on the probability flow ODE; the EDM sampler of Karras et al. uses Heun&rsquo;s method, trading two evaluations per step for far fewer steps; DPM-Solver and its successors are high-order exponential integrators that exploit the semi-linear structure of the ODE to get good samples in 10 to 20 steps. Stochastic samplers use <strong>Euler-Maruyama</strong>, Euler&rsquo;s method for SDEs, where the noise term scales with $\sqrt h$ rather than $h$.</p>
+<p><strong>Neural ODEs.</strong> A <a href="/posts/neural-networks-as-odes/" target="_blank" rel="noopener noreferrer">neural ODE</a>
+ defines its output as the solution of $y' = f_\theta(t, y)$ computed by an adaptive solver. Gradients come either by backpropagating through the solver&rsquo;s steps or by solving an adjoint ODE backward in time. If training makes the dynamics stiff, the adaptive solver silently takes thousands of steps, so regularizing the dynamics toward non-stiffness is a common trick.</p>
+<p><strong>Monte Carlo and QMC everywhere.</strong> Stochastic gradients are Monte Carlo estimates of expected loss, the ELBO in a <a href="/posts/variational-autoencoders/" target="_blank" rel="noopener noreferrer">VAE</a>
+ is estimated by Monte Carlo, and QMC appears in Bayesian optimization, random feature approximations of kernels, and option-pricing-style financial simulations.</p>
+<p><strong>Gradient descent as an ODE solver.</strong> Gradient descent is Euler&rsquo;s method applied to the gradient flow $\theta' = -\nabla L(\theta)$. The classical result that gradient descent diverges when the step size exceeds $2/\lambda_{\max}$ of the Hessian is exactly the Euler stability condition $h &lt; 2/|\lambda|$. Momentum methods are discretizations of a second-order ODE, and the &ldquo;edge of stability&rdquo; phenomenon in deep learning - training that hovers at sharpness $2/h$ - is a stiffness story.</p>
+<hr>
+<p><strong>Read Next:</strong></p>
+<ul>
+<li><a href="/posts/score-based-diffusion/" target="_blank" rel="noopener noreferrer">Score-Based Diffusion - Learning to Reverse Noise</a>
+</li>
+<li><a href="/posts/neural-networks-as-odes/" target="_blank" rel="noopener noreferrer">Neural Networks as ODEs - Depth as Continuous Time</a>
+</li>
+<li><a href="/posts/variance-reduction/" target="_blank" rel="noopener noreferrer">Variance Reduction - Getting More Signal From Every Sample</a>
+</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
