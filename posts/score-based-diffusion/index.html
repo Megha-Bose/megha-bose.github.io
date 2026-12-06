@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          16 min read
         </div>
       </div>
     </header>
@@ -234,6 +234,9 @@
 <p>Since $s_\theta(x_t, t) = -\epsilon_\theta(x_t, t) / \sqrt{1-\bar{\alpha}_t}$, these are equivalent. The DDPM training objective is:</p>
 <p>$$\mathcal{L}_{\text{DDPM}}(\theta) = \mathbb{E}_{t \sim \mathcal{U}[1,T], x_0 \sim p_{\text{data}}, \epsilon \sim \mathcal{N}(0,I)}\left[\|\epsilon - \epsilon_\theta(\underbrace{\sqrt{\bar{\alpha}_t} x_0 + \sqrt{1-\bar{\alpha}_t} \epsilon}_{x_t}, t)\|^2\right].$$</p>
 <p>This is a simple weighted denoising loss. For each training step: (1) sample a clean image $x_0$, (2) sample a timestep $t$ uniformly, (3) sample noise $\epsilon$, (4) form the noisy image $x_t$, (5) ask the network to predict $\epsilon$, (6) take a gradient step. There is no adversarial training, no posterior approximation, no likelihood term. The network $\epsilon_\theta$ is typically a U-Net with time conditioning via sinusoidal embeddings.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Predict the noise&rdquo; sounds almost too easy: you just added that noise yourself, so where is the learning? The point is what the network is shown. It sees only $x_t$, the noisy result, never $x_0$ or $\epsilon$ separately. Separating the two requires knowing what clean images look like, since the noise is whatever part of $x_t$ does not look like a real image. Predicting $\epsilon$ and predicting the clean image are equivalent (each determines the other given $x_t$), so a noise predictor is a denoiser, and a denoiser at every noise level is a generative model.</p>
+</blockquote>
 <p>The reverse process is: starting from $x_T \sim \mathcal{N}(0, I)$, iterate</p>
 <p>$$x_{t-1} = \frac{1}{\sqrt{\alpha_t}}\left(x_t - \frac{1-\alpha_t}{\sqrt{1-\bar{\alpha}_t}} \epsilon_\theta(x_t, t)\right) + \sigma_t z_t, \qquad z_t \sim \mathcal{N}(0, I),$$</p>
 <p>for $t = T, T-1, \ldots, 1$. Each step uses the predicted noise to estimate the direction toward $x_0$, takes a step in that direction, and adds a small amount of noise to maintain stochasticity. After $T$ steps (typically $T = 1000$), the result is a sample from (approximately) $p_{\text{data}}$.</p>
@@ -294,6 +297,9 @@
 <p><strong>Training stability.</strong> GAN training is a minimax game between two networks with competing objectives. The loss landscape is non-stationary: as the generator improves, the optimal discriminator changes, which changes the gradient signal for the generator. This can lead to oscillation, vanishing gradients, and training instability. Diffusion training is a standard supervised regression problem - predict the noise $\epsilon$ from the noisy image $x_t$. The objective is fixed, and the loss improves predictably as models and data are scaled up.</p>
 <p><strong>Sample quality and diversity.</strong> Modern diffusion models (DALL-E 2, Stable Diffusion, Imagen) produce samples with better (lower) FID scores than state-of-the-art GANs, while maintaining diversity over the full distribution. The stochastic sampling process in DDPM actively explores the space of plausible completions at each denoising step, naturally producing diverse outputs from the same model.</p>
 <p>The cost of diffusion over GANs is inference speed. A GAN generates a sample in one forward pass; DDPM requires $T = 1000$ forward passes. DDIM reduces this to $\sim 50$ passes, and consistency models (Song et al., 2023) reduce it further, but diffusion is still substantially slower than GAN sampling.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How slow is &ldquo;slow&rdquo;? The original DDPM used 1,000 network evaluations per sample, against one for a GAN. Much of the work since has been on cutting that number: DDIM and better ODE solvers brought it to tens of steps, and distillation methods (progressive distillation, consistency models) train a student network to take one to a few large steps that imitate the long trajectory. Fast diffusion samplers end up looking like GANs, a single learned map from noise to image, trained from a diffusion teacher instead of a discriminator.</p>
+</blockquote>
 <hr>
 <h2 id="classifier-free-guidance">Classifier-Free Guidance</h2>
 <p>Unconditional diffusion generates diverse samples from $p_{\text{data}}$. Conditional generation requires sampling from $p_{\text{data}}(x \mid c)$ for a condition $c$ (a class label, a text prompt, or any other signal). Guidance is a technique to sharpen conditional samples by trading diversity for fidelity to the condition.</p>
@@ -303,6 +309,9 @@
 <p><strong>Classifier-free guidance</strong> (Ho and Salimans, 2022) avoids the separate classifier entirely. During training, the conditioning information $c$ is randomly dropped (replaced with a null token $\emptyset$) with probability $p_{\text{uncond}}$, so the network learns both $\epsilon_\theta(x_t, c)$ and $\epsilon_\theta(x_t, \emptyset)$ from a single model. At sampling time, the effective score is:</p>
 <p>$$\tilde{\epsilon}_\theta(x_t, c) = \epsilon_\theta(x_t, \emptyset) + w \cdot \left(\epsilon_\theta(x_t, c) - \epsilon_\theta(x_t, \emptyset)\right),$$</p>
 <p>where $w \geq 1$ is the guidance scale. This moves the score in the direction that increases $p(c \mid x_t)$, the same direction as classifier guidance but estimated purely from the diffusion model itself.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> With $w &gt; 1$, guidance does not just condition on the prompt; it <strong>extrapolates</strong> past the conditional model. In terms of distributions, it samples roughly from $p(x), p(c \mid x)^w$, which overweights images that very clearly match the prompt. That is why higher guidance gives more prompt-faithful, more saturated, and less diverse images, and why very high values produce oversaturated, artificial-looking results. The guidance scale is a dial between diversity and prompt fidelity, and it is exactly the kind of mode-seeking tradeoff GANs make implicitly.</p>
+</blockquote>
 <p>When $w = 1$, the formula recovers $\epsilon_\theta(x_t, c)$ - standard conditional generation. When $w &gt; 1$, the score is exaggerated in the direction of the condition: the sample is pushed toward the extreme of what satisfies condition $c$. The tradeoff: higher $w$ increases sharpness, coherence, and condition-alignment but decreases diversity and can produce oversaturated, unrealistic artifacts. In text-to-image models (Stable Diffusion, DALL-E 2), $w \in [5, 15]$ is typical.</p>
 <p>Geometrically: $\epsilon_\theta(x_t, c) - \epsilon_\theta(x_t, \emptyset)$ estimates the direction in noise space that makes the image more conditional-consistent. The guidance scale $w$ is the step length in that direction. Larger $w$ means larger steps - the sampler trades exploration (covering all plausible images satisfying $c$) for exploitation (maximizing one specific aspect of satisfying $c$).</p>
 <hr>

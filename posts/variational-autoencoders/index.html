@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          19 min read
+          20 min read
         </div>
       </div>
     </header>
@@ -211,6 +211,9 @@
 <p><strong>Why Gaussian specifically?</strong> The standard Gaussian prior $\mathcal{N}(0, I)$ is convenient - it is easy to sample, and its KL divergence from a diagonal Gaussian encoder has a closed form - and it is factored: its components are independent. For a single data point, the KL term penalizes means away from zero and variances away from one; the encoder is diagonal, so it has no correlations to penalize. The pressure towards independent dimensions acts on the <em>aggregate</em> posterior instead: averaged over the dataset, the KL term contains a &ldquo;total correlation&rdquo; component (Chen et al., 2018) that is smallest when the dimensions of $z$ are statistically independent across the data.</p>
 <p>This is the intuition behind $\beta$-VAE: increasing $\beta$ increases that pressure, trading reconstruction fidelity for latent dimensions that tend to be more independent. It is a tendency, not a guarantee - Locatello et al. (2019) showed that without further inductive biases or supervision, unsupervised methods cannot reliably recover disentangled factors.</p>
 <p><strong>What &ldquo;structured latent space&rdquo; actually means.</strong> The aggregate posterior $q(z) = \mathbb{E}_{x \sim p_\text{data}}[q_\phi(z|x)]$ is pushed towards the prior. In practice the match is imperfect - the aggregate posterior can leave &ldquo;holes&rdquo; of prior mass that no data point maps to, and samples drawn from those regions decode poorly - but it is far closer than anything a plain autoencoder produces. This means that sampling $z \sim \mathcal{N}(0, I)$ gives points that the decoder has been trained on - not arbitrary random inputs, but the full range of natural images (or whatever the data is). Interpolation works because the path between two points in Gaussian space stays within the high-density region of the aggregate posterior. This would not hold if the latent space were unstructured: interpolating between two encodings might pass through regions the decoder has never seen.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why are VAE samples often blurry? Blame the Gaussian decoder. Maximizing $\log p_\theta(x \mid z)$ under a Gaussian is minimizing squared error, and when one latent code is consistent with several sharp images (a strand of hair slightly left or slightly right), the output that minimizes expected squared error is their <strong>average</strong>, a blur. The model is not failing; it is doing exactly what the loss asks. Sharper results came from changing the loss: adversarial or perceptual terms, discrete latents (VQ-VAE), or using the VAE only as a compressor in front of a diffusion model, as latent diffusion does.</p>
+</blockquote>
 <hr>
 <h2 id="the-reparameterization-trick">The Reparameterization Trick</h2>
 <p>To maximize the ELBO with gradient descent, we need to compute gradients with respect to $\phi$ of the reconstruction term $\mathbb{E}_{q_\phi(z \mid x)}[\log p_\theta(x \mid z)]$. The standard VAE encoder produces a Gaussian:</p>
@@ -223,6 +226,10 @@
 <p>$$\nabla_\phi \mathbb{E}_{q_\phi(z \mid x)}\left[\log p_\theta(x \mid z)\right] \approx \nabla_\phi \log p_\theta\left(x \mid \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon\right), \qquad \varepsilon \sim \mathcal{N}(0, I).$$</p>
 <p>This is an unbiased estimate of the gradient, and computing it requires just a single sample $\varepsilon$ in practice. The reason this estimator is low-variance compared to naive approaches (like the REINFORCE estimator) is that the gradient flows through a deterministic path - the randomness $\varepsilon$ does not depend on $\phi$, so there is no need to differentiate through the sampling distribution itself.</p>
 <p>Without the reparameterization trick, training a VAE end-to-end would require high-variance gradient estimators like REINFORCE, which are known to be impractical for continuous latent variables with thousands of dimensions. The trick is what makes VAEs scalable: the encoder, sampling step, and decoder form a single differentiable computation graph through which standard backpropagation applies.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> What was the alternative before this trick? The <strong>score-function estimator</strong> (also called REINFORCE): $\nabla_\phi \mathbb{E}_{q_\phi}[f(z)] = \mathbb{E}_{q_\phi}[f(z) \nabla_\phi \log q_\phi(z)]$. It works for any distribution, even discrete ones, but its variance is typically enormous, because it uses only the value of $f$, not its slope. Reparameterization uses the gradient of $f$ itself and is usually far less noisy. The same estimator is the <a href="/posts/reinforcement-learning/" target="_blank" rel="noopener noreferrer">policy gradient</a>
+ in reinforcement learning, where actions are discrete and reparameterization is unavailable, which is one reason RL training is so noisy.</p>
+</blockquote>
 <hr>
 <h2 id="architecture">Architecture</h2>
 <p>The VAE is implemented as two neural networks trained jointly.</p>

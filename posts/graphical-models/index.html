@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -205,6 +205,9 @@
 <p>The explaining away effect deserves careful thought. Suppose two diseases $X$ (flu) and $Y$ (allergy) both cause a runny nose $Z$. Without any information, knowing someone has flu tells you nothing about whether they have allergies. But if you know they have a runny nose ($Z$ is observed) and you learn they have flu, you update downward on the probability they also have allergies - the flu &ldquo;explains away&rdquo; the nose. Conditioning on a collider opens a path that was previously closed, inducing dependence between the parents.</p>
 <div class="sf" data-sf="player" data-src="/data/graphical-models/explain.json"></div>
 <p>A practical consequence: in causal inference, if you condition on a collider (a variable caused by both treatment and outcome), you can introduce spurious associations. Selection bias is often a collider bias.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Collider bias shows up in everyday reasoning, where it is known as <strong>Berkson&rsquo;s paradox</strong>. Among hospital patients, two unrelated diseases can look negatively correlated, because being admitted requires having at least one of them; condition on &ldquo;admitted,&rdquo; a collider, and knowing someone lacks disease A makes disease B more likely. The same mechanism makes people suspect that attractive actors are worse at acting: to become famous, an actor needs either looks or talent, and among the famous, having a lot of one predicts less of the other. Selecting on a common effect creates a correlation that is not there in the general population.</p>
+</blockquote>
 <hr>
 <h2 id="markov-random-fields">Markov Random Fields</h2>
 <p>A <strong>Markov Random Field</strong> (MRF), also called an undirected graphical model, uses an undirected graph. Each edge indicates that two variables are directly related, without specifying direction.</p>
@@ -236,6 +239,9 @@
 <p><strong>Variational inference</strong> reframes inference as an optimization problem. Rather than computing $P(\text{hidden} | \text{observed})$ exactly, find the distribution $Q$ in some tractable family (e.g., fully factorized: $Q(Z) = \prod_i Q_i(Z_i)$) that minimizes the KL divergence from the true posterior:</p>
 <p>$$Q^* = \arg\min_{Q \in \mathcal{Q}} \text{KL}(Q \| P(\cdot | \text{observed}))$$</p>
 <p>The fully factorized approximation is called <strong>mean field</strong>. The optimization is typically done by coordinate ascent, iteratively updating each $Q_i$ while holding others fixed. Variational inference scales to large datasets (via stochastic gradients) and is the backbone of variational autoencoders.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The direction of the KL divergence here has a visible consequence. Minimizing $\text{KL}(Q | P)$ heavily penalizes $Q$ for putting mass where $P$ has little, and barely penalizes it for missing places where $P$ has mass. So the approximation is <strong>mode-seeking</strong>: if the true posterior has two peaks, mean field tends to sit on one, and it typically underestimates the posterior&rsquo;s variance. Variational methods are fast but overconfident, which is worth remembering whenever a variational posterior is reported as uncertainty.</p>
+</blockquote>
 <p><strong>MCMC</strong> (Markov Chain Monte Carlo) draws samples from the posterior by constructing a Markov chain whose stationary distribution is the target posterior. The Gibbs sampler iteratively samples each variable from its conditional distribution given the current values of all other variables - this is exact and easy to implement for graphical models where the conditionals are tractable. Metropolis-Hastings accepts or rejects proposed samples to ensure convergence to the correct distribution. MCMC is asymptotically exact but slow to converge on multimodal distributions or highly correlated variables.</p>
 <hr>
 <h2 id="hidden-markov-models-as-a-special-case">Hidden Markov Models as a Special Case</h2>
@@ -244,6 +250,10 @@
 <p>$$P(X_{1:T}, Z_{1:T}) = P(Z_1) \prod_{t=2}^T P(Z_t | Z_{t-1}) \prod_{t=1}^T P(X_t | Z_t)$$</p>
 <p>This is exactly the Bayesian network factorization on a chain-structured DAG. The directed edges run $Z_1 \to Z_2 \to \cdots \to Z_T$ (chain) and $Z_t \to X_t$ (emissions).</p>
 <p>The <strong>forward-backward algorithm</strong> is belief propagation on this chain. The forward pass computes $\alpha_t(z) = P(X_1, \ldots, X_t, Z_t = z)$ iteratively. The backward pass computes $\beta_t(z) = P(X_{t+1}, \ldots, X_T | Z_t = z)$. Their product gives the smoothed posterior: $P(Z_t = z | X_{1:T}) \propto \alpha_t(z) \beta_t(z)$. The <strong>Viterbi algorithm</strong> replaces the sum in the forward pass with a max to find the most probable state sequence.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The chain structure reveals a family resemblance worth seeing. Forward-backward is sum-product belief propagation on a chain. Replace the sums with maxima and you get the <strong>Viterbi algorithm</strong>, which is <a href="/posts/dynamic-programming/" target="_blank" rel="noopener noreferrer">dynamic programming</a>
+ for the most likely hidden path. Make the hidden state continuous and Gaussian, and the same forward recursion becomes the <strong>Kalman filter</strong>. Three algorithms from three fields (speech, coding theory, control) are one message-passing idea on one graph shape.</p>
+</blockquote>
 <p>HMMs have been applied to speech recognition (phoneme sequences), bioinformatics (gene finding), and natural language processing (part-of-speech tagging). They are now largely superseded by recurrent neural networks and Transformers for sequence modeling, but remain important as a clean example of exact inference in a latent variable model.</p>
 <hr>
 <h2 id="applications">Applications</h2>

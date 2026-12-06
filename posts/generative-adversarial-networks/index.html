@@ -162,7 +162,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          18 min read
+          19 min read
         </div>
       </div>
     </header>
@@ -191,6 +191,9 @@
 <p>The <strong>generator</strong> $G$ wants to minimize $V$. It has no influence over the first term (it does not produce real data), so it focuses on the second: it wants $D(G(z)) \approx 1$, meaning the discriminator classifies generated samples as real. Minimizing $\mathbb{E}[\log(1 - D(G(z)))]$ pushes $D(G(z))$ towards 1.</p>
 <p>This is a zero-sum game: the payoff to $G$ is exactly $-V(D,G)$ and the payoff to $D$ is $+V(D,G)$. Every gain for one player is a loss for the other. Game theory tells us that such games have <strong>Nash equilibria</strong> - pairs $(D^*, G^*)$ from which neither player benefits by unilaterally deviating. The GAN framework bets that gradient descent finds this equilibrium, and that the equilibrium corresponds to $p_G = p_{\text{data}}$.</p>
 <p>Notice that the value function $V$ is also the cross-entropy loss for a binary classifier. The first term is the expected log-likelihood of labeling real data as real; the second is the expected log-likelihood of labeling generated data as fake. Training the discriminator to maximize $V$ is exactly training a binary classifier with cross-entropy loss on a balanced dataset of real and generated samples. This connection makes implementation straightforward: discriminator training is standard supervised learning.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> That observation hides the central idea of GANs. Most generative models are trained with a hand-chosen measure of error, such as pixel-wise squared error, which rewards blurry averages. A GAN instead <strong>learns its loss function</strong>: the discriminator is a trained critic that finds whatever currently distinguishes fake from real (wrong textures, odd edges, implausible shapes) and the generator is graded on exactly that. As the generator improves, the critic moves on to subtler flaws. This is why GAN samples were sharp years before other approaches caught up.</p>
+</blockquote>
 <hr>
 <h2 id="optimal-discriminator">Optimal Discriminator</h2>
 <p>For a fixed generator $G$ (and hence fixed $p_G$), what is the optimal discriminator? We want the function $D: \mathcal{X} \to [0,1]$ that maximizes $V(D, G)$.</p>
@@ -272,6 +275,10 @@
 <hr>
 <h2 id="wasserstein-gan">Wasserstein GAN</h2>
 <p>The instability of standard GAN training is intimately connected to the JSD as a distance measure. Early in training, $p_G$ and $p_{\text{data}}$ are almost certainly supported on non-overlapping regions of $\mathcal{X}$ - a random generator produces noise, not natural images. When supports are disjoint, the JSD equals the constant $\log 2$ regardless of how close the distributions are geometrically. The gradient of JSD with respect to generator parameters is exactly zero. The discriminator becomes a perfect classifier and provides no gradient to the generator at all. Training stalls. The second tab of the animation above shows this for two non-overlapping distributions on a line.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why would JSD give no useful gradient? The <a href="/posts/manifold-hypothesis/" target="_blank" rel="noopener noreferrer">manifold hypothesis</a>
+ supplies the answer. Real images lie near a thin, low-dimensional surface in pixel space, and early generator outputs lie near a different thin surface. Two thin surfaces in a huge space almost never overlap, and when supports do not overlap, JSD equals $\log 2$ no matter how far apart they are, so the generator learns nothing about which direction is &ldquo;closer.&rdquo; Wasserstein distance measures how far mass would have to move, so it keeps decreasing as the generator&rsquo;s surface approaches the real one, even before they touch.</p>
+</blockquote>
 <p>To build intuition: the earth mover&rsquo;s distance (also called Wasserstein-1) measures the minimum &ldquo;work&rdquo; needed to reshape one distribution into another, where work is mass times distance. Imagine $p_{\text{data}}$ and $p_G$ as two piles of sand. JSD either says &ldquo;not the same pile&rdquo; or &ldquo;identical&rdquo; with no gradation when supports are disjoint. The earth mover&rsquo;s distance instead says: it would cost this much (in grams times meters) to move the sand from one pile to match the other. Even when the piles don&rsquo;t overlap, the distance is finite and varies smoothly as the generator pile moves. This smooth variation gives useful gradients throughout training.</p>
 <p>Formally, the <strong>Wasserstein-1 distance</strong> between distributions $P$ and $Q$ over metric space $(\mathcal{X}, d)$ is:</p>
 <p>$$W_1(P, Q) = \inf_{\gamma \in \Pi(P,Q)} \mathbb{E}_{(x,y) \sim \gamma}[d(x, y)]$$</p>

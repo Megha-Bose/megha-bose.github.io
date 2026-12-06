@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -200,6 +200,11 @@
 <p>where $\tilde{d}_i = 1 + \deg(i)$. Each neighbor&rsquo;s contribution is downweighted by the geometric mean of the two nodes' (augmented) degrees.</p>
 <p>The spectral motivation: $\hat{A}$ is a normalized Laplacian-adjacent operator whose eigenvalues lie in $[-1, 1]$. Applying $\hat{A}$ repeatedly performs a smoothing operation on node features, analogous to low-pass filtering on a graph signal. GCN can be understood as applying a fixed graph filter and then learning a linear map - a highly regularized spectral graph convolution.</p>
 <p>The smoothing has a cost. Apply $\hat{A}$ many times and every node&rsquo;s features converge to the same vector, up to a degree-dependent scale, whatever they started as. This <strong>over-smoothing</strong> (Li et al., 2018) is why most GNNs use only two to four layers. The first tab of the animation below shows both effects: a signal spreading one hop per layer, then flattening out.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Oversmoothing has a precise explanation if you have seen <a href="/posts/pagerank-power-iteration/" target="_blank" rel="noopener noreferrer">power iteration</a>
+. Applying $\hat{A}$ again and again is power iteration: on a connected graph, $\hat{A}^L X$ converges toward the leading eigenvector of $\hat{A}$ in every feature column, a vector determined by node degrees alone, not by the input features. Each layer is a low-pass filter on the graph, and a deep stack of them filters away everything except the smoothest signal. The <a href="/posts/spectral-graph-theory/" target="_blank" rel="noopener noreferrer">spectral graph theory</a>
+ of the Laplacian is what makes &ldquo;smoothing&rdquo; exact.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/graph-neural-networks/gnn.json"></div>
 <hr>
 <h2 id="graphsage-inductive-learning">GraphSAGE: Inductive Learning</h2>
@@ -223,6 +228,9 @@
 <p>$$\alpha_{ij} = \frac{\exp(e_{ij})}{\sum_{k \in \mathcal{N}(i)} \exp(e_{ik})}.$$</p>
 <p>The update is:</p>
 <p>$$h_i^{(l+1)} = \sigma\left(\sum_{j \in \mathcal{N}(i)} \alpha_{ij} W h_j^{(l)}\right).$$</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Look at GAT next to a transformer and they are almost the same thing. Self-attention computes a softmax-weighted sum of value vectors over all tokens; GAT computes a softmax-weighted sum over a node&rsquo;s neighbors. A transformer is a graph attention network on the <strong>complete graph</strong>, where every token is connected to every other, and positional encodings supply the structure that the missing edges would otherwise provide. Graph transformers, which attend across the whole graph while encoding its structure as features, make this explicit.</p>
+</blockquote>
 <p>In practice, multi-head attention is used: run $K$ independent attention heads and concatenate (or average) their outputs:</p>
 <p>$$h_i^{(l+1)} = \Big\|_{k=1}^{K} \sigma\left(\sum_{j \in \mathcal{N}(i)} \alpha_{ij}^{(k)} W^{(k)} h_j^{(l)}\right).$$</p>
 <p>The attention mechanism allows the model to focus on the most relevant neighbors for each node, which is particularly valuable in heterogeneous graphs where different edges have different semantic significance. The weights $\alpha_{ij}$ are also interpretable - you can inspect which neighbors a node attended to for a given prediction.</p>
@@ -233,6 +241,9 @@
 <p>$$c_i^{(t+1)} = \text{HASH}\left(c_i^{(t)},\; \left\{\left\{ c_j^{(t)} : j \in \mathcal{N}(i) \right\}\right\}\right).$$</p>
 <p>If two graphs are isomorphic, 1-WL assigns identical color sequences. If 1-WL produces different color histograms, the graphs are definitely non-isomorphic. But 1-WL can fail: there exist non-isomorphic pairs of graphs that 1-WL cannot distinguish.</p>
 <p>The key theorem (Xu et al., 2019): any message-passing GNN is at most as powerful as the 1-WL test. A GNN can distinguish two graphs only if 1-WL can. Equality is achieved when the aggregation is injective on multisets - specifically, when AGG uses summation (not mean or max) and the UPDATE is also injective. This is the GIN (Graph Isomorphism Network) architecture:</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A concrete case where 1-WL, and therefore every message-passing GNN, fails: two disjoint triangles versus one hexagon. Both graphs have six nodes, and every node has exactly two neighbors, so every node starts with the same color and every refinement step sees the same multiset of neighbor colors. 1-WL never separates them, even though one graph has triangles and the other has none. This is why standard GNNs cannot count triangles or detect cycles reliably, a real limitation in chemistry, where ring structures matter.</p>
+</blockquote>
 <p>$$h_i^{(l+1)} = \text{MLP}^{(l)}\left((1 + \epsilon^{(l)}) h_i^{(l)} + \sum_{j \in \mathcal{N}(i)} h_j^{(l)}\right)$$</p>
 <p>where $\epsilon$ is learnable. Mean and max aggregators are strictly weaker than sum for distinguishing graph structures.</p>
 <p>1-WL fails on regular graphs: if two nodes have the same degree sequence in their neighborhoods at every hop, 1-WL cannot tell them apart. A classic example: two regular graphs with the same number of nodes and the same degree but different connectivity structure - a 6-cycle and two separate triangles, say - are indistinguishable by any standard message-passing GNN, no matter how many layers or how large the hidden dimension. The second tab of the animation above runs 1-WL on exactly this pair.</p>

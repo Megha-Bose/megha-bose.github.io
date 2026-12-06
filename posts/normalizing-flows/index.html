@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -190,6 +190,9 @@
 <p>In one dimension the whole idea fits in a picture. Here $g = f^{-1}$ carries Gaussian noise to data, and each shaded band holds the same probability throughout:</p>
 <div class="sf" data-sf="player" data-src="/data/normalizing-flows/flow.json"></div>
 <p><strong>Why the Jacobian determinant matters.</strong> Without the Jacobian correction, applying any bijection would change the total probability mass and give a non-normalizing density. The correction term $\log |\det J_f(x)|$ is what makes the transformed distribution a valid probability distribution. It is also the key source of difficulty: computing $\det J$ for a general $d \times d$ matrix costs $O(d^3)$, which is prohibitive for image data where $d$ can be millions.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A frequent stumbling block: a density can be larger than 1. If $z$ is uniform on $[0, 1]$ (density 1) and $x = z / 10$, then $x$ is uniform on $[0, 0.1]$ and its density is 10, because the same total probability now sits on a tenth of the length. The Jacobian factor $|dz/dx| = 10$ is exactly that rescaling. Densities are probability per unit volume, not probabilities, which is also why flow log-likelihoods on continuous data can be positive.</p>
+</blockquote>
 <p><strong>Composing flows.</strong> A single bijection may not be expressive enough. A normalizing flow stacks $K$ bijections: $z = f_K \circ f_{K-1} \circ \cdots \circ f_1(x)$. By the chain rule for determinants:</p>
 <p>$$\log p_X(x) = \log p_Z(z) + \sum_{k=1}^K \log \left|\det J_{f_k}(x_k)\right|,$$</p>
 <p>where $x_k = f_k \circ \cdots \circ f_1(x)$. Each $f_k$ must be invertible with tractable Jacobian; the composition inherits both properties. By stacking enough simple bijections, a normalizing flow can approximate arbitrarily complex distributions.</p>
@@ -210,6 +213,10 @@
 <p>The top-left block is the identity (since $z_a = x_a$). The bottom-right block is diagonal (since $z_{b,i}$ depends on $x_{b,i}$ only through the elementwise scale). The off-diagonal blocks are zero (top-right) or unconstrained (bottom-left, which does not contribute to the determinant). The determinant of a lower-triangular matrix is the product of its diagonal entries:</p>
 <p>$$\log \left|\det J_f(x)\right| = \sum_{i=1}^{d/2} s_\theta(x_a)_i.$$</p>
 <p>This is $O(d)$ to compute - a single forward pass through $s_\theta$. The entire log-likelihood computation is $O(d)$ per layer, regardless of the complexity of $s_\theta$.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The triangular Jacobian is the same trick that makes determinants cheap elsewhere in linear algebra. The determinant of any triangular matrix is the product of its diagonal entries, which is why <a href="/posts/gaussian-elimination/" target="_blank" rel="noopener noreferrer">Gaussian elimination</a>
+ computes determinants in $O(n^3)$ by reducing a matrix to triangular form, instead of the $O(n!)$ of the cofactor formula. Coupling layers simply build triangular structure in from the start, so the expensive part never has to happen.</p>
+</blockquote>
 <p>In practice, the split alternates which half is left unchanged, so that after a few layers every dimension has been transformed as a function of every other. This is the main architectural trick of RealNVP: complex transformations built from simple, tractably invertible pieces.</p>
 <hr>
 <h2 id="autoregressive-flows">Autoregressive Flows</h2>
