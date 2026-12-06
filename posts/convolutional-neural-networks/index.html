@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -193,6 +193,9 @@
 <p>Two mechanisms for reducing spatial resolution are <strong>stride</strong> and <strong>pooling</strong>.</p>
 <p>A stride of $s$ means the filter advances $s$ pixels at a time instead of one. A 3x3 filter with stride 2 on a 256x256 input produces a 128x128 output with same padding (127x127 with valid), halving the spatial dimensions. Strided convolutions are computationally cheaper and reduce the number of activations that downstream layers must process.</p>
 <p><strong>Max pooling</strong> is a separate non-parametric downsampling operation. A 2x2 max pool over a feature map replaces each 2x2 non-overlapping block of activations with the maximum value in that block. This halves spatial resolution while retaining the strongest activation in each region. The intuition is that exact position matters less than whether a feature is present somewhere in a neighborhood. Average pooling takes the mean instead, but max pooling is more common because it better preserves strong local detections.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Pooling makes CNNs translation-invariant&rdquo; is a claim that turned out to be much weaker in practice than in textbooks. Because strided convolutions and pooling sample every second position, shifting an image by a single pixel can change which features survive the downsampling, and Azulay and Weiss (2019) showed that one-pixel shifts can flip the predictions of standard ImageNet models. Convolution itself is shift-equivariant; it is the downsampling that breaks the symmetry. Zhang (2019) restored much of it by blurring before subsampling, the same anti-aliasing trick used in signal processing.</p>
+</blockquote>
 <p>Both operations reduce spatial resolution deliberately. Early CNN architectures used aggressive pooling (2x2 stride-2 after every layer); modern architectures often prefer strided convolutions, which are learnable, over fixed pooling operations.</p>
 <hr>
 <h2 id="feature-maps-and-multiple-filters">Feature Maps and Multiple Filters</h2>
@@ -221,6 +224,10 @@
 <p>The gradient of the loss with respect to $x$ decomposes as:</p>
 <p>$$\frac{\partial \mathcal{L}}{\partial x} = \frac{\partial \mathcal{L}}{\partial \text{output}} \cdot \left(1 + \frac{\partial F}{\partial x}\right)$$</p>
 <p>The $+1$ term means that gradients always have a direct path back through the shortcut, regardless of how small $\partial F / \partial x$ becomes. This prevents vanishing gradients through the residual blocks. ResNet-152 (152 layers) trained successfully where previous architectures failed at 20 layers, and the principle of residual or skip connections is now standard in virtually every modern architecture.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> That $+1$ is worth recognizing, because it appears all over deep learning. Rewrite the block as $x_{l+1} = x_l + F(x_l)$ and it is one step of Euler&rsquo;s method for the differential equation $\frac{dx}{dt} = F(x)$; that observation led to <a href="/posts/neural-networks-as-odes/" target="_blank" rel="noopener noreferrer">neural ODEs</a>
+. The LSTM&rsquo;s cell state uses the same additive path to keep gradients alive across time steps, and every transformer layer wraps attention and the MLP in residual connections. Adding instead of replacing is the common trick that makes depth trainable.</p>
+</blockquote>
 <hr>
 <h2 id="modern-alternatives-vision-transformers">Modern Alternatives: Vision Transformers</h2>
 <p>The CNN architecture encodes <strong>inductive biases</strong>: the assumption of translation equivariance (same computation everywhere) and locality (small filters see small neighborhoods). These biases are very useful when data is limited because they constrain the hypothesis space in a way that matches natural images. A CNN with 5 million parameters can learn useful representations from ImageNet because it does not have to re-learn translation invariance from scratch.</p>

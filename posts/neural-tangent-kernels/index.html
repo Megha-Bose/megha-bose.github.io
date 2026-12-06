@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -199,6 +199,10 @@
 <p>$$\dot{u}(t) = -K_0 (u(t) - y)$$</p>
 <p>with solution $u(t) - y = e^{-K_0 t}(u(0) - y)$. The residual decays exponentially, and if $K_0$ is positive definite, $u(t) \to y$ as $t \to \infty$: training loss converges to zero. The rate of convergence for each &ldquo;direction&rdquo; in function space is governed by the eigenvalues of $K_0$: directions corresponding to large eigenvalues converge fast; directions corresponding to small eigenvalues converge slowly or not at all.</p>
 <p>This is exactly kernel regression. The solution to which $u(t)$ converges is:</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> NTK has a quieter older sibling. Neal (1994) showed that a randomly initialized one-hidden-layer network, as its width goes to infinity, computes a <strong>Gaussian process</strong>: its outputs over any set of inputs are jointly Gaussian, with a covariance (the NNGP kernel) fixed by the architecture. That describes a Bayesian network that is never trained; NTK describes one trained by gradient descent. Both say that, in the infinite-width limit, a neural network reduces to kernel methods, the same family as the <a href="/posts/classical-ml-k-nn-svms/" target="_blank" rel="noopener noreferrer">SVM&rsquo;s kernel trick</a>
+.</p>
+</blockquote>
 <p>$$f^* = K_0 (K_0 + 0 \cdot I)^{-1} y = y$$</p>
 <p>(perfect interpolation on training data, if $K_0$ is invertible). For a new test point $x_*$, the prediction is:</p>
 <p>$$f(x_*) = k(x_*, X) K_0^{-1} y$$</p>
@@ -227,6 +231,9 @@
 <p>The NTK analysis holds exactly only in the strict $n \to \infty$ limit. For finite $n$, two things change:</p>
 <p><strong>The NTK evolves.</strong> The NTK at training step $t$ differs from the initial NTK by $O(1/\sqrt{n})$ per step. For small networks, this deviation accumulates substantially over training. The network does not behave like fixed kernel regression; instead, the effective kernel changes as features are learned.</p>
 <p><strong>Feature learning.</strong> In the NTK regime, the parameters move only slightly over all of training: the relative change $\|\theta - \theta_0\| / \|\theta_0\|$ shrinks like $1/\sqrt{n}$, and the change in each hidden neuron&rsquo;s incoming weights vanishes as the width grows. The neurons are not reorganized; they are simply computing slightly different linear combinations of the same fixed random features from initialization. In finite-width networks with large learning rates or when mean-field scaling is used instead of NTK scaling, neurons can change by $O(1)$ amounts - they genuinely reorganize their representations. This is called feature learning, studied through &ldquo;mean-field&rdquo; scaling for two-layer networks and, for deep networks, the Maximal Update Parameterization, $\mu$P (Yang and Hu, 2021).</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If infinite-width networks cannot learn features, why does making networks wider usually help? Because the conclusion depends on how the initialization and learning rates are scaled as width grows. The standard parameterization drifts toward the lazy kernel regime. Yang and Hu (2021) proposed the <strong>maximal update parameterization</strong> (μP), which scales them so that features keep changing by a constant amount at any width, so infinitely wide networks still learn features. A practical bonus is that hyperparameters tuned on a small model transfer to a much larger one, a technique labs have used to tune large models cheaply.</p>
+</blockquote>
 <p>Feature learning is believed to be necessary for several practically important phenomena:</p>
 <ul>
 <li><strong>Transfer learning:</strong> fine-tuning a pretrained model on a new task works because the learned features from pretraining are useful for the new task. In the NTK regime, features cannot change, so fine-tuning is simply kernel regression with a fixed kernel - much less flexible.</li>
