@@ -168,7 +168,7 @@ Solomon Hykes demoed Docker at PyCon 2013 with five minutes of live coding and a
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -196,6 +196,9 @@ Solomon Hykes demoed Docker at PyCon 2013 with five minutes of live coding and a
 </ul>
 <p><strong>cgroups</strong> (control groups) limit and account for resource usage. A cgroup can enforce that a container uses at most 2 CPU cores and 512MB of RAM, throttling its access to resources when it exceeds limits. This prevents one container from starving others on the same host.</p>
 <p>Together, namespaces and cgroups are the two kernel primitives that make containers work. Docker (and other runtimes) are orchestration layers that make it easy to create and manage namespace/cgroup configurations. The kernel does the actual isolation.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If a container is &ldquo;just a process with a restricted view,&rdquo; you can check it: run <code>ps aux</code> on the host and your container&rsquo;s processes are right there in the list. The restricted view has one famous side effect. The first process in a container is PID 1, and the Linux kernel gives PID 1 special treatment: signals such as SIGTERM that have no handler installed are ignored rather than killing it. So <code>docker stop</code> sends SIGTERM, your app (running as PID 1, with no handler) ignores it, Docker waits 10 seconds, then sends SIGKILL. That is why so many containers take exactly 10 seconds to stop. Handle SIGTERM in the app, or run with <code>--init</code> so a tiny init process sits at PID 1 and forwards signals.</p>
+</blockquote>
 <p>This distinction matters: containers are not as isolated as VMs. The host kernel surface is exposed to all containers. A kernel vulnerability can be exploited from inside a container to affect other containers or the host. Container escapes are real, documented, and have appeared in CVEs. This is not hypothetical.</p>
 <h2 id="the-history-that-made-docker-possible">The History That Made Docker Possible</h2>
 <p><strong>1979: chroot.</strong> The chroot syscall changes the apparent root directory for a process, isolating its filesystem view. Used in the original Unix to build software in a clean environment. It&rsquo;s the conceptual ancestor of containers, though it provides no resource isolation and is not a true security boundary.</p>
@@ -207,6 +210,9 @@ Solomon Hykes demoed Docker at PyCon 2013 with five minutes of live coding and a
 <h2 id="image-layers-and-union-filesystems">Image Layers and Union Filesystems</h2>
 <p>A Docker image is not a monolithic blob. It&rsquo;s a stack of read-only layers. Each Dockerfile instruction that modifies the filesystem (<code>RUN</code>, <code>COPY</code>, <code>ADD</code>) creates a new layer. The final image is the union of all layers, presented as a single filesystem via a union filesystem driver (OverlayFS is the modern default on Linux).</p>
 <p>When a container runs, a thin writable layer is added on top of the read-only image layers. Writes go into the writable layer (copy-on-write). The underlying image layers are never modified.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Copy-on-write layers have a trap that leaks secrets. Suppose a Dockerfile copies in a credentials file, uses it, then deletes it in a later step. The final container cannot see the file, but the image still contains it: the delete only adds a &ldquo;whiteout&rdquo; marker in the upper layer, and the lower layer, with the file inside, ships with the image. Anyone who pulls the image can extract the layer and read the file. Deleting in a later layer never makes an image smaller or safer; use multi-stage builds or build-time secret mounts so the file never enters a layer at all.</p>
+</blockquote>
 <p>Why this matters: layers are cached and shared. If you build an image with a Python base layer, that layer lives once on disk - ten images built on the same Python base all reference the same layer. Rebuilds that haven&rsquo;t changed a layer use the cached version from disk. A Dockerfile that copies source code (which changes frequently) should put those COPY instructions late, after package installation (which changes infrequently), to maximize cache hits.</p>
 <p>The layer order in a Dockerfile has real performance consequences:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-dockerfile" data-lang="dockerfile"><span style="color:#75715e"># Bad: cache-busting order</span><span style="color:#960050;background-color:#1e0010">

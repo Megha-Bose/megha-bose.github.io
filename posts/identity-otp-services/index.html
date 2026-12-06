@@ -166,7 +166,7 @@ What happened in those three seconds is one of the more elegant pieces of protoc
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          15 min read
+          16 min read
         </div>
       </div>
     </header>
@@ -234,6 +234,10 @@ What happened in those three seconds is one of the more elegant pieces of protoc
 <p>$$HOTP(K, C) = \text{Truncate}(HMAC\text{-}SHA1(K, C))$$</p>
 <p>HMAC-SHA1 produces a 20-byte hash. The truncation step extracts 4 bytes from a dynamic offset within the hash (the offset is determined by the last nibble of the hash), clears the top bit to get a 31-bit number, then takes it modulo $10^6$ to produce a 6-digit code.</p>
 <p>The result: both the authenticator app and the server derive the same 6-digit code from the same shared secret and the current time, without any network communication. The code is valid for 30 seconds. The server accepts codes from the current window and the adjacent windows (±1) to tolerate clock skew between the user&rsquo;s device and the server.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How do two devices that never talk to each other agree on the same six digits? They share two things: a secret, set up once via the QR code, and a clock. TOTP is a <a href="/posts/message-authentication-hashing/" target="_blank" rel="noopener noreferrer">message authentication code</a>
+ computed over the current time: only someone holding $K$ can produce the code for this 30-second window. Clocks drift, so servers usually also accept the codes for the previous and next windows. It is also why a phone with a badly wrong clock produces codes that &ldquo;never work.&rdquo;</p>
+</blockquote>
 <p>The security model: an attacker who intercepts a code cannot reuse it after the 30-second window. An attacker who obtains the shared secret $K$ can generate valid codes indefinitely - which is why storing TOTP secrets securely in the server&rsquo;s database is critical.</p>
 <div class="sf" data-sf="player" data-src="/data/identity-otp-services/totp.json"></div>
 <h3 id="sms-otp-and-why-its-weak">SMS OTP and Why It&rsquo;s Weak</h3>
@@ -259,6 +263,9 @@ What happened in those three seconds is one of the more elegant pieces of protoc
 <p>At login, the server sends a challenge. The authenticator signs the challenge with the private key (using the device&rsquo;s biometric or PIN to authorize the signing operation). The server verifies the signature with the stored public key. There is no password to phish, no credential to steal, and no shared secret that can leak from a server breach.</p>
 <p>Passkeys are a platform-level implementation of WebAuthn that sync across devices via cloud key sync (iCloud Keychain on Apple, Google Password Manager on Android). They combine WebAuthn&rsquo;s security with the convenience of being available on all your devices.</p>
 <p>The critical property: passkeys are origin-bound. The key pair is scoped to the exact domain (<code>yelp.com</code>). A phishing site at <code>ye1p.com</code> cannot request a signature using the Yelp passkey - the origin doesn&rsquo;t match, and the authenticator refuses. This makes passkeys phishing-resistant in a way that passwords fundamentally cannot be.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why are passkeys phishing-proof when TOTP codes are not? A phishing site can show a perfect copy of your bank&rsquo;s login page, collect your password and your current six-digit code, and replay both to the real bank within the 30-second window. Real-time phishing kits automate exactly this. A passkey signature, however, covers the origin the browser is actually talking to. On the fake site the browser either finds no matching key or produces a signature tied to the fake domain, which the real bank rejects. The user cannot be tricked into handing over something that is bound to the wrong website.</p>
+</blockquote>
 <p>Apple, Google, and Microsoft all ship passkey support. The transition is already underway. The question for engineers building new systems is not whether to support passkeys, but whether to make them the primary authentication method from the start.</p>
 <h2 id="oauth2s-complexity-problem">OAuth2&rsquo;s Complexity Problem</h2>
 <p>OAuth2 has seven grant types. The original spec included the implicit flow - designed for single-page apps to receive tokens directly in the URL fragment without a backend round trip. The implicit flow has a subtle but serious security issue: the token appears in the browser&rsquo;s URL bar, in referrer headers, and in server logs. Any server the browser touches can see the token.</p>

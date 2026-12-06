@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -189,16 +189,26 @@
 <p>Not all matches are equal. A restaurant review that mentions &ldquo;pizza&rdquo; twenty times is more relevant to a pizza query than a blog post that mentions pizza once in passing. Term Frequency captures this: the more times a term appears in a document, the more relevant the document is for that term.</p>
 <p>But a word that appears in every document is not useful for distinguishing relevance. &ldquo;The&rdquo; appears in every English document and tells you nothing. Inverse Document Frequency captures this: a term is more discriminating when it appears in fewer documents. High IDF means the term is rare and therefore more informative when it matches.</p>
 <p>TF-IDF combines these two signals. Elasticsearch&rsquo;s default scorer is BM25, a probabilistic improvement. BM25 adds two tunable parameters: $k_1$ controls how term frequency saturates (in TF-IDF, relevance grows linearly with term count; BM25 adds diminishing returns - the tenth mention of &ldquo;pizza&rdquo; adds less than the first), and $b$ controls field-length normalization (a document that mentions pizza once in a 50-word review is more pizza-focused than one that mentions it once in a 5,000-word essay). BM25 consistently outperforms raw TF-IDF in search quality benchmarks.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why not just count matches? Because the twentieth mention of &ldquo;pizza&rdquo; says much less than the first. BM25 makes term frequency <strong>saturate</strong>: with Elasticsearch&rsquo;s default $k_1 = 1.2$, a term appearing 20 times scores only about twice as much as a term appearing once, rather than twenty times as much. It also normalizes by document length (parameter $b = 0.75$ by default), so a long document that mentions &ldquo;pizza&rdquo; twice is not ranked above a short review that is entirely about pizza. Both fixes stop keyword-stuffed or simply long documents from dominating.</p>
+</blockquote>
 <h2 id="elasticsearch-architecture">Elasticsearch Architecture</h2>
 <p>Elasticsearch distributes the inverted index across a cluster. Documents are organized into indices (conceptually similar to tables). Each index is split into shards - the unit of parallelism and distribution. Shards are spread across nodes so that a query can execute in parallel across multiple machines, each returning partial results that are merged on the coordinating node.</p>
 <p>Each shard also has one or more replicas. Replicas serve read requests (increasing read throughput) and provide fault tolerance (if a primary shard&rsquo;s node goes down, a replica promotes itself). With 3 nodes and a replication factor of 1, you can lose any one node without losing data.</p>
 <p>The write path: a document write goes to the primary shard first. The primary indexes it locally, then propagates to replicas. There is a replication lag, which creates a brief window where the document exists on the primary but not on replicas. If a read hits a replica during this window, it may not see the document.</p>
 <h3 id="near-real-time-indexing-the-1-second-gap">Near-Real-Time Indexing: The 1-Second Gap</h3>
 <p>Elasticsearch is &ldquo;eventually consistent&rdquo; in a specific way that surprises new users. A freshly indexed document is not immediately searchable. Lucene writes new documents to an in-memory buffer; every second (by default), this buffer is &ldquo;refreshed&rdquo; - flushed to a new segment, making it searchable. The refresh interval is configurable, but below 1 second you start to pay significant performance costs.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If the refresh interval feels oddly familiar, it should. A Lucene index is built from immutable <strong>segments</strong>, much like the SSTables of an <a href="/posts/lsm-trees/" target="_blank" rel="noopener noreferrer">LSM tree</a>
+. New documents collect in an in-memory buffer; a refresh writes that buffer out as a new searchable segment (that is the one-second gap); background merges combine small segments into larger ones (compaction); and a delete only marks the document as deleted until a merge drops it (a tombstone). Elasticsearch even keeps a translog, its version of a write-ahead log, for durability between commits. Search engines and write-optimized databases arrived at the same design.</p>
+</blockquote>
 <p>This 1-second gap matters for use cases like search-as-you-type for content you just created. If a user posts a listing on Craigslist and then immediately searches for it, they may not find it. Systems that need read-your-writes consistency after a write must either wait for the refresh, force a refresh (expensive at scale), or use the primary store (the database) for immediate reads and Elasticsearch only for search queries.</p>
 <h2 id="geospatial-search-finding-nearby">Geospatial Search: Finding &ldquo;Nearby&rdquo;</h2>
 <h3 id="geohashing">Geohashing</h3>
 <p>A geohash encodes a latitude/longitude pair as a string where shared prefix means proximity. The longer the shared prefix, the closer the two locations. The string <code>u4pruydq</code> represents a small area in Paris; <code>u4pruy</code> is a larger area around it; <code>u4p</code> is a broad region. Searching within a geohash prefix finds all points in the corresponding geographic cell.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Shared prefix means proximity&rdquo; is true in one direction only. Two places with a long common prefix are close, but two places that are close need not share any prefix. A restaurant one meter across a cell boundary, or across the equator or the prime meridian, can have a completely different geohash from where you are standing. That is why geohash-based &ldquo;nearby&rdquo; searches look up the user&rsquo;s cell and all eight neighboring cells, then filter by true distance. Every grid-based spatial index has edges, and correct queries have to look across them.</p>
+</blockquote>
 <p>Ride-hailing and delivery companies use the same idea of bucketing locations into cells (Uber built its own hexagonal grid, H3, partly because hexagons have more uniform neighbours than geohash rectangles). Every driver&rsquo;s location is indexed by its current cell. A rider request computes the geohash of the pickup location and queries for drivers in neighboring geohash cells - which are found by shared prefix. The query is a string prefix scan, not a distance computation over every driver in the database.</p>
 <div class="sf" data-sf="player" data-src="/data/search-elasticsearch-geo/search.json"></div>
 <h3 id="elasticsearch-geo-queries">Elasticsearch Geo Queries</h3>

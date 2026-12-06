@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -213,8 +213,14 @@
 <h2 id="password-storage-why-slow-is-good">Password Storage: Why Slow Is Good</h2>
 <p>The naive developer stores passwords in plaintext. A slightly less naive developer hashes them with SHA-256. Both are wrong.</p>
 <p>SHA-256 is designed to be fast - billions of hashes per second on modern GPUs. An attacker with your hashed password database can run a dictionary attack: hash every word in a dictionary, every common password, every known leaked password, and compare against your hashes. On a single 2024 consumer GPU, every 8-character lowercase password hashed with MD5 can be tried in about a second, and every 8-character printable password in under a day.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How fast is &ldquo;billions per second&rdquo; in practice? Take an 8-character password made of lowercase letters and digits: $36^8 \approx 2.8 \times 10^{12}$ possibilities. A single modern GPU computes around $10^{10}$ SHA-256 hashes per second, so it tries every possible password in about $2.8 \times 10^{12} / 10^{10} = 280$ seconds, under five minutes. A slow hash tuned to take about 100 ms on your server cuts the attacker&rsquo;s rate by many orders of magnitude, so the same search takes years instead of minutes. Slowness is the security property.</p>
+</blockquote>
 <p>The fix has two components: <strong>salting</strong> and <strong>slow hashing</strong>.</p>
 <p>A salt is a random value prepended to the password before hashing. Two users with the same password get different hashes. This defeats precomputed rainbow tables (where an attacker pre-hashes every possible password) because the salt makes every hash unique.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If the salt is stored right next to the hash, in the same database row, how does it help? A salt is not a secret, and does not need to be. Its job is to make every user&rsquo;s hash unique. Without salts, an attacker computes the hash of &ldquo;password123&rdquo; once and finds every user who chose it, or uses a precomputed table of common passwords. With a unique salt per user, every guess must be recomputed for every user separately. The salt does not make one password harder to crack; it stops the attacker from cracking millions of them for the price of one.</p>
+</blockquote>
 <p>Slow hashing algorithms are intentionally computationally expensive:</p>
 <p><strong>bcrypt</strong> computes the hash through a configurable number of &ldquo;rounds&rdquo; (iterations). Setting rounds=12 means $2^{12} = 4096$ iterations. It runs in ~100ms on a server - imperceptible for a login - but catastrophic for an attacker trying billions of combinations.</p>
 <p><strong>Argon2</strong> (winner of the 2015 Password Hashing Competition) goes further. It&rsquo;s memory-hard: each hash needs a configurable amount of RAM, typically tens of megabytes, that cannot be traded away for extra computation. GPUs and ASICs designed for fast hashing can&rsquo;t exploit their parallelism because they run out of memory. Argon2id is the recommended algorithm for new systems.</p>
@@ -272,6 +278,10 @@ cursor<span style="color:#f92672">.</span>execute(<span style="color:#e6db74">&#
 &lt;<span style="color:#f92672">img</span> <span style="color:#a6e22e">src</span><span style="color:#f92672">=</span><span style="color:#e6db74">&#34;https://bank.com/transfer?to=attacker&amp;amount=1000&#34;</span>&gt;
 </code></pre></div><p>Your browser sends your bank&rsquo;s session cookie along with this request. The bank sees an authenticated request. (A state-changing GET is a bug in its own right; the same attack works against POST with an auto-submitting hidden form.)</p>
 <p>Defenses: <code>SameSite=Strict</code> cookies don&rsquo;t get sent on cross-site requests, and <code>Lax</code> (the default in Chrome and Edge) withholds them from cross-site POSTs and subresources like that image - this alone defeats most CSRF in modern browsers. CSRF tokens (a random value in a hidden form field that the server validates) work even for older browsers.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> CSRF and <a href="/posts/rest-apis-web-mechanics/" target="_blank" rel="noopener noreferrer">CORS</a>
+ are often confused, and the difference is worth pinning down. CORS controls whether JavaScript on another site can <strong>read</strong> a response. CSRF is about whether another site can make your browser <strong>send</strong> a request at all. A hidden form on evil.com can still submit a POST to your bank with your cookies attached, whatever the bank&rsquo;s CORS settings say; CORS only stops evil.com from seeing the reply, and for a money transfer the damage is done by the request itself. That is why CSRF needs its own defenses, such as SameSite cookies and anti-CSRF tokens.</p>
+</blockquote>
 <h3 id="ssrf-server-side-request-forgery">SSRF (Server-Side Request Forgery)</h3>
 <p>An attacker tricks your server into making HTTP requests to internal network addresses:</p>
 <pre tabindex="0"><code>POST /api/fetch-url

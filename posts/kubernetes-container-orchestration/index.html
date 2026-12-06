@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -191,6 +191,9 @@
 <h2 id="the-mental-model-desired-state">The Mental Model: Desired State</h2>
 <p>The central idea in Kubernetes is <strong>desired state</strong>. You tell Kubernetes what you want - &ldquo;I want three copies of this container running, each with 2 vCPUs and 4 GB of RAM, accessible on port 8080&rdquo; - and Kubernetes makes it happen and keeps it that way. If one copy crashes, Kubernetes starts a new one. If a machine fails, Kubernetes reschedules the containers that were running on it onto healthy machines. You do not issue commands (&ldquo;start this container&rdquo;). You declare intent (&ldquo;the desired state is three running copies&rdquo;) and Kubernetes continuously reconciles reality with that intent.</p>
 <p>This <strong>reconciliation loop</strong> is the heart of Kubernetes. Every component in the system is a controller that watches the current state, compares it to the desired state, and takes action to close the gap.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A reconciliation loop is a feedback controller, the same idea as a thermostat: measure, compare with the target, act on the difference, repeat. One design choice makes it robust: controllers are <strong>level-triggered</strong>, not edge-triggered. They do not react to events like &ldquo;pod 7 died&rdquo;; they look at the current state (&ldquo;there are 2 pods, there should be 3&rdquo;) and fix the gap. If an event is missed during a restart or a network blip, nothing is lost, because the next loop sees the same gap. Systems that depend on processing every event exactly once are fragile; systems that repeatedly compare against desired state heal themselves.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/kubernetes-container-orchestration/k8s.json"></div>
 <hr>
 <h2 id="the-physical-architecture">The Physical Architecture</h2>
@@ -214,6 +217,9 @@
 <p>Pods are ephemeral. When a pod dies, it is gone. Any data stored inside it is lost (unless mounted to a persistent volume). Never depend on a specific pod being alive.</p>
 <p><strong>Deployment</strong>: manages a set of identical pod replicas. You specify the container image, the number of replicas, and resource requirements. The Deployment controller ensures exactly that many pods are running. When you update the image (a new release), the Deployment performs a rolling update by default: it starts new pods with the new image before terminating old ones, so there is always some healthy capacity serving traffic.</p>
 <p><strong>Service</strong>: a stable network endpoint in front of a set of pods. Pods come and go; their IP addresses change. A Service gets a stable DNS name and IP, and load-balances traffic across all healthy pods that match its selector. When you deploy a new version and pods are replaced, the Service automatically updates to route only to the new pods. External traffic enters through a Service of type LoadBalancer, which provisions a cloud load balancer in front of the cluster.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How can a Service have a stable IP when no machine actually owns that address? The ClusterIP is virtual: it is not assigned to any network interface. Instead, <code>kube-proxy</code> on every node programs packet-rewriting rules (iptables or IPVS) that say &ldquo;traffic to this IP and port should be rewritten to go to one of these pod IPs.&rdquo; The packet is redirected on the sending node before it ever leaves. The &ldquo;load balancer&rdquo; for a Service is not a box anywhere; it is a set of rules copied to every node.</p>
+</blockquote>
 <p><strong>ConfigMap and Secret</strong>: configuration separate from the container image. A ConfigMap holds non-sensitive configuration (database hostnames, feature flags). A Secret holds sensitive data (database passwords, API keys) encoded separately and accessible only to pods that need them. This is why you do not bake configuration into images.</p>
 <p><strong>Namespace</strong>: a logical partition within a cluster. Different teams or environments (staging, production) can run in different namespaces with their own resource quotas and access controls. This is Kubernetes&rsquo;s answer to multi-tenancy within a single cluster.</p>
 <hr>
@@ -240,6 +246,9 @@
 <h2 id="health-checks">Health Checks</h2>
 <p>Kubernetes monitors container health through probes.</p>
 <p><strong>Liveness probe</strong>: is this container alive? If the liveness probe fails, Kubernetes kills the container and restarts it. Use this for detecting deadlocks or corrupted state that the container cannot recover from on its own.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A liveness probe that checks dependencies is one of the most common ways teams take down their own cluster. Suppose <code>/healthz</code> checks that the database is reachable. The database has a 30-second blip, every pod&rsquo;s liveness probe fails at once, and Kubernetes restarts every pod at once. Now the database is back, but your whole service is cold-starting simultaneously and hammering it with reconnects. Liveness should answer only &ldquo;is this process stuck?&rdquo; Dependency checks, if anywhere, belong in readiness, which takes a pod out of rotation without killing it.</p>
+</blockquote>
 <p><strong>Readiness probe</strong>: is this container ready to receive traffic? If the readiness probe fails, Kubernetes removes the pod from the Service&rsquo;s load-balancing pool but does not kill it. Use this during startup (the application is still initializing) or when a pod is temporarily overloaded.</p>
 <p>Without readiness probes, Kubernetes sends traffic to pods the moment they start - before your application has finished loading its configuration, warming its caches, or establishing database connections. This causes errors during deployments that readiness probes prevent.</p>
 <hr>

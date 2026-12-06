@@ -168,7 +168,7 @@ The answer to this question is also the answer to how IRCTC finalizes reservatio
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -204,9 +204,16 @@ The answer to this question is also the answer to how IRCTC finalizes reservatio
 0 0 1 * * python /app/monthly_report.py
 </code></pre><p>Each <code>*</code> means &ldquo;any value.&rdquo; <code>*/15</code> means &ldquo;every 15.&rdquo; The pattern <code>0 8 * * *</code> means &ldquo;when minute=0 and hour=8 and any day and any month and any weekday&rdquo; - daily at 8am.</p>
 <p>Cron works perfectly on one server. The problem appears as soon as you run more than one application server: every server has its own crontab, so the same job fires on every server simultaneously. Your daily digest sends once per server - five servers means five emails per user.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Even on one server, cron has two quiet traps. First, missed runs are not caught up: if the machine is rebooting at 08:00, the 8am job simply does not happen that day (tools like <code>anacron</code>, or Kubernetes CronJob&rsquo;s <code>startingDeadlineSeconds</code>, exist to handle this). Second, daylight saving time. A job scheduled at 02:30 local time does not run at all on the night clocks jump from 02:00 to 03:00, and in many cron implementations it runs twice on the night 01:00 to 02:00 repeats. Schedule important jobs in UTC.</p>
+</blockquote>
 <h3 id="distributed-cron-making-it-work-at-scale">Distributed Cron: Making It Work at Scale</h3>
 <p>The solution is ensuring only one machine runs a cron job at a given time. Several approaches:</p>
 <p><strong>Redis-based locking</strong>: before the job runs, claim it in Redis. The key should name the scheduled run, not just the job, and should not be deleted when the job finishes - otherwise a server whose clock is a second late finds the lock gone and runs the job again:</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> What happens if the job takes longer than the lock&rsquo;s expiry? The lock quietly expires, a second server acquires it, and now two copies of the &ldquo;run once&rdquo; job are running at the same time. Making the expiry longer only moves the problem: a long GC pause or a stuck network call can always outlast it. This is the same problem <a href="/posts/distributed-mutual-exclusion/" target="_blank" rel="noopener noreferrer">distributed mutual exclusion</a>
+ runs into, and it has the same two answers: make the job idempotent so that a duplicate run does no harm, and have the job check a fencing token before writing results.</p>
+</blockquote>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">run_once_per_slot</span>(job_name, slot, fn):
     <span style="color:#75715e"># slot is the scheduled time, e.g. &#34;2024-06-01T08:00&#34;</span>
     claim_key <span style="color:#f92672">=</span> <span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;cron:</span><span style="color:#e6db74">{</span>job_name<span style="color:#e6db74">}</span><span style="color:#e6db74">:</span><span style="color:#e6db74">{</span>slot<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          25 min read
+          26 min read
         </div>
       </div>
     </header>
@@ -294,6 +294,9 @@
 <p><strong>Writes</strong>: 100M / 86,400 seconds ≈ 1,200 writes/second (call it 2,000 with variance)</p>
 <p><strong>Reads</strong>: 10:1 ratio → 12,000 reads/second on average (call it 20,000 at peak)</p>
 <p><strong>Storage</strong>: Average URL = 200 bytes. 100M URLs/day × 365 × 5 years = 182 billion URLs. At 200 bytes each = 36 TB of raw URL data. With indexes and overhead, call it 100 TB.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A quick follow-up question these numbers answer: how long do the short codes need to be? Using the 62 characters a-z, A-Z, and 0-9, seven characters give $62^7 \approx 3.5 \times 10^{12}$ codes, comfortably more than the 182 billion URLs needed over five years. Six characters give only about $5.7 \times 10^{10}$, which runs out in about a year and a half. The estimate does more than size the storage; it fixes the length of every URL the system will ever produce.</p>
+</blockquote>
 <p><strong>Bandwidth</strong>: 20,000 reads/second, each read returning ~200 bytes → 4 MB/s outbound. Trivial.</p>
 <p>Conclusions from these numbers: writes are not the bottleneck (2,000/sec is fine for a single Postgres primary). Reads are significant but manageable (20,000/sec is addressable with caching). Storage is the real constraint - 100TB cannot fit on one machine and grows continuously.</p>
 <p>This tells you: the design needs a distributed or tiered storage strategy. It does not need a complex write path. It needs aggressive caching on reads (a cache hit rate of 99% reduces database reads to 200/sec). Before touching architecture, you know where the pressure is.</p>
@@ -492,6 +495,9 @@ Data persisted for 30 days then deleted. Cleanup is a significant write workload
 <p>Paste record: <code>paste_id</code> (8-char random string), <code>content</code> stored in object storage (S3/GCS), <code>metadata</code> in relational database (created_at, expires_at, view_count, is_public, secret_key if private, owner_id if authenticated).</p>
 <p>Why split content from metadata? Content is large (up to several MB for code), accessed as a blob, and cheap to store in S3. Metadata is small, queried by ID, and needs fast point lookups. Mixing them in one database means paying database I/O for large blob reads on every access.</p>
 <p>Private pastes: generate a second longer random key that becomes part of the URL. The &ldquo;secret URL&rdquo; approach - knowing the URL is proof of authorization. No access control table needed, which simplifies the read path significantly.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Is an unguessable URL really private? It is unguessable, but URLs leak in ways passwords do not. They are saved in browser history, written to server and proxy logs, sent in the <code>Referer</code> header when the page links elsewhere, and fetched by chat apps and email scanners that generate link previews. A &ldquo;secret link&rdquo; is reasonable for low-stakes sharing, which is what pastebins are for. For anything sensitive, it should be combined with authentication or an expiry, and pages behind it should set <code>Referrer-Policy: no-referrer</code>.</p>
+</blockquote>
 <h3 id="api">API</h3>
 <pre tabindex="0"><code>POST /pastes
 Body: { &quot;content&quot;: &quot;...&quot;, &quot;expires_in&quot;: 86400, &quot;is_public&quot;: false }

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -185,6 +185,9 @@
 <h2 id="block-storage">Block Storage</h2>
 <p>A block storage volume looks exactly like a hard drive. The operating system sees a raw device - a sequence of fixed-size blocks, addressable by offset. The OS formats it with a filesystem, mounts it, and applications read and write files as if the disk were physically attached to the machine.</p>
 <p>This is what GCP&rsquo;s <strong>Persistent Disk</strong> and AWS&rsquo;s <strong>EBS (Elastic Block Store)</strong> provide. Underneath, the actual storage is network-attached rather than local, but the interface is indistinguishable from a local disk.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Looks exactly like a hard drive&rdquo; hides an important detail: most cloud block volumes are network-attached. Your EBS volume or Persistent Disk is not inside the server; every read and write crosses the data center network to a storage cluster. That is what lets you detach a volume and reattach it to another VM, and it is why its latency is higher and less predictable than a local NVMe drive. Clouds also sell truly local disks (AWS instance store, GCP Local SSD), which are much faster but vanish when the VM stops. Fast and durable are separate purchases.</p>
+</blockquote>
 <p>The characteristics:</p>
 <p><strong>Low latency.</strong> Block storage provides the lowest latency of the three models - typically sub-millisecond for reads and writes on SSD-backed volumes. Reads and writes go through a high-speed network path optimized for the block access pattern. This matters for databases, which do random small reads and writes at high volume.</p>
 <p><strong>Attached to one instance.</strong> A standard persistent disk volume can be attached read-write to exactly one VM at a time (Kubernetes calls this the ReadWriteOnce access mode). You cannot mount the same block device on two VMs simultaneously and have both writing to it. There are multi-attach modes, but coordinating concurrent writes from multiple machines to a raw block device is the application&rsquo;s problem - there is no filesystem-level coordination.</p>
@@ -209,7 +212,13 @@
 <p><strong>Massive scale.</strong> Object storage is designed for virtually unlimited capacity. You do not provision a specific amount of space; you pay for what you use, per byte per month. A bucket can hold a single small text file or petabytes of data - the interface is the same either way.</p>
 <p><strong>Global accessibility.</strong> Objects are accessible via HTTPS from anywhere - your application servers, external users, other cloud services. No mounting required. Any process with the right credentials can access any object directly.</p>
 <p><strong>High durability.</strong> GCS standard class provides 99.999999999% (eleven nines) annual durability. The storage system distributes data across multiple zones and replicates it multiple times. Data loss from hardware failure is, for practical purposes, not something you plan for.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> What does eleven nines of durability actually mean? It is an expected loss rate: about one object in $10^{11}$ per year. Store ten million objects and you would expect to lose one roughly every ten thousand years. But durability only covers the provider losing your data. It does nothing if your code deletes the bucket, a script overwrites objects with garbage, or ransomware encrypts them; the storage will faithfully keep the wrong bytes with eleven nines. Protecting against yourself needs versioning, retention locks, or copies in another account.</p>
+</blockquote>
 <p><strong>Higher latency for small random I/O.</strong> Object storage is optimized for large object reads and writes, not random small I/O. An application that issues thousands of small random reads and writes to object storage will see far worse performance than one using block storage. Object storage is not a database substitute.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Object storage has no directories, even though the console shows folders. A key like <code>photos/2024/beach.jpg</code> is just a string containing slashes, and &ldquo;folders&rdquo; are prefixes the UI groups for you. The consequence surprises people: there is no rename. &ldquo;Moving a folder&rdquo; with 100,000 objects means 100,000 copies followed by 100,000 deletes. Tools that treat a bucket like a filesystem (rename-heavy workflows, Hadoop-style output commits) can be dramatically slow on object storage for exactly this reason.</p>
+</blockquote>
 <p><strong>Eventual consistency for operations.</strong> Historically, object storage systems offered eventual consistency - a write might not be immediately visible on a subsequent read. GCS (and modern S3) now offer strong consistency for most operations: after a successful write, the next read returns the new data. But this is at the object level; there is no cross-object transaction support.</p>
 <p><strong>What it is used for:</strong> storing and serving static assets (images, videos, CSS, JavaScript) for web applications. Data lake storage for analytics and ML - raw data is stored as files (Parquet, CSV, Avro) and queried by systems like BigQuery, Spark, or Dataflow. Backups and archives. Distributing build artifacts. Anything that needs to be stored at large scale and accessed occasionally via API.</p>
 <hr>
