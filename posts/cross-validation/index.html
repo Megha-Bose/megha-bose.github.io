@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -192,11 +192,17 @@
 <p>$$\text{CV score} = \frac{1}{K} \sum_{k=1}^{K} \text{score}_k$$</p>
 <div class="sf" data-sf="player" data-src="/data/cross-validation/kfold.json"></div>
 <p>Every example appears in the validation set exactly once and in the training set $K-1$ times. No data is wasted. The estimate of model performance is an average over $K$ different data splits, which substantially reduces variance compared to a single split.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> After 5-fold CV you have five trained models. Which one do you deploy? None of them, usually. Cross-validation does not evaluate a model; it evaluates a <strong>procedure</strong> (&ldquo;this architecture with these hyperparameters, trained on about this much data&rdquo;). Once CV has picked the procedure, you retrain it on all the training data and deploy that model, which, having seen slightly more data, is expected to do slightly better than the CV estimate.</p>
+</blockquote>
 <p><strong>A concrete example with $K=5$.</strong> With 1000 examples and $K=5$, each fold contains 200 examples. You train 5 models, each on 800 examples, each validated on a different set of 200. Each model sees 80% of the data for training. The five validation scores are averaged. If the scores are 83%, 86%, 82%, 85%, 84%, the CV estimate is 84% with a standard error of roughly $\sigma / \sqrt{5}$ where $\sigma$ is the standard deviation of the fold scores - in this case about $1.6\% / \sqrt{5} \approx 0.7\%$. Far more informative than a single 200-example holdout. (Treat that standard error as optimistic: the five folds share most of their training data, so their scores are correlated, and there is provably no unbiased estimator of k-fold CV&rsquo;s variance (Bengio and Grandvalet, 2004).)</p>
 <hr>
 <h2 id="the-bias-variance-tradeoff-in-k">The Bias-Variance Tradeoff in K</h2>
 <p>The choice of $K$ involves a bias-variance tradeoff, just like the rest of machine learning.</p>
 <p><strong>Large $K$ (leave-one-out, $K = n$):</strong> Each training set has $n-1$ examples, almost the same size as the full dataset. The model trained in each fold is nearly identical to a model trained on all the data, so the performance estimate has low bias - it closely reflects how a model trained on the full dataset would perform. However, the $n$ validation scores are each based on a single example and are highly correlated (the $n$ training sets overlap almost entirely). This correlation means averaging them does not reduce variance as much as one might hope. Leave-one-out CV is also computationally expensive: you train $n$ separate models.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Leave-one-out has high variance, which seems backwards: shouldn&rsquo;t averaging $n$ estimates make things more stable, not less? The catch is that the $n$ training sets differ by only one example, so the $n$ models are nearly identical and their errors are strongly correlated. Averaging correlated estimates reduces variance much less than averaging independent ones. With $K = 5$ or $10$, the training sets overlap less, the fold estimates are less correlated, and the average is often more stable even though each fold uses less data.</p>
+</blockquote>
 <p><strong>Small $K$ ($K = 2$):</strong> Each training set uses only half the data. A model trained on half the data may perform substantially worse than a model trained on all the data. The CV estimate is now biased downward - it underestimates how well your model will perform when trained on the full training set. On the positive side, the two folds are independent, so the two estimates are less correlated.</p>
 <p><strong>$K = 5$ or $K = 10$</strong> hits a practical sweet spot. The training sets use 80-90% of the data (low bias), and the five or ten folds are reasonably independent (reduced variance). Empirically, $K = 10$ is the most common choice. $K = 5$ is preferred when computational cost is a concern.</p>
 <p>There is a theoretical result (Kohavi 1995) suggesting $K = 10$ often gives better estimates than leave-one-out in practice, because despite the lower bias of LOO, its variance is high enough to outweigh the gain.</p>

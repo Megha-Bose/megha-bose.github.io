@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -192,6 +192,9 @@
 <p><strong>Why does averaging reduce variance?</strong> If $T$ models each have variance $\sigma^2$ and their errors are uncorrelated, the average has variance $\sigma^2 / T$. The variance shrinks to zero as $T \to \infty$. In practice, the models are trained on overlapping bootstrap samples and their predictions are positively correlated, so the actual reduction is:</p>
 <p>$$\text{Var}\left[\frac{1}{T}\sum_t \hat{f}_t\right] = \rho \sigma^2 + \frac{1-\rho}{T}\sigma^2$$</p>
 <p>where $\rho$ is the average pairwise correlation between model predictions. As $T \to \infty$, the second term vanishes, but the first term $\rho \sigma^2$ remains. High correlation between models sets a floor on ensemble variance. This is why de-correlating the base models matters, and it motivates the key innovation in Random Forests.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> This formula is the same one that governs diversified investment portfolios. Averaging many stocks lowers risk, but only down to the part they share: with average correlation $\rho$, the variance of an equal-weighted portfolio approaches $\rho\sigma^2$ no matter how many stocks you add. An ensemble of trees works the same way. Adding trees pushes the second term toward zero, but the first term is a floor that only lowering the correlation can reduce. That is precisely what Random Forests do next.</p>
+</blockquote>
 <hr>
 <h2 id="random-forests-de-correlating-the-trees">Random Forests: De-correlating the Trees</h2>
 <p><strong>Random Forests</strong> (Breiman, 2001) are bagged decision trees with one critical modification: at each node during tree construction, only a random subset of $m$ features is considered as candidates for splitting, rather than all $p$ features.</p>
@@ -287,6 +290,10 @@ model<span style="color:#f92672">.</span>fit(
 <p>The problem with MDI is that it is <strong>biased toward high-cardinality features</strong>. A continuous feature with many possible split thresholds has more opportunities to appear in splits and accumulates more impurity reduction by chance. A feature with only two distinct values can appear in at most one split per path, while a continuous feature can appear at every level. MDI overestimates the importance of continuous and high-cardinality categorical features.</p>
 <p><strong>Permutation importance</strong> avoids this bias. After training, for each feature $j$: randomly shuffle the values of feature $j$ in the validation set (breaking its relationship with the target), run the shuffled data through the trained ensemble, and measure the increase in validation error compared to the unshuffled baseline. A large increase means the model relied heavily on feature $j$; a small increase means feature $j$ was not important for validation performance.</p>
 <p>Permutation importance is unbiased with respect to cardinality and measures what matters for generalization. Its disadvantage is that it requires a held-out dataset and is slower to compute. When MDI and permutation importance disagree, trust permutation importance.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Permutation importance has its own blind spot: correlated features. If <code>height_cm</code> and <code>height_in</code> are both present, permuting one barely hurts the model, because the other still carries the same information, so both look unimportant even though height matters a lot. Permuting also creates impossible rows (someone 190 cm tall and 60 inches tall), so the model is evaluated on inputs it never saw. When features are correlated, permute them as a group, or use methods that account for dependence, such as <a href="/posts/model-interpretability-shap/" target="_blank" rel="noopener noreferrer">SHAP</a>
+ with care.</p>
+</blockquote>
 <hr>
 <h2 id="stacking-using-predictions-as-features">Stacking: Using Predictions as Features</h2>
 <p><strong>Stacking</strong> (Wolpert, 1992) is a more general ensemble technique. Rather than averaging predictions, you train a meta-learner whose inputs are the predictions of the base models.</p>

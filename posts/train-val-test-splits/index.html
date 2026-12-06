@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -203,8 +203,14 @@
 <hr>
 <h2 id="data-leakage">Data Leakage</h2>
 <p>Data leakage occurs when information from the validation or test set bleeds into the training process, giving the model an unfair advantage it will not have at deployment. Leakage inflates apparent performance and leads to models that fail in production.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Leakage can also come from the data itself, not from your code. If the same item appears in both training and test sets, the &ldquo;unseen&rdquo; test example is not unseen. Near-duplicates are surprisingly common: Barz and Denzler (2020) found that about 3.3% of CIFAR-10 test images, and about 10% of CIFAR-100&rsquo;s, have near-duplicates in the training set. For large language models the same problem is called benchmark contamination: test questions that leaked onto the web end up in the training data. Deduplicating across splits is part of building a split.</p>
+</blockquote>
 <p><strong>Normalization before splitting.</strong> A common mistake: compute the mean and standard deviation of each feature across the entire dataset, then split into train/val/test. Now the training set&rsquo;s normalized features were computed using statistics from the validation and test examples. The model has seen, in aggregate, what the test distribution looks like. The correct procedure: fit the normalization (and any preprocessing - PCA, imputation, scaling) on the training set only, then apply that same transformation to the validation and test sets.</p>
 <p><strong>Feature selection on all data.</strong> Running a feature importance analysis or correlation filter on the full dataset before splitting means the selected features were chosen using test set labels. The training data appears more predictive than it is. Always do feature selection inside the training fold.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How much does this kind of leakage matter? It depends on how much the step learns from the data. Computing a mean and a standard deviation on all data leaks very little. Selecting the 20 most predictive features out of 10,000 using all the data leaks a lot. Ambroise and McLachlan (2002) showed that with gene-expression data, selecting genes before cross-validation could produce near-zero estimated error on data where the labels carried no real signal. The more choices a preprocessing step makes, the more it can memorize the test set.</p>
+</blockquote>
 <p><strong>Target encoding before splitting.</strong> Encoding categorical features using statistics of the target variable (e.g., replacing each category with its mean target value) must be computed only on training data. Computing it on the full dataset leaks target information from test examples into the training pipeline.</p>
 <p><strong>Temporal leakage.</strong> Using future information to predict the past. If you are predicting whether a customer will churn this month, any features derived from data after the current month are leaking. This also applies to the split itself: shuffling a time series and splitting randomly means your model trains on data from the future relative to some of its validation examples. Time series data requires chronological splitting.</p>
 <p>The general principle: the test set (and validation set, during preprocessing) should be treated as if it does not exist when computing any statistics or selecting any transformations used in the training pipeline.</p>

@@ -164,7 +164,7 @@ Every classification algorithm is an answer to one question: how do you use that
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          16 min read
+          17 min read
         </div>
       </div>
     </header>
@@ -201,6 +201,9 @@ Every classification algorithm is an answer to one question: how do you use that
 <p>Why does KNN work at all? The <strong>Cover-Hart theorem</strong> provides the theoretical answer: in the limit of infinite training data, the error rate of the 1-NN classifier is at most twice the <strong>Bayes error rate</strong> - the irreducible error of the optimal classifier that knows the true class probabilities.</p>
 <p>$$R_{1\text{-NN}} \leq 2 R^*$$</p>
 <p>where $R^* = 1 - \mathbb{E}[\max_c P(Y=c \mid \mathbf{X})]$ is the Bayes error. The reason: with enough data, every test point $\mathbf{x}$ will have a nearest neighbor $\mathbf{x}'$ so close that they are essentially at the same location. The 1-NN classifier then uses a single sample from $P(Y \mid \mathbf{x})$ to estimate the class, and two such samples independently drawn give error at most $2R^*$. This is a strong guarantee that requires no modeling assumptions.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;At most twice the best possible error, for any distribution&rdquo; sounds too good to be true, and the fine print is &ldquo;as $n \to \infty$.&rdquo; The theorem says nothing about how much data you need to get close to that limit, and in high dimensions the answer can be astronomically large, because the nearest neighbor is only informative when it is genuinely near. Cover-Hart explains why KNN is a sensible method in principle; the curse of dimensionality below explains why it can still fail in practice.</p>
+</blockquote>
 <h3 id="computational-cost-and-data-structures">Computational Cost and Data Structures</h3>
 <p>The naive implementation costs $O(nd)$ per query - compute all $n$ distances, each taking $O(d)$ time. For large $n$ or $d$, this is prohibitively slow.</p>
 <p><strong>k-d trees</strong> partition the feature space recursively along coordinate axes, organizing training points into a binary tree. For low-dimensional data ($d \lesssim 20$), nearest neighbor search runs in $O(d \log n)$ average time. For high $d$, the tree degenerates and offers no speedup.</p>
@@ -236,6 +239,10 @@ Every classification algorithm is an answer to one question: how do you use that
 <h2 id="support-vector-machines">Support Vector Machines</h2>
 <p>Among all hyperplanes that correctly separate the training data, which one should we choose? The answer is the one with the <strong>maximum margin</strong> - the largest minimum distance from any training point to the hyperplane.</p>
 <p>The margin matters because it controls generalization. A hyperplane that passes close to training points is sensitive to small perturbations - moving a training point slightly could flip the classification. A wide-margin hyperplane is robust to such perturbations. The maximum-margin hyperplane is the most &ldquo;confident&rdquo; separator.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How can an SVM with an RBF kernel, whose implicit feature space is infinite-dimensional, avoid overfitting? Counting dimensions would suggest it must overfit. The answer is that the margin, not the dimension, controls capacity: for data inside a ball of radius $R$, the <a href="/posts/vc-dimension/" target="_blank" rel="noopener noreferrer">VC dimension</a>
+ of hyperplanes with margin $\gamma$ is bounded by roughly $R^2/\gamma^2$, whatever the dimension of the space. A wide margin is a simple classifier even in an enormous space, which is the real justification for maximizing it.</p>
+</blockquote>
 <h3 id="hard-margin-svm">Hard-Margin SVM</h3>
 <p>For a separating hyperplane $\mathbf{w} \cdot \mathbf{x} + b = 0$, the distance from training point $\mathbf{x}_i$ to the hyperplane is $\frac{y_i(\mathbf{w} \cdot \mathbf{x}_i + b)}{\|\mathbf{w}\|}$ (using $y_i$ to get the signed distance with the correct sign). Normalizing so that the closest training point has $y_i(\mathbf{w} \cdot \mathbf{x}_i + b) = 1$, the margin is $\frac{2}{\|\mathbf{w}\|}$. The hyperplanes $\mathbf{w} \cdot \mathbf{x} + b = \pm 1$ are called the <strong>gutters</strong> and pass through the closest points of each class, called <strong>support vectors</strong>.</p>
 <p>Maximizing the margin $\frac{2}{\|\mathbf{w}\|}$ is equivalent to minimizing $\|\mathbf{w}\|^2$. The <strong>hard-margin SVM</strong> is the quadratic program:</p>
@@ -261,6 +268,9 @@ Every classification algorithm is an answer to one question: how do you use that
 <h2 id="the-kernel-trick">The Kernel Trick</h2>
 <p>The dual SVM depends on training data only through inner products $\mathbf{x}_i \cdot \mathbf{x}_j$. This creates an opening: replace every inner product with a <strong>kernel function</strong> $K(\mathbf{x}_i, \mathbf{x}_j) = \phi(\mathbf{x}_i) \cdot \phi(\mathbf{x}_j)$ for some feature map $\phi: \mathbb{R}^d \to \mathcal{H}$ into a (possibly infinite-dimensional) Hilbert space $\mathcal{H}$.</p>
 <p>The remarkable fact is that we never need to compute $\phi(\mathbf{x})$ explicitly. We only need $K(\mathbf{x}_i, \mathbf{x}_j)$, which can be evaluated directly in the original space. The SVM then finds the maximum-margin hyperplane in $\mathcal{H}$, a space that can be far more expressive than $\mathbb{R}^d$, without ever leaving the input space computationally.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A concrete check makes the trick less magical. In 2D, take $K(\mathbf{x}, \mathbf{z}) = (\mathbf{x} \cdot \mathbf{z})^2$. Expanding, $(x_1 z_1 + x_2 z_2)^2 = x_1^2 z_1^2 + 2 x_1 x_2 z_1 z_2 + x_2^2 z_2^2$, which is exactly the dot product of $\phi(\mathbf{x}) = (x_1^2, \sqrt{2}, x_1 x_2, x_2^2)$ with $\phi(\mathbf{z})$. Computing $K$ takes one dot product and one square; computing $\phi$ explicitly would take three features here, and for degree-$p$ polynomials in $d$ dimensions it would take $\binom{d+p-1}{p}$ features. The RBF kernel corresponds to infinitely many.</p>
+</blockquote>
 <h3 id="common-kernels">Common Kernels</h3>
 <p><strong>Linear kernel:</strong> $K(\mathbf{x}, \mathbf{z}) = \mathbf{x} \cdot \mathbf{z}$. This corresponds to $\phi = \text{id}$, the identity map. Recovers the standard linear SVM.</p>
 <p><strong>Polynomial kernel:</strong> $K(\mathbf{x}, \mathbf{z}) = (\mathbf{x} \cdot \mathbf{z} + 1)^p$. Corresponds to all monomials of degree up to $p$ in the input features. For $d = 2$ and $p = 2$, the feature map is $\phi(x_1, x_2) = (1, \sqrt{2}x_1, \sqrt{2}x_2, x_1^2, \sqrt{2}x_1 x_2, x_2^2)$ - six dimensions from two, computed via a single inner product.</p>

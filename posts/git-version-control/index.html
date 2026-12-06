@@ -161,7 +161,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -189,6 +189,9 @@
 <p><strong>Blob:</strong> The raw contents of a file. No filename, no permissions - just bytes. Two files with identical content share one blob.</p>
 <p><strong>Tree:</strong> A directory. A list of entries: <code>(permissions, type, sha1, name)</code>. A tree entry points to either a blob (file) or another tree (subdirectory).</p>
 <p><strong>Commit:</strong> A snapshot. Points to a root tree (the state of your project at that moment), zero or more parent commits, author, committer, timestamp, and message. The commit is identified by the SHA-1 of all that data - which includes the parent commit&rsquo;s SHA-1, which includes its parent&rsquo;s, and so on. This chain of hashes makes history tamper-evident.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If every commit is a full snapshot, how is a repository with ten thousand commits not enormous? Because snapshots share everything that did not change. A commit that edits one file in a project of 5,000 files creates one new blob, new tree objects along the path to that file, and one commit object; every other entry points to the same blobs and trees as before. Git does also compress similar objects as deltas inside packfiles, but that is a storage optimization. The model you reason about is snapshots, not diffs.</p>
+</blockquote>
 <p><strong>Tag:</strong> A named pointer to another object (usually a commit), with a message. Used for marking releases.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash"><span style="color:#75715e"># See the objects Git stores</span>
 git cat-file -t HEAD           <span style="color:#75715e"># commit</span>
@@ -231,6 +234,9 @@ git rebase main                <span style="color:#75715e"># replay feature comm
 <p><strong><code>git cherry-pick</code>:</strong> Take a commit&rsquo;s diff (computed by comparing it to its parent) and apply it to the current HEAD as a new commit. The new commit has a new SHA-1 because its parent is different, but the change is the same.</p>
 <p><strong><code>git stash</code>:</strong> Creates a commit (or two - one for the index, one for the working tree) and stores the stash refs in <code>refs/stash</code>. &ldquo;Stashing&rdquo; is committing without advancing the branch.</p>
 <p><strong><code>git reflog</code>:</strong> Every time HEAD moves (commit, checkout, rebase, reset), Git records the old SHA-1 in the reflog - a log of where HEAD has been. The reflog is your safety net. Even after a <code>git reset --hard</code> that seems to delete commits, those commits still exist as orphaned objects for at least 90 days. The reflog lets you find them.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Detached HEAD&rdquo; sounds like an error, and it is the most alarming message Git prints for something harmless. It only means HEAD contains a commit hash directly instead of the name of a branch, which happens whenever you check out a tag or an old commit. You can look around, build, even commit. The one risk: commits made there belong to no branch, so once you switch away nothing names them, and they survive only through the reflog until garbage collection. If you want to keep them, <code>git switch -c new-branch</code> before leaving.</p>
+</blockquote>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">git reflog                      <span style="color:#75715e"># see every HEAD position</span>
 git reset --hard HEAD@<span style="color:#f92672">{</span>3<span style="color:#f92672">}</span>       <span style="color:#75715e"># jump to 3 positions ago</span>
 </code></pre></div><p><strong>Almost nothing in Git is permanent.</strong> A <code>git reset --hard HEAD~3</code> feels destructive. The commits still exist - they are just not pointed to by any branch. <code>git reflog</code> finds them; <code>git checkout &lt;sha1&gt;</code> recovers them. The objects are only truly deleted by <code>git gc</code> after the reflog retention period expires.</p>

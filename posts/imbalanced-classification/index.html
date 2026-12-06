@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          7 min read
+          8 min read
         </div>
       </div>
     </header>
@@ -186,6 +186,9 @@
 <p><strong>Recall (Sensitivity)</strong>: of all actual positive examples, what fraction did the model find? $\text{Recall} = TP / (TP + FN)$. Low recall means missing real cases.</p>
 <p><strong>F1 score</strong>: harmonic mean of precision and recall: $F1 = 2 \times \frac{\text{precision} \times \text{recall}}{\text{precision} + \text{recall}}$. Useful single number, but still hides which tradeoff you made.</p>
 <p><strong>AUC-ROC</strong>: the area under the Receiver Operating Characteristic curve, which plots true positive rate vs false positive rate at every threshold. Measures the model&rsquo;s ability to rank positives above negatives. A score of 0.5 is random; 1.0 is perfect. AUC-ROC tells you about ranking quality without committing to a threshold.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why can AUC-ROC look excellent while the model is useless in practice? The false positive rate divides by the number of negatives, which is enormous. Take 1,000,000 negatives and 1,000 positives. A model with 90% recall at a 1% false positive rate sounds great on an ROC curve, but 1% of a million is 10,000 false alarms next to 900 true hits, so only about 8% of flagged cases are real. Precision divides by what the model flagged, which is exactly what the people handling alerts experience, and that is why the PR curve shows the problem while the ROC curve hides it.</p>
+</blockquote>
 <p><strong>AUC-PR (Precision-Recall curve)</strong>: plots precision vs recall at every threshold. More informative than AUC-ROC for severe class imbalance, because AUC-ROC can look high even when precision is low. A model with AUC-ROC of 0.95 can still have very low precision at high recall, which the PR curve reveals.</p>
 <p>For highly imbalanced problems, <strong>prefer AUC-PR over AUC-ROC</strong>. It tells you whether the model can find real positives without drowning you in false alarms.</p>
 <h2 id="threshold-tuning-the-cheapest-fix">Threshold Tuning: The Cheapest Fix</h2>
@@ -232,6 +235,9 @@ smote <span style="color:#f92672">=</span> SMOTE(sampling_strategy<span style="c
 <span style="color:#75715e"># sampling_strategy=0.1 means minority/majority ratio becomes 0.1 after oversampling</span>
 X_resampled, y_resampled <span style="color:#f92672">=</span> smote<span style="color:#f92672">.</span>fit_resample(X_train, y_train)
 </code></pre></div><p>SMOTE creates plausible synthetic examples in the feature space rather than duplicates. It expands the minority class manifold rather than just repeating points.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Resampling has a side effect that is easy to miss: it breaks the model&rsquo;s probabilities. A model trained on a 50/50 resampled dataset learns that positives are common, so its predicted probabilities are inflated; a score of 0.7 no longer means &ldquo;70% of cases like this are positive.&rdquo; If you only rank or threshold, this is harmless. If downstream decisions use the probabilities (expected cost, risk scores), you have to recalibrate on data with the true class ratio, or correct for the prior shift. Class weights cause the same distortion, for the same reason.</p>
+</blockquote>
 <p><strong>Warning</strong>: always apply resampling only to the training set, never to validation or test sets. Resampling is a training-time intervention; evaluation must reflect the true class distribution.</p>
 <h3 id="combining-both">Combining Both</h3>
 <p><code>imblearn</code> provides <code>SMOTETomek</code> and <code>SMOTEENN</code> which oversample the minority class with SMOTE and then clean the boundary with Tomek links or Edited Nearest Neighbors. These tend to produce cleaner boundaries than either method alone.</p>
