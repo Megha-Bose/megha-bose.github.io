@@ -204,6 +204,10 @@
 <div class="sf" data-sf="player" data-src="/data/data-compression/lz77.json"></div>
 <p><strong>LZ78</strong> (1978) instead builds an explicit dictionary of phrases as it goes, each new phrase being an old phrase plus one character. Terry Welch&rsquo;s 1984 variant, <strong>LZW</strong>, was used in Unix <code>compress</code> and in GIF images.</p>
 <p>The theoretical punchline is that these schemes are <strong>universal</strong>: for any stationary ergodic source, their compression rate converges to the source&rsquo;s entropy rate as the input grows, without ever being told the distribution. They learn the statistics implicitly, by remembering what they have seen.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If universal compressors adapt to any source, why can&rsquo;t they shrink everything? Because most possible files have no structure to find. There are $2^n$ files of $n$ bits but fewer than $2^n$ files shorter than that, so any lossless compressor that shrinks some files must enlarge others (the <a href="/posts/pigeonhole-principle/" target="_blank" rel="noopener noreferrer">pigeonhole principle</a>
+). Universality means &ldquo;approaches the entropy of whatever source produced the data,&rdquo; and for random bits that entropy is one bit per bit. This is also why compressing an already compressed or encrypted file gains nothing.</p>
+</blockquote>
 <p>In practice the dictionary step and the entropy-coding step are combined. <strong>DEFLATE</strong> (Phil Katz, early 1990s) runs LZ77 and then Huffman-codes the resulting tokens; it is the format inside gzip, zip and PNG. Its descendants follow the same two-stage pattern with better parts:</p>
 <ul>
 <li><strong>LZMA</strong> (7-Zip, <code>xz</code>): LZ77 with a large window plus an adaptive range coder. Slow to compress, strong ratios.</li>
@@ -215,6 +219,9 @@
 <h2 id="prediction-is-compression">Prediction Is Compression</h2>
 <p>The two halves of the story meet in a single principle. If a model assigns probability $p$ to the symbol that actually comes next, an arithmetic coder can encode that symbol in about $-\log_2 p$ bits. The total compressed size is the model&rsquo;s log-loss on the data. A better predictor is, quite literally, a better compressor, and vice versa.</p>
 <p>This is why the strongest lossless compressors are prediction engines: PPM (prediction by partial matching) and the context-mixing family such as PAQ blend many models of the next byte and feed the mixture to an arithmetic coder. It is also why language models can be evaluated in bits per character, and why a language model paired with arithmetic coding is itself a compressor.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> This principle has been tested at full scale. Delétang and colleagues (2023) used large language models as the predictor inside an arithmetic coder and found that a 70-billion-parameter text model compressed ImageNet image patches to about 43% of their size and LibriSpeech audio to about 16%, beating PNG and FLAC, formats built specifically for images and audio. (Counting the model&rsquo;s own size, which is enormous, the comparison reverses.) Good prediction and good compression are the same skill measured in different units, which is why a language model&rsquo;s training loss can be read directly as bits per token.</p>
+</blockquote>
 <hr>
 <h2 id="lossy-compression-a-preview">Lossy Compression: A Preview</h2>
 <p>Lossless coding cannot beat the entropy. Lossy coding gets around that by changing the data first: it throws away detail that matters little, then losslessly codes what remains. The typical pipeline has three stages:</p>

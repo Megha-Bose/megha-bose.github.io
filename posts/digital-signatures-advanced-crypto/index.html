@@ -162,7 +162,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -212,6 +212,9 @@ $$\text{Sign}_{sk}(m) = H(m)^d \bmod N, \quad \text{Vrfy}_{pk}(m, \sigma) = [\si
 <p><strong>Signatures need only one-way functions.</strong> Public key encryption seems to need algebraic structure such as factoring or discrete logs, but signatures do not: Rompel (1990) showed that EUF-CMA-secure signatures exist if and only if one-way functions exist. Lamport&rsquo;s one-time signatures, built from nothing but a hash function, are the starting point, and the NIST post-quantum standard SLH-DSA (SPHINCS+) is a modern descendant.</p>
 <p><strong>Deterministic signing is fine.</strong> Randomness is not required for security: RSA-FDH and Ed25519 are deterministic. Ed25519 derives its per-signature nonce by hashing the secret key with the message, precisely to avoid the failure below.</p>
 <p><strong>Nonce reuse is fatal.</strong> In Schnorr-style schemes and ECDSA, each signature uses a secret nonce $r$. Reusing one across two messages lets anyone solve for the secret key from the two signatures - the Schnorr section below shows the algebra.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The most famous nonce failure is Sony&rsquo;s. The PlayStation 3 signed its software with ECDSA but used the same &ldquo;random&rdquo; value $k$ for every signature. In 2010 the fail0verflow group took two signatures, subtracted the signing equations so that $k$ cancelled, and solved for Sony&rsquo;s private key, which let anyone sign code the console would trust as Sony&rsquo;s own. The math of ECDSA was never broken; a constant where a fresh random number belonged was enough. Modern schemes such as Ed25519 derive the nonce deterministically from the key and message, so it cannot be repeated by accident.</p>
+</blockquote>
 <p><strong>No perfect security.</strong> Because $pk$ and the verification algorithm are public, an unbounded adversary can always find a valid $sk$ by exhaustive search over key pairs. Signatures are computationally secure only.</p>
 <hr>
 <h2 id="oblivious-transfer">Oblivious Transfer</h2>
@@ -229,6 +232,10 @@ $$\text{Sign}_{sk}(m) = H(m)^d \bmod N, \quad \text{Vrfy}_{pk}(m, \sigma) = [\si
 $$f(x) = s + a_1 x + a_2 x^2 + \cdots + a_{t-1} x^{t-1}, \quad a_i \leftarrow \mathbb{F}_q$$
 Give party $i$ the share $f(i)$. Any $t$ parties can reconstruct $f$ by polynomial interpolation (Lagrange interpolation on $t$ points of a degree-$t-1$ polynomial). Any $t-1$ parties see a polynomial with $t-1$ constraints and one free coefficient - consistent with any value of $f(0)$.</p>
 <p><strong>Perfect secrecy of secret sharing.</strong> Shamir&rsquo;s scheme is information-theoretically secure: the shares of any $t-1$ parties are identically distributed regardless of $s$. No computational assumption is needed.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Shamir&rsquo;s scheme rests on the same fact as <a href="/posts/polynomial-identity-testing/" target="_blank" rel="noopener noreferrer">Reed-Solomon codes and polynomial identity testing</a>
+: a polynomial of degree at most $t - 1$ is pinned down by any $t$ of its values, and $t - 1$ values say nothing about it. Secret sharing uses this to hide (fewer than $t$ shares leave every secret equally likely); error-correcting codes use it to recover (any $t$ surviving symbols rebuild the message). One theorem about polynomials, used once for secrecy and once for reliability.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/digital-signatures-advanced-crypto/shamir.json"></div>
 <p><strong>General access structures.</strong> A $(t,n)$-threshold is a special case. A <strong>general access structure</strong> defines a collection $\mathcal{A}$ of &ldquo;authorized sets&rdquo; (subsets of parties that can reconstruct) and &ldquo;forbidden sets&rdquo; (subsets that must learn nothing). A secret sharing scheme for $\mathcal{A}$ ensures: any authorized set can reconstruct $s$; any forbidden set learns nothing. Every monotone access structure has some scheme, but generic constructions can need exponentially long shares. Monotone span programs characterize exactly which access structures have efficient <em>linear</em> schemes, the kind Shamir&rsquo;s is.</p>
 <hr>
