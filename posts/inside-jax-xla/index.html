@@ -166,7 +166,7 @@ That is what JAX offers. And it is not magic. It is a specific set of design cho
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          14 min read
         </div>
       </div>
     </header>
@@ -225,6 +225,9 @@ out <span style="color:#f92672">=</span> softmax_jit(x)
         <span style="color:#66d9ef">return</span> dropout(x)
     <span style="color:#66d9ef">return</span> x
 </code></pre></div><p>Recompilation happens when input shapes or dtypes change, or when a static argument takes a new value. Avoid dynamic shapes in hot loops. This is a real operational concern for serving systems that process variable-length inputs.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> This explains a pattern that puzzles new JAX users: code that is fast in a benchmark becomes slow in production. If every batch has a different sequence length, every new shape triggers a fresh trace and XLA compile, which can take seconds, so the program spends its time compiling instead of computing. The standard fix is <strong>bucketing</strong>: pad inputs up to a small set of fixed sizes (say 128, 256, 512, 1024) so that only a handful of compiled versions ever exist. A little wasted computation on padding is far cheaper than a recompile.</p>
+</blockquote>
 <h2 id="xla-the-compiler-that-makes-it-real">XLA: The Compiler That Makes It Real</h2>
 <p>XLA is not just a wrapper around cuBLAS. It is a full optimizing compiler for linear algebra with its own IR, its own optimization passes, and its own code generation backends (NVIDIA and AMD GPUs, CPU, TPU).</p>
 <p>XLA&rsquo;s most important optimization for ML workloads is <strong>operator fusion</strong>: merging multiple elementwise operations into a single GPU kernel. Without fusion, each elementwise operation (<code>relu</code>, <code>add</code>, <code>multiply</code>) launches a separate kernel. Each kernel reads its inputs from HBM (High Bandwidth Memory), does minimal work, and writes outputs back to HBM. The compute-to-memory-bandwidth ratio is terrible.</p>
@@ -304,6 +307,9 @@ jax<span style="color:#f92672">.</span>tree_util<span style="color:#f92672">.</s
 key, subkey <span style="color:#f92672">=</span> jax<span style="color:#f92672">.</span>random<span style="color:#f92672">.</span>split(key)
 x <span style="color:#f92672">=</span> jax<span style="color:#f92672">.</span>random<span style="color:#f92672">.</span>normal(subkey, shape<span style="color:#f92672">=</span>(<span style="color:#ae81ff">100</span>,))
 </code></pre></div><p>Splitting a key produces two keys that are independent and fully deterministic given the parent. JAX code is exactly reproducible: run the same key on the same hardware and you get the same random numbers, regardless of parallelism. This is operationally important for debugging distributed training.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why insist on explicit keys when a global random state is so convenient? Because global state breaks the transformations. Under <code>vmap</code> or across devices, there is no single order in which &ldquo;the next random number&rdquo; is drawn, so results would depend on how the computation was scheduled. With explicit keys, randomness becomes a pure function of the key, exactly like everything else JAX transforms. The inconvenience is the same functional purity that makes <code>jit</code>, <code>grad</code>, and <code>vmap</code> safe to compose.</p>
+</blockquote>
 <h2 id="jax-vs-pytorch-20-tracing-vs-graph-capture">JAX vs PyTorch 2.0: Tracing vs Graph Capture</h2>
 <p>PyTorch 2.0 introduced <code>torch.compile</code>, which uses a different approach to similar ends. Rather than requiring the whole function to be traceable (JAX&rsquo;s method), its frontend, Dynamo, hooks into CPython&rsquo;s frame evaluation, symbolically analyzes the Python bytecode as it is about to run, and extracts the PyTorch operations into FX graphs. Inductor then compiles those graphs (to Triton kernels on GPU and C++ on CPU).</p>
 <p>The difference matters in practice:</p>

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          15 min read
+          16 min read
         </div>
       </div>
     </header>
@@ -200,6 +200,9 @@ merge:
   <span style="color:#66d9ef">ret</span> <span style="color:#66d9ef">i32</span> %result
 }
 </code></pre></div><p>SSA makes analyses trivially easy. To find all uses of a value: look for uses of that SSA name - there is exactly one definition to trace. To check if a value is constant: look at its definition. This is why virtually every modern optimizer (GCC, LLVM, V8&rsquo;s TurboFan, Java&rsquo;s HotSpot C2) uses SSA internally.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Every value is defined exactly once&rdquo; raises an obvious question: what about <code>x = 1</code> in one branch of an <code>if</code> and <code>x = 2</code> in the other? SSA handles this with a <strong>φ (phi) function</strong> at the point where the branches merge: <code>x3 = φ(x1, x2)</code> means &ldquo;<code>x1</code> if we came from the first branch, <code>x2</code> if from the second.&rdquo; Phi functions are not real instructions; they are bookkeeping that disappears when the code is lowered to machine registers. They are what let SSA represent any program while keeping the one-definition rule that makes analyses simple.</p>
+</blockquote>
 <p>You can inspect LLVM IR directly:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">clang -O2 -emit-llvm -S -o foo.ll foo.c   <span style="color:#75715e"># emit IR as text</span>
 opt --print-passes                          <span style="color:#75715e"># list all optimization passes</span>
@@ -244,6 +247,9 @@ opt -S -O2 foo.ll -o optimized.ll          <span style="color:#75715e"># run pas
         out[i] <span style="color:#f92672">=</span> in[i] <span style="color:#f92672">*</span> factor;
 }
 </code></pre></div><p>Now the compiler can vectorize. On a large array, this is a 4-16x throughput improvement. The <code>restrict</code> keyword is one of the highest-leverage annotations in performance-critical C.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> <code>restrict</code> is a promise, and the compiler believes you completely. If you call a <code>restrict</code> function with overlapping buffers, nothing checks it: the vectorized loop reads input that it has already overwritten, and you get silently wrong results, not a crash. Like other undefined behavior, it may &ldquo;work&rdquo; at <code>-O0</code> and break at <code>-O2</code>, or break only with a particular array size. Use it where you control every call site, and document the precondition loudly.</p>
+</blockquote>
 <p>C++ lacks <code>restrict</code> in the standard, but GCC and Clang support <code>__restrict__</code> as an extension.</p>
 <h2 id="optimization-levels--o2-vs--o3">Optimization Levels: -O2 vs -O3</h2>
 <p><code>-O0</code>: no optimization. Every statement compiles independently. Variables are always read from and written to the stack. This makes debugging exact - the debugger can see every variable at every line - at the cost of 5-10x runtime performance.</p>

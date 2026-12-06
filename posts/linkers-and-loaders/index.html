@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -242,6 +242,9 @@ gcc foo.o -lfoo -o program
 <li>Control transfers directly to <code>printf</code>. No dynamic linker involvement.</li>
 </ol>
 <p>This is <strong>lazy binding</strong>: symbol resolution is deferred until first use. Programs with hundreds of dynamic symbols that never actually call most of them avoid paying the resolution cost. You can disable lazy binding with <code>LD_BIND_NOW=1</code> or by linking with <code>-z now</code>, which forces all symbols to resolve at startup. Security-sensitive applications prefer this because it allows the GOT to be made read-only after startup (<strong>RELRO</strong> - Relocation Read-Only), closing a class of GOT overwrite attacks used to hijack control flow.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> There is a security cost to lazy binding. To patch in addresses on first use, the GOT must stay writable for the life of the process, which makes it a favorite target: an attacker with a memory-write bug can overwrite the GOT entry for, say, <code>free</code> with the address of <code>system</code>, and the next call to <code>free</code> runs a shell command. Hardened builds link with <strong>full RELRO</strong> (<code>-Wl,-z,relro,-z,now</code>): all symbols are resolved at startup and the GOT is then made read-only. You pay a little startup time to remove a whole class of exploit.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/linkers-and-loaders/plt.json"></div>
 <h2 id="position-independent-code">Position-Independent Code</h2>
 <p>Shared libraries must be loadable at any address, because different processes may load the same library at different virtual addresses. <strong>Position-Independent Code (PIC)</strong> achieves this by accessing all global data and external symbols through the GOT rather than with hardcoded addresses.</p>
@@ -298,6 +301,9 @@ ldconfig -p | grep libfoo  <span style="color:#75715e"># check if libfoo is in t
 </code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash">gcc -shared -fPIC -o wrap_malloc.so wrap_malloc.c -ldl
 LD_PRELOAD<span style="color:#f92672">=</span>./wrap_malloc.so ./my_program
 </code></pre></div><p>Memory profilers, call tracers, and security wrappers all use this technique. <code>RTLD_NEXT</code> is the key: it retrieves the next symbol with that name in the load order, bypassing the preloaded override to call the real function.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If <code>LD_PRELOAD</code> reminds you of mocking in unit tests, the comparison is exact. A test that replaces <code>requests.get</code> with a fake is interposing on a symbol at the language level; <code>LD_PRELOAD</code> interposes on a symbol at the linker level, for any program, without its source code. Both rely on the same fact: a call goes to whatever the name resolves to at the time of the call, not to one fixed piece of code. Indirection through names is what makes both testing and instrumentation possible.</p>
+</blockquote>
 <h2 id="python-ctypes-and-dynamic-loading-at-runtime">Python ctypes and Dynamic Loading at Runtime</h2>
 <p>Python&rsquo;s <code>ctypes</code> module demonstrates that dynamic loading is not just a linker-time concept - it can happen at any point during program execution.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> ctypes

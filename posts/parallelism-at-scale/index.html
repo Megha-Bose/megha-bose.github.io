@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -204,6 +204,10 @@
 <p>After the map phase, intermediate data exists on each mapper&rsquo;s local disk. The reduce phase needs all pairs with the same key on the same machine. This requires network transfer of potentially all intermediate data. If your mappers produce 1 TB of intermediate data and you have 1,000 reducers, each reducer pulls 1 GB over the network on average.</p>
 <p>The fundamental problem: <strong>network is the bottleneck</strong>. A typical cluster has 10 - 25 Gbps per node, but the aggregate shuffle traffic across all nodes can saturate the network fabric. A cross-datacenter shuffle is worse by orders of magnitude - which is why distributed compute jobs should almost never span availability zones, let alone regions.</p>
 <p><strong>Data skew</strong> makes the shuffle catastrophic. If 30% of your records have <code>key = &quot;USA&quot;</code> and each unique key goes to one reducer, then with 1,000 reducers the USA reducer gets 300x more data than average. The entire job waits for that one reducer. This is called the straggler problem. Solutions include salting (append a random suffix to hot keys and split the reduce), pre-aggregation in the map phase (reduce locally before shuffling), and manual repartitioning.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If skewed keys sound familiar, this is the <a href="/posts/the-hot-partition-problem/" target="_blank" rel="noopener noreferrer">hot partition problem</a>
+ from databases appearing in batch processing, caused by the same power law in real data. The fixes are even the same. Salting a hot key (appending a random suffix so &ldquo;US&rdquo; becomes &ldquo;US_0&rdquo; through &ldquo;US_9&rdquo;, aggregating each, then combining) is exactly key salting in DynamoDB. Broadcasting a small table to every worker instead of shuffling the big one is the batch-processing version of caching a hot read key everywhere.</p>
+</blockquote>
 <p>In Spark specifically, the shuffle partition count (<code>spark.sql.shuffle.partitions</code>, defaulting to 200) is one of the most important tuning parameters. Too few partitions: each is large and the shuffle is slow. Too many partitions: overhead from task scheduling and small file problems. The right value depends on your data volume and cluster size, and getting it wrong by a factor of 10 in either direction can make a job run 5x slower.</p>
 <h2 id="data-parallelism-vs-task-parallelism">Data Parallelism vs. Task Parallelism</h2>
 <p><strong>Data parallelism</strong> applies the same operation to different chunks of data simultaneously. Word count is data parallelism: the map function is identical on every machine; only the data differs. This is also how distributed ML training works: each GPU processes a different batch, all running the same forward-backward pass. Workers rarely need to coordinate.</p>
@@ -212,6 +216,9 @@
 <p><strong>Embarrassingly parallel</strong> workloads - where workers never need to coordinate - scale linearly. Each additional machine adds proportional capacity. Rendering frames in a movie is embarrassingly parallel. Amdahl&rsquo;s Law captures the fundamental limit: if a fraction $p$ of the computation is parallelizable, the maximum speedup across $n$ workers is:</p>
 <p>$$S(n) \leq \frac{1}{(1 - p) + \frac{p}{n}}$$</p>
 <p>If 10% of the computation is sequential, the maximum possible speedup is 10x, regardless of how many machines you add. The sequential fraction is the ceiling. Most real distributed systems have a sequential fraction somewhere between 5% and 20%, which puts their practical scaling ceiling between 5x and 20x - sobering when you&rsquo;re provisioning 100-node clusters.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Amdahl&rsquo;s law sounds discouraging, but it assumes the problem size stays fixed. In practice, people with more machines usually tackle bigger problems: more data, larger models, finer simulations. In that setting the parallel part grows while the serial part stays roughly the same, so the achievable speedup keeps growing with the number of workers (<strong>Gustafson&rsquo;s law</strong>). Real systems add a third effect that neither law includes: coordination cost that grows with the number of workers, which is why adding machines past some point can make a job slower.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/parallelism-at-scale/amdahl.json"></div>
 <h2 id="cloud-managed-distributed-computing">Cloud-Managed Distributed Computing</h2>
 <p>Running your own Hadoop or Spark cluster is operational work that most teams don&rsquo;t need to do. The cloud providers offer managed equivalents that remove the cluster management burden while retaining the programming model.</p>
@@ -255,6 +262,9 @@ results <span style="color:#f92672">=</span> ray<span style="color:#f92672">.</s
 <p><strong>False sharing</strong> in shared-memory parallelism: two cores write to different variables that share a cache line (typically 64 bytes). Each write invalidates the other&rsquo;s cache line. The cores thrash even though they&rsquo;re logically independent. Padding data structures to cache line boundaries eliminates false sharing, at the cost of memory.</p>
 <p><strong>Coordination-heavy workloads</strong> - where workers frequently need results from each other before proceeding - are poor fits for distributed computing. Iterative graph algorithms where every node&rsquo;s next value depends on all its neighbors' current values require a global synchronization step per iteration. This is the AllReduce pattern, and it works, but the synchronization cost scales with cluster size.</p>
 <p><strong>Stragglers</strong> are unavoidable at scale. In a cluster of 1,000 machines, at any given time, some machines are slower than average due to network contention, garbage collection, noisy neighbors in cloud environments, or hardware wear. A job that waits for all workers to complete before moving to the next stage is limited by its slowest worker. At 1,000 machines, the slowest machine is very slow. Speculative execution (re-running slow tasks on other machines and using whichever completes first) is one mitigation; designing jobs to tolerate stragglers is another.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The MapReduce paper&rsquo;s answer to stragglers is worth noticing because it reappears everywhere. Near the end of a job, the framework launches <strong>backup copies</strong> of the still-running tasks on other machines and takes whichever finishes first. Google reported this cut job times by tens of percent. It is the same idea as hedged requests in online serving, where a slow request is re-sent to a second server. When you cannot predict which worker will be slow, paying for a little duplicate work removes the tail.</p>
+</blockquote>
 <p><strong>Data locality</strong> matters more at scale. Moving computation to the data is faster than moving data to the computation. A Spark job that reads 10 TB from S3 into a cluster that&rsquo;s geographically distant from the S3 bucket pays cross-region data transfer costs (both in dollars and in latency) that can dominate the compute cost. Running EMR in the same region as the S3 bucket is the baseline; running it in the same AZ is better.</p>
 <h2 id="future-serverless-and-ray">Future: Serverless and Ray</h2>
 <p>The trajectory for distributed compute is toward less visibility into infrastructure. BigQuery and Athena have already made cluster management invisible for SQL workloads. The same trajectory is underway for Spark: EMR Serverless and Glue remove cluster management for most ETL teams.</p>

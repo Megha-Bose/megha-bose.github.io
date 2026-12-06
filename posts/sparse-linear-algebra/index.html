@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          14 min read
         </div>
       </div>
     </header>
@@ -241,6 +241,10 @@ data    <span style="color:#f92672">=</span> [<span style="color:#ae81ff">1</spa
 <p><strong>Conjugate Gradient (CG)</strong> solves $Ax = b$ for symmetric positive definite $A$. Each iteration costs one SpMV plus $O(n)$ vector operations. It converges in at most $n$ iterations in exact arithmetic, but for well-conditioned problems it reaches machine precision in $O(\sqrt{\kappa})$ iterations, where $\kappa$ is the condition number.</p>
 <p><strong>GMRES</strong> (Generalized Minimal Residual) handles non-symmetric and indefinite systems. It builds a Krylov subspace orthogonally (Arnoldi process) and minimizes the residual over it. Storage grows as $O(k \cdot n)$ for $k$ iterations, which is why restart variants (GMRES(k)) are used in practice.</p>
 <p>Both methods need more iterations as the condition number grows - for CG, roughly in proportion to its square root. For poorly conditioned matrices, the iteration count explodes, which is why preconditioning is usually non-optional.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> That square root is the same one that shows up in optimization. Plain <a href="/posts/gradient-descent/" target="_blank" rel="noopener noreferrer">gradient descent</a>
+ on a quadratic needs roughly $\kappa$ iterations, where $\kappa$ is the condition number; CG needs roughly $\sqrt{\kappa}$; and momentum methods such as Nesterov&rsquo;s accelerated gradient also achieve roughly $\sqrt{\kappa}$ on the same problems. This is no coincidence: CG can be seen as gradient descent with an optimally chosen momentum term at every step. Solving $Ax = b$ and minimizing $\frac{1}{2}x^\top A x - b^\top x$ are the same problem, so the two fields keep finding each other&rsquo;s tricks.</p>
+</blockquote>
 <h2 id="preconditioning-reshaping-the-problem">Preconditioning: Reshaping the Problem</h2>
 <p>A preconditioner $M \approx A$ transforms $Ax = b$ into $M^{-1}Ax = M^{-1}b$. If $M^{-1}A$ has a smaller condition number, the iterative solver converges much faster. The trade-off: computing $M^{-1}v$ (applying the preconditioner) must be cheap.</p>
 <ul>
@@ -260,6 +264,12 @@ data    <span style="color:#f92672">=</span> [<span style="color:#ae81ff">1</spa
 <p>Matrix factorization for collaborative filtering (ALS, implicit feedback) repeatedly multiplies this sparse matrix by dense factor matrices. The sparsity pattern here is more benign than graph sparsity - the user dimension has reasonably balanced row lengths - which is why GPU-accelerated ALS can reach good hardware utilization.</p>
 <h3 id="pagerank">PageRank</h3>
 <p>PageRank solves the linear system $(I - \alpha A D^{-1}) x = (1-\alpha) \mathbf{1}$ iteratively, where $A$ is the web graph adjacency matrix (billions of nonzeros) and $D$ is the degree diagonal matrix. Each iteration is one sparse matrix-vector product. The original Google implementation in 1998 ran this on a single machine; modern implementations run across thousands of machines, partitioning the matrix by rows.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> PageRank is a meeting point for several ideas on this site. The PageRank vector is the stationary distribution of a <a href="/posts/markov-chains/" target="_blank" rel="noopener noreferrer">Markov chain</a>
+ (a random surfer clicking links); it is also the leading <a href="/posts/eigenvalues-eigenvectors/" target="_blank" rel="noopener noreferrer">eigenvector</a>
+ of the link matrix; and it is usually computed by <a href="/posts/pagerank-power-iteration/" target="_blank" rel="noopener noreferrer">power iteration</a>
+, which is nothing more than repeated SpMV. One sparse matrix-vector multiply per iteration, a few dozen iterations, and a web-scale graph is ranked.</p>
+</blockquote>
 <h3 id="finite-element-methods">Finite Element Methods</h3>
 <p>FEM discretizes PDEs over a 3D mesh. Each element contributes a local stiffness matrix to the global stiffness matrix. The resulting global matrix is symmetric, positive definite, and has a sparsity pattern determined entirely by the mesh topology - each node is connected only to its geometric neighbors. Bandwidth (the maximum distance from the diagonal to any nonzero) depends on how nodes are numbered.</p>
 <p>This is the application that drove the development of sparse direct solvers (CHOLMOD, MUMPS) and algebraic multigrid. The matrix structure is benign (symmetric, PD, banded) and the sparsity pattern is predictable, which allows more aggressive optimizations than graph SpMV.</p>

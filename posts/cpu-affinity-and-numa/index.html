@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -200,6 +200,9 @@
 <li>Remote DRAM (cross-socket): ~130ns</li>
 </ul>
 <p>The 2x latency penalty for remote memory is a floor. Under bandwidth pressure - many threads accessing remote memory simultaneously - the interconnect becomes a bottleneck and effective latency climbs further.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If NUMA feels like a distributed systems problem in miniature, that is exactly what it is. Two sockets connected by an interconnect behave like two machines on a fast network: local data is cheap, remote data costs a hop, and the winning strategy is to run the computation where the data already lives. MapReduce and Spark schedule tasks on the machines holding the input blocks for the same reason that NUMA-aware databases pin each worker next to its memory. &ldquo;Move compute to data&rdquo; holds whether the distance is 30 centimeters or 3,000 kilometers.</p>
+</blockquote>
 <p>Modern AMD EPYC processors complicate this further. EPYC uses a <strong>chiplet design</strong>: multiple CPU dies (CCDs) connected by Infinity Fabric within a single package. A 64-core EPYC has 8 chiplets of 8 cores each, with fabric latency between chiplets within the same socket that is measurably higher than L3 access within a chiplet. So even one socket has internal latency variation. By default the OS sees one NUMA node per socket and the variation is hidden; the BIOS &ldquo;NUMA nodes per socket&rdquo; setting (NPS1, NPS2, NPS4) splits each socket into several nodes so the OS can place memory more precisely. Intel&rsquo;s equivalent is <strong>Sub-NUMA Clustering (SNC)</strong>.</p>
 <h2 id="reading-your-topology">Reading Your Topology</h2>
 <p>Before tuning anything, understand the system:</p>
@@ -280,6 +283,9 @@ os<span style="color:#f92672">.</span>sched_setaffinity(<span style="color:#ae81
 <h2 id="hyperthreading-the-shared-core-problem">Hyperthreading: The Shared Core Problem</h2>
 <p>Intel&rsquo;s Hyperthreading (AMD: SMT) exposes two logical CPUs per physical core. The two logical cores share execution units, L1 and L2 caches, TLBs, and the memory controller interface - only the register files and some pipeline buffers are separate.</p>
 <p>For threads that frequently stall waiting for memory, hyperthreading is a win: when one thread stalls on a cache miss, the other can use the idle execution units. Throughput improves, at the cost of some cache sharing.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A machine that reports &ldquo;16 CPUs&rdquo; with hyperthreading has 8 physical cores, and the second logical CPU on each core is not a second core. Both share the core&rsquo;s execution units and caches; the second thread only gets work done when the first is stalled. Typical throughput gains from enabling it are somewhere around 0% to 30%, and for some workloads it is negative. This matters when sizing thread pools and reading cloud specs: on most cloud instance types, one vCPU is one hyperthread, so a &ldquo;4 vCPU&rdquo; VM is two physical cores.</p>
+</blockquote>
 <p>For <strong>compute-bound or memory-bandwidth-bound workloads</strong>, hyperthreading often hurts. Both threads compete for the same execution ports and the same cache. A tuned matrix multiply already keeps the execution units busy and sizes its blocks to the L1 and L2; a second thread on the same core adds almost nothing and can evict the first&rsquo;s blocks. Two hyperthreads typically deliver somewhere between a few percent less and about 30% more than one thread alone - nowhere near the 2x of two physical cores.</p>
 <p>Identifying hyperthread siblings:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-bash" data-lang="bash"><span style="color:#75715e"># Show which logical CPUs share a physical core</span>

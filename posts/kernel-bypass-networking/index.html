@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -198,6 +198,9 @@
 <h2 id="dpdk-polling-mode-user-space-networking">DPDK: Polling-Mode User-Space Networking</h2>
 <p>DPDK&rsquo;s approach: eliminate the kernel from the packet path entirely.</p>
 <p><strong>Poll-mode drivers (PMDs)</strong>: instead of the NIC interrupting the CPU, a DPDK application dedicates one or more CPU cores to spinning in a tight polling loop, calling <code>rte_eth_rx_burst()</code> to drain packets from the NIC&rsquo;s hardware receive queues. Latency is bounded by the polling interval - typically under 1 microsecond, often under 100 nanoseconds.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Spinning a core at 100% to check for packets sounds wasteful, until you compare arrival rates. At 10 million packets per second, a packet arrives every 100 nanoseconds, while handling one interrupt costs on the order of a microsecond. Interrupts are efficient when events are rare; polling is efficient when they are constant. Linux itself uses both: its NAPI mechanism takes an interrupt for the first packet, then switches to polling while traffic keeps arriving, and goes back to interrupts when the queue drains.</p>
+</blockquote>
 <p><strong>Hugepage memory</strong>: DPDK allocates packet buffers (<code>rte_mbuf</code>) in hugepages (2MB or 1GB pages). Hugepages reduce TLB pressure (fewer TLB entries needed to cover the same address range) and allow the NIC to DMA directly into them without physically contiguous mapping constraints.</p>
 <p><strong>Zero-copy</strong>: the NIC writes received packets directly into DPDK&rsquo;s preallocated hugepage buffers via DMA. The application reads packets directly from those buffers. No copies between kernel and user space - the kernel is never involved.</p>
 <p><strong>Dedicated CPU isolation</strong>: DPDK pins its polling cores using <code>isolcpus</code> and <code>rte_eal_remote_launch</code>, preventing the OS from scheduling other tasks there. The core spins continuously with no interruptions.</p>
@@ -239,6 +242,10 @@
 <p><strong>The cost of DPDK</strong>: you own the entire network stack. DPDK gives you raw packets; if you want TCP, you implement TCP (or use a user-space TCP stack like MTCP or VPP&rsquo;s built-in stack). The polling core is 100% utilized regardless of traffic - idle 100Gbps DPDK burns a core doing nothing. Operational complexity is significant: hugepage configuration, driver binding (<code>dpdk-devbind</code>), NUMA-aware memory placement. Most applications should not use DPDK.</p>
 <h2 id="rdma-moving-data-without-cpu-involvement">RDMA: Moving Data Without CPU Involvement</h2>
 <p>RDMA takes a more radical approach: eliminate the CPU from the <em>data transfer path</em> entirely, on both ends.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If the remote CPU is not involved in an RDMA write, how does the remote application know the data has arrived? It does not, automatically. A one-sided RDMA write changes memory silently, so applications add a signal: the writer sets a flag word last, which the receiver polls, or it uses a two-sided send/receive operation that does generate a completion on the remote side. Ordering then matters too, because the flag must not become visible before the data it announces, which is the <a href="/posts/memory-models-and-atomics/" target="_blank" rel="noopener noreferrer">memory model</a>
+ problem again, this time across a network.</p>
+</blockquote>
 <p>The NIC (called an HCA, Host Channel Adapter, in RDMA terminology) handles all protocol processing autonomously. To perform an RDMA write, the application posts a work request to a queue pair; the HCA reads the source buffer via local DMA, constructs the network packet, and transmits it. On the remote end, the receiving HCA receives the packet, validates it, and writes the payload directly into the destination memory region via DMA - without ever interrupting the remote CPU. The remote CPU has no idea a write happened until it polls its completion queue.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-c" data-lang="c"><span style="color:#75715e">// Register memory with the RDMA HCA
 </span><span style="color:#75715e">// The memory must be pinned (cannot be paged out)
