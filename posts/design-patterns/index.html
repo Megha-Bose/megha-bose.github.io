@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -384,6 +384,10 @@ bus<span style="color:#f92672">.</span>emit(<span style="color:#e6db74">&#34;use
 <span style="color:#75715e"># Create audit log for 42</span>
 </code></pre></div><p>The emitter (<code>emit</code>) does not know who is listening. Listeners can be added and removed independently. New behavior (e.g., sending a Slack notification on signup) is added by subscribing, not by modifying the signup code. This is the <strong>open/closed principle</strong>: open for extension, closed for modification.</p>
 <p>Observer powers virtually every event-driven system: UI frameworks (button clicks), message brokers (Kafka, RabbitMQ), WebSockets, Node.js&rsquo;s EventEmitter, and game engine event systems.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Observer has a classic memory leak known as the <strong>lapsed listener problem</strong>. The subject holds references to its listeners, so a listener that registers and never unsubscribes can never be garbage collected, even after the rest of the program has stopped using it. Long-running UIs leak whole screens this way. The fixes are explicit unsubscribe in a cleanup path, or weak references (Python&rsquo;s <code>weakref.WeakSet</code>) so the subscription does not by itself keep the listener alive. And when the subject and observers live on different machines, Observer turns into pub/sub through a <a href="/posts/message-queues-event-driven/" target="_blank" rel="noopener noreferrer">message queue</a>
+.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/design-patterns/observer.json"></div>
 <p><strong>Strategy</strong> encapsulates an algorithm behind an interface so it can be swapped at runtime:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">from</span> typing <span style="color:#f92672">import</span> Protocol
@@ -450,6 +454,10 @@ sorter<span style="color:#f92672">.</span>set_strategy(type(<span style="color:#
         <span style="color:#66d9ef">if</span> self<span style="color:#f92672">.</span>_history:
             self<span style="color:#f92672">.</span>_history<span style="color:#f92672">.</span>pop()<span style="color:#f92672">.</span>undo()
 </code></pre></div><p>Command is the pattern behind undo/redo systems, task queues, and transaction logs. When you record what happened rather than just doing it, you get auditability and reversibility for free.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Look closely at Command plus a list of executed commands, and you have rebuilt something from databases. A log of commands that can be replayed is a <a href="/posts/write-ahead-log/" target="_blank" rel="noopener noreferrer">write-ahead log</a>
+; storing every change as an event and deriving state by replaying them is event sourcing; and an undo stack is that same log read backwards with each command&rsquo;s inverse. Making actions into data is what allows them to be stored, sent, retried, and reversed.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/design-patterns/command.json"></div>
 <h2 id="the-criticism-patterns-as-workarounds">The Criticism: Patterns as Workarounds</h2>
 <p>Here is the argument that the GoF book does not make, but that is increasingly hard to dismiss.</p>

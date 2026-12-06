@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          29 min read
+          30 min read
         </div>
       </div>
     </header>
@@ -190,6 +190,9 @@
 </span><span style="color:#75715e"></span><span style="color:#66d9ef">uint64_t</span> fileSize <span style="color:#f92672">=</span> <span style="color:#ae81ff">0</span>;     <span style="color:#75715e">// exactly 64 bits, unsigned
 </span><span style="color:#75715e"></span><span style="color:#66d9ef">int8_t</span>   byteVal  <span style="color:#f92672">=</span> <span style="color:#ae81ff">127</span>;   <span style="color:#75715e">// exactly 8 bits, range -128..127
 </span></code></pre></div><p>The modifiers <code>signed</code> and <code>unsigned</code> control whether the highest bit is a sign bit or a value bit. A signed 8-bit integer covers -128 to 127; an unsigned 8-bit integer covers 0 to 255. Both use the same 8 bits - the interpretation differs. <code>long</code> and <code>short</code> are size hints to the compiler: <code>short</code> is at least 16 bits, <code>long</code> is at least 32 bits, <code>long long</code> is at least 64 bits. The keyword <code>unsigned</code> alone, without a type, means <code>unsigned int</code>.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Unsigned arithmetic wraps around instead of going negative, and that produces some of the most common C++ bugs. <code>v.size() - 1</code> on an empty vector is not $-1$; <code>size()</code> is unsigned, so the result is about $1.8 \times 10^{19}$, and a loop <code>for (size_t i = 0; i &lt;= v.size() - 1; i++)</code> runs off the end. <code>for (unsigned i = n; i &gt;= 0; i--)</code> never ends, since an unsigned value is always $\geq 0$. And mixing types gives <code>-1 &lt; 0u</code> as <strong>false</strong>, because the $-1$ is converted to unsigned before the comparison. Compilers warn about most of these with <code>-Wall -Wextra</code>; turn the warnings on.</p>
+</blockquote>
 <p><strong>Floating-point types</strong> trade range and precision. <code>float</code> is a 32-bit IEEE 754 single-precision value - about 7 decimal digits of precision. <code>double</code> is a 64-bit double-precision value - about 15-16 decimal digits. For almost all general-purpose work, use <code>double</code>. Use <code>float</code> only when you have a performance or memory reason: GPUs, SIMD code, or large arrays where memory bandwidth matters.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-cpp" data-lang="cpp"><span style="color:#66d9ef">double</span> pi    <span style="color:#f92672">=</span> <span style="color:#ae81ff">3.14159265358979</span>;  <span style="color:#75715e">// 15 significant digits
 </span><span style="color:#75715e"></span><span style="color:#66d9ef">float</span>  piF   <span style="color:#f92672">=</span> <span style="color:#ae81ff">3.14159f</span>;          <span style="color:#75715e">// 7 significant digits; the &#39;f&#39; suffix makes it float
@@ -454,6 +457,9 @@ std<span style="color:#f92672">::</span>uniform_real_distribution<span style="co
 </span><span style="color:#75715e"></span>    <span style="color:#66d9ef">return</span> x <span style="color:#f92672">*</span> x;
 }
 </code></pre></div><p><strong>Parameter passing styles</strong> are one of the most important design choices in C++.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Coming from Python, this list may look odd, because Python seems to offer only one style. Python passes a reference to the object, by value: the function can mutate the object you passed (like passing a pointer), but rebinding the parameter name inside the function does not affect the caller (unlike a C++ reference). It is sometimes called &ldquo;call by sharing.&rdquo; C++ makes you choose explicitly between copy, alias, read-only alias, and address, which is more to learn but leaves nothing implicit.</p>
+</blockquote>
 <p><em>By value</em> copies the argument. The function gets its own independent copy and any changes do not affect the caller. Use for small, cheap-to-copy types: integers, floats, small structs.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-cpp" data-lang="cpp"><span style="color:#66d9ef">void</span> <span style="color:#a6e22e">increment</span>(<span style="color:#66d9ef">int</span> x) { x<span style="color:#f92672">++</span>; }  <span style="color:#75715e">// caller&#39;s variable unchanged
 </span></code></pre></div><p><em>By reference</em> gives the function an alias to the caller&rsquo;s variable. Changes inside the function affect the original. Use when the function needs to modify the argument.</p>

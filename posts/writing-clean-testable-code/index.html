@@ -166,7 +166,7 @@ This experience is so universal that it has become the canonical argument for cl
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -331,6 +331,9 @@ mypy my_module.py
 
     <span style="color:#66d9ef">assert</span> result <span style="color:#f92672">is</span> <span style="color:#66d9ef">None</span>
 </code></pre></div><p>The real HTTP call never happens. The test is instant, requires no network, and controls both the success and failure paths. <code>patch</code> works by temporarily replacing the name <code>requests.get</code> as <code>my_module</code> sees it, which ties the test to how the module imports things. The cleaner alternative is <strong>dependency injection</strong>: pass the HTTP client (or a function that fetches) into <code>fetch_user_data</code> as a parameter, and the test can hand it a fake directly, with no patching at all.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The most common mocking bug: the patch &ldquo;does nothing&rdquo; and the test makes a real network call anyway. The rule is <strong>patch where the name is looked up, not where it is defined</strong>. If <code>report.py</code> does <code>from requests import get</code>, then <code>report.get</code> is its own reference to the function, and patching <code>requests.get</code> leaves it untouched. You must patch <code>report.get</code> instead. If <code>report.py</code> does <code>import requests</code> and calls <code>requests.get</code>, patching <code>requests.get</code> works. A mock replaces a name in a namespace, so it has to be the namespace your code actually reads from.</p>
+</blockquote>
 <h2 id="test-driven-development-when-it-is-worth-it">Test-Driven Development: When It Is Worth It</h2>
 <p>TDD (test-driven development) is a discipline where you write the failing test first, then write the minimum code to make it pass, then refactor. The cycle is: Red → Green → Refactor.</p>
 <p>The argued benefits are real: tests written first force you to think about the interface before the implementation, which often produces better-designed code. It is harder to write a test for a function that mixes IO with logic - the pain of testing pushes you toward separation.</p>

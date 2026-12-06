@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          21 min read
+          22 min read
         </div>
       </div>
     </header>
@@ -251,6 +251,9 @@ git bisect bad HEAD           <span style="color:#75715e"># current commit is br
 git bisect good v1.2.0        <span style="color:#75715e"># this release was fine</span>
 git bisect run pytest tests/test_regression.py   <span style="color:#75715e"># automated bisection</span>
 </code></pre></div><p>Git will binary-search through the commit history and identify the exact commit that introduced the regression - without you having to read each commit.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Binary search is why bisect feels like magic. Even if the bug was introduced somewhere among 1,000 commits, bisect finds it in about $\log_2 1000 \approx 10$ test runs. The catch is that every test run must give a reliable answer. With a flaky test, one wrong &ldquo;good&rdquo; or &ldquo;bad&rdquo; verdict sends the search down the wrong half, and bisect confidently points at an innocent commit. For intermittent bugs, run the check several times at each step, or script it with <code>git bisect run</code> so that each step repeats the test.</p>
+</blockquote>
 <p><strong>Time-travel debugging</strong> (<code>rr</code> on Linux, IntelliTrace in Visual Studio) records a complete execution history and lets you step backwards through code. This is valuable for bugs that are hard to reproduce - heisenbugs that disappear when you add print statements, race conditions, one-in-a-thousand crashes. You know what the final wrong state is; <code>rr</code> lets you ask &ldquo;how did we get here?&rdquo; by rewinding.</p>
 <hr>
 <h2 id="the-rubber-duck-why-narrating-works">The Rubber Duck: Why Narrating Works</h2>
@@ -311,6 +314,9 @@ items <span style="color:#f92672">=</span> [item <span style="color:#66d9ef">for
 <p>The 80/20 rule applies reliably to performance: 80% of execution time is typically spent in 20% of the code. Optimizing outside that 20% is effort that produces no measurable speedup. Programmers are consistently bad at predicting where their code spends time. The function that looked expensive because it had complex logic might run in two milliseconds; the innocent-looking loop that calls a library function might account for 90% of runtime.</p>
 <p>Measure first. Optimize only what measurement tells you to optimize. Re-measure after to confirm improvement.</p>
 <p><strong>cProfile</strong> is Python&rsquo;s built-in profiler. It instruments every function call and reports total time, per-call time, and call counts:</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A profiler can distort what it measures. cProfile hooks every function call, which adds a roughly fixed cost per call, so code made of many tiny functions looks much slower under the profiler than it really is, and the hot spot it reports may be an artifact. <strong>Sampling profilers</strong> such as <code>py-spy</code> take a different approach: they look at the call stack a few hundred times a second from outside the process. They add very little overhead and can attach to a running production process, at the cost of statistical rather than exact counts. When the two disagree, trust the sampler about where time really goes.</p>
+</blockquote>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> cProfile
 <span style="color:#f92672">import</span> pstats
 

@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -201,6 +201,10 @@
     torch<span style="color:#f92672">.</span>use_deterministic_algorithms(<span style="color:#66d9ef">True</span>)  <span style="color:#75715e"># error on ops with no deterministic version</span>
 </code></pre></div><p>(On CUDA, <code>use_deterministic_algorithms</code> also needs the environment variable <code>CUBLAS_WORKSPACE_CONFIG=:4096:8</code> set before the process starts.)</p>
 <p>This alone is insufficient. <code>cudnn.deterministic = True</code> forces cuDNN to use deterministic algorithms, which can noticeably reduce throughput. Many GPU kernels - scatter-adds, some backward passes, index operations - accumulate results with atomic additions whose order depends on thread timing, and floating-point addition is not associative, so the same inputs can give slightly different sums from run to run. Different CUDA and library versions implement some operations differently, so the same seed can produce different results on CUDA 11.8 vs CUDA 12.2, and different GPU models choose different kernels.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why would a GPU give different answers for the same inputs at all? Because many GPU kernels add up partial results using atomic operations from thousands of threads, and the order in which those threads finish differs between runs. Since <a href="/posts/floating-point-precision/" target="_blank" rel="noopener noreferrer">floating-point addition</a>
+ is not associative, a different order means slightly different sums. Deterministic modes force a fixed order, which usually means slower kernels or algorithms that do not use atomics. Bit-for-bit reproducibility on GPUs is something you have to pay for.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/software-engineering-for-ml/fpsum.json"></div>
  "Reproducible" in practice means "reproducible on the same hardware and software version," which is already useful, and requires genuine effort to achieve.
 <h2 id="experiment-tracking-the-audit-log-for-ml">Experiment Tracking: The Audit Log for ML</h2>
@@ -255,6 +259,9 @@ dvc pull                          <span style="color:#75715e"># downloads exactl
 <h2 id="feature-stores-closing-the-training-serving-skew">Feature Stores: Closing the Training-Serving Skew</h2>
 <p>Here is a subtle failure mode that causes silent accuracy degradation without any obvious error.</p>
 <p>At training time, you compute features from raw data. At serving time, the same features need to be computed for incoming requests. If the training pipeline and serving pipeline are implemented separately - which they almost always are - they will drift. Different normalization logic. Different handling of missing values. Different timestamp semantics. The model was trained on features computed one way and served on features computed another way. This is training-serving skew, and it is extremely common.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The most dangerous version of training-serving skew is <strong>leakage through time</strong>. At training time it is easy to compute a feature like &ldquo;number of purchases in the last 30 days&rdquo; from a table that already includes purchases made after the moment you are predicting for. The model then learns from information it will never have in production, looks excellent offline, and disappoints live. Feature stores address this with <strong>point-in-time joins</strong>: for each training example, look up feature values exactly as they were at that example&rsquo;s timestamp.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/software-engineering-for-ml/skew.json"></div>
 <p>Feature stores solve this by centralizing feature computation logic so that training and serving use the same code path.</p>
 <p><strong>Feast</strong> (open source) separates feature definitions (what a feature is and how to compute it) from the physical storage (where historical feature values are stored for training, and where current values are stored for serving). The same feature definition produces both the training dataset and the online serving lookup:</p>

@@ -166,7 +166,7 @@ You trace the issue. Somewhere in the dependency tree, numpy updated from 1.24.3
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          14 min read
         </div>
       </div>
     </header>
@@ -180,6 +180,10 @@ You trace the issue. Somewhere in the dependency tree, numpy updated from 1.24.3
 <h2 id="the-production-bug-that-wasnt">The Production Bug That Wasn&rsquo;t</h2>
 <p>Six months after shipping a machine learning model, a colleague opens a bug report: the model&rsquo;s outputs have changed. The code hasn&rsquo;t been touched. The data hasn&rsquo;t changed. But the numbers are different.</p>
 <p>You trace the issue. Somewhere in the dependency tree, <code>numpy</code> updated from <code>1.24.3</code> to <code>1.26.0</code>. A transitive dependency - one you didn&rsquo;t directly depend on, one you probably didn&rsquo;t even know was in your stack - pulled in the new version. Somewhere between those versions, a numerical code path changed - a reduction vectorized differently, a library linked against a different BLAS - and floating-point results moved in the last few digits, enough to flip a few thresholded predictions. The model&rsquo;s results are now unreproducible against the original baseline.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How can a minor NumPy upgrade change a model&rsquo;s predictions when nobody changed any math? Usually through the order of operations. A new version may sum arrays in a different order, switch to a different BLAS build, or use different SIMD instructions, and <a href="/posts/floating-point-precision/" target="_blank" rel="noopener noreferrer">floating-point addition</a>
+ is not associative, so a different order gives slightly different results. Most of the time the difference is in the last few bits. But a model near a decision threshold, or a long training run that amplifies small differences, can turn last-bit changes into different outputs.</p>
+</blockquote>
 <p>This is not a pathological edge case. It happens constantly, in every team that doesn&rsquo;t actively manage dependencies. The Python packaging ecosystem&rsquo;s default behavior is to install the latest compatible version of everything, every time.</p>
 <div class="sf" data-sf="player" data-src="/data/reproducible-python-environments/drift.json"></div> "Compatible" means many things; "latest" means time-dependent; and the combination means that `pip install my-project` next week produces a different environment than `pip install my-project` today.
 <p>Reproducible environments are the solution. The philosophy is simple: every dependency, direct and transitive, pinned to an exact version, stored in version control, installed identically everywhere.</p>
@@ -194,6 +198,10 @@ You trace the issue. Somewhere in the dependency tree, numpy updated from 1.24.3
 <p>The fragmentation is real and frustrating. Ask five experienced Python engineers what toolchain you should use, and you&rsquo;ll get five confident but different answers. The ecosystem has never agreed on a single standard, and each generation of tools has tried to paper over the limitations of the previous one.</p>
 <h2 id="the-dependency-resolution-problem">The Dependency Resolution Problem</h2>
 <p>When you install package A (which requires B&gt;=1.0) and package C (which requires B&lt;2.0), a resolver must find a version of B that satisfies both constraints. This is an instance of the Boolean satisfiability problem - NP-complete in the worst case.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If installing packages feels harder than it should be, there is a reason: dependency resolution is NP-complete in general. In 2006, Di Cosmo and colleagues showed that deciding whether a set of Debian packages can be installed together, with version constraints and conflicts, can encode any <a href="/posts/sat-constraint-satisfaction/" target="_blank" rel="noopener noreferrer">SAT</a>
+ problem. Resolvers like PubGrub and conda&rsquo;s solver are SAT-style search engines with good heuristics. They are fast in practice because real dependency graphs are friendly, but there is no algorithm that is guaranteed to be fast on every input.</p>
+</blockquote>
 <p>pip&rsquo;s original greedy resolver would install the latest B, then sometimes leave a broken environment with only a warning. Modern pip uses a backtracking resolver (the default since pip 20.3, in 2020) that actually searches the constraint graph, though it can be slow for complex graphs.</p>
 <div class="sf" data-sf="player" data-src="/data/reproducible-python-environments/resolve.json"></div>
 <p><strong>Poetry</strong> uses its own implementation of the PubGrub algorithm and produces a lockfile guaranteeing that the installed environment is exactly as specified. The lockfile includes every transitive dependency, pinned to its exact version, along with checksums for the distribution files. Installing from <code>poetry.lock</code> on any machine produces a byte-identical environment (modulo platform differences for compiled packages).</p>

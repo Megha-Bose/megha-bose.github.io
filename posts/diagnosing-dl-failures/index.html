@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -223,6 +223,9 @@ loss <span style="color:#f92672">=</span> <span style="color:#f92672">-</span>to
 <span style="color:#75715e"># CORRECT: uses log-sum-exp internally</span>
 loss <span style="color:#f92672">=</span> torch<span style="color:#f92672">.</span>nn<span style="color:#f92672">.</span>functional<span style="color:#f92672">.</span>cross_entropy(logits, labels)
 </code></pre></div><p>The safe version computes $\log\sum_i e^{x_i} = x_{\max} + \log\sum_i e^{x_i - x_{\max}}$, which is stable regardless of the magnitude of the logits.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why does subtracting the maximum fix the overflow without changing the answer? Because $\log\sum_i e^{x_i} = m + \log\sum_i e^{x_i - m}$ for any constant $m$, which is just factoring $e^m$ out of every term. Choosing $m = \max_i x_i$ makes every exponent $\leq 0$, so nothing overflows, and the largest term is exactly $e^0 = 1$, so the sum is at least 1 and the logarithm never sees zero. The same shift is why every serious softmax implementation subtracts the max first. One line of algebra removes both failure modes.</p>
+</blockquote>
 <p><strong>NaN in the data.</strong> A single NaN in an input propagates through every operation, poisoning the loss. Check:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">assert</span> <span style="color:#f92672">not</span> torch<span style="color:#f92672">.</span>isnan(batch[<span style="color:#e6db74">&#34;x&#34;</span>])<span style="color:#f92672">.</span>any(), <span style="color:#e6db74">&#34;NaN in input&#34;</span>
 <span style="color:#66d9ef">assert</span> <span style="color:#f92672">not</span> torch<span style="color:#f92672">.</span>isnan(batch[<span style="color:#e6db74">&#34;y&#34;</span>])<span style="color:#f92672">.</span>any(), <span style="color:#e6db74">&#34;NaN in target&#34;</span>
@@ -246,6 +249,9 @@ loss <span style="color:#f92672">=</span> torch<span style="color:#f92672">.</sp
 
 scheduler <span style="color:#f92672">=</span> LambdaLR(optimizer, lr_lambda)
 </code></pre></div><p>LR warmup is not optional for large models with Adam. At initialization, model parameters are random, gradients are large and noisy, and the Adam optimizer hasn&rsquo;t accumulated sufficient gradient history to estimate variance well. Starting with a small LR and warming up over a few thousand steps avoids early divergence.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why does Adam need warmup when its whole point is adaptive step sizes? Because early on, its estimate of each parameter&rsquo;s gradient variance is based on only a handful of steps and can be badly wrong. Where that estimate is accidentally tiny, dividing by its square root produces huge updates. These can push the model into a bad region in the first few hundred steps, from which it never fully recovers. Warmup keeps the learning rate small until the statistics settle. The RAdam paper (Liu et al., 2019) analyzed exactly this variance problem and proposed a correction that builds the warmup into the optimizer.</p>
+</blockquote>
 <p><strong>Wrong loss function.</strong> Regression with cross-entropy won&rsquo;t converge. Classification with MSE trains but produces poorly calibrated probabilities. Check that the loss function matches the task. Then check that the loss is computed on the right output - it is easy to accidentally compute loss on logits when the function expects probabilities or vice versa.</p>
 <p><strong>Data not shuffled.</strong> If training data is ordered by class and each batch is a single class, the model sees adversarial updates (it learns to predict class A, then class B, then forgets class A). Always shuffle.</p>
 <p><strong>Dead weights.</strong> If all weights in a layer are initialized identically, the gradients are identical, and all weights update identically - the layer is computing the same function in every neuron. This is the symmetry-breaking problem. Xavier/Glorot and He initialization exist specifically to break symmetry at initialization. If you initialized a layer manually (e.g., <code>torch.zeros</code>), you may have created a dead layer.</p>

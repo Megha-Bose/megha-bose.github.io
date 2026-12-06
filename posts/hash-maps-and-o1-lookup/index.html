@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          15 min read
+          16 min read
         </div>
       </div>
     </header>
@@ -191,6 +191,9 @@ print(hash(<span style="color:#e6db74">&#34;alice&#34;</span>) <span style="colo
 <p>The immediate question is: what happens when two different keys hash to the same index? This is called a <strong>collision</strong>, and the surprising truth is that collisions are not rare edge cases - they are mathematically inevitable long before the table is full.</p>
 <p>The birthday paradox gives the intuition. In a room of 23 people, there is a 50% chance two share a birthday - even though there are 365 possible birthdays. With 57 people, the probability rises to 99%. The reason: you are comparing every pair, not each person to a fixed date. The number of pairs grows as $O(n^2)$.</p>
 <p>The same math applies to hash tables. Even with a large table, the probability of at least one collision grows quickly as entries accumulate. This is not a failure of the hash function - it is a mathematical fact. Good hash tables handle collisions gracefully; they do not pretend they will not happen.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How soon do collisions start, in numbers? With $n$ keys in $m$ buckets, there are about $n^2/2$ pairs of keys, and each pair lands in the same bucket with probability $1/m$, so the expected number of colliding pairs is roughly $n^2 / 2m$. For a table of a million buckets, that reaches 1 at around $n \approx 1{,}400$ keys, while the table is only 0.14% full. Collisions appear after about $\sqrt{m}$ keys, not after $m$. That square root is the birthday paradox, and it is why every hash table needs a collision strategy from day one.</p>
+</blockquote>
 <h2 id="collision-resolution-two-wars">Collision Resolution: Two Wars</h2>
 <p>The field has fought over two main approaches for seventy years.</p>
 <p><strong>Chaining</strong> (also called open hashing or closed addressing): each bucket holds a linked list (or similar structure) of all key-value pairs that hashed to that index. On lookup, you hash to the bucket, then search the list.</p>
@@ -215,6 +218,9 @@ bucket 3: [(&quot;carol&quot;, 28)]
 <pre tabindex="0"><code>Before rehash: 7 entries in 10 buckets (load factor 0.7) → rehash!
 After rehash:  7 entries in 20 buckets (load factor 0.35) → breathing room
 </code></pre><p>Rehashing is $O(n)$ - every entry must be reinserted. But like array resizing, it happens exponentially less often as the table grows, so the <strong>amortized cost per insertion remains $O(1)$</strong>. You pay occasionally for a bulk operation, but averaged across many insertions, the cost is constant.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Amortized $O(1)$ hides a latency spike. Most inserts are cheap, but the one that triggers a resize must move every entry, and for a table with 50 million keys that can take a noticeable fraction of a second, during which that request (and anything waiting behind it) stalls. For a batch job that is irrelevant. For a latency-sensitive server it is not, which is why Redis rehashes <strong>incrementally</strong>: it keeps the old and new tables side by side and moves a few buckets on every subsequent operation, spreading the cost instead of paying it all at once.</p>
+</blockquote>
 <h2 id="python-dict-internals-more-interesting-than-you-think">Python Dict Internals: More Interesting Than You Think</h2>
 <p>Python&rsquo;s <code>dict</code> has evolved significantly. Before Python 3.6, dicts were unordered - the iteration order was arbitrary. In Python 3.6, CPython 3.6 switched to a <strong>compact dict</strong> implementation designed by Raymond Hettinger, with a critical side effect: insertion order is preserved. In Python 3.7, this became an official language guarantee.</p>
 <p>The trick is clever. Instead of one large array holding key-value pairs directly, the compact dict uses two separate structures:</p>

@@ -229,6 +229,10 @@ awk <span style="color:#e6db74">&#39;{print $1}&#39;</span> access.log | sort | 
 </ul>
 <div class="sf" data-sf="player" data-src="/data/command-line-unix-philosophy/pipeline.json"></div>
 <p>No intermediate files. No Python script. No schema. Five programs, each independently useful, composed into something none of them could do alone.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A pipeline is quietly a concurrent system with backpressure built in. All five programs start at once and run in parallel, connected by kernel pipe buffers (64 KB by default on Linux). If <code>sort</code> is slow, the buffer feeding it fills and <code>grep</code> simply blocks on its next write until there is room, so memory never balloons. And when a downstream program exits early, as <code>head -n 20</code> does, the next write upstream fails with SIGPIPE and the producer stops. That is why <code>yes | head -n 3</code> finishes instantly even though <code>yes</code> never ends on its own. <a href="/posts/reliability-patterns/" target="_blank" rel="noopener noreferrer">Backpressure</a>
+ in distributed systems is this same idea rebuilt across machines.</p>
+</blockquote>
 <p>This composition model is why microservices feel familiar to anyone who knows Unix. A microservice that accepts JSON, transforms it, and emits JSON to a message queue is implementing the Unix pipeline pattern at network scale. Kafka topics are named pipes. The architecture of &ldquo;small, composable services connected by streams&rdquo; is the Unix philosophy applied to distributed systems.</p>
 <h2 id="the-core-tools-what-they-actually-do">The Core Tools: What They Actually Do</h2>
 <h3 id="grep">grep</h3>
