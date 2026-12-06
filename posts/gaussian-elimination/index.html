@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          35 min read
+          36 min read
         </div>
       </div>
     </header>
@@ -179,6 +179,9 @@
 <p>What we have not answered is the practical question: <strong>given a concrete $A$ and $\mathbf{b}$, how do you actually find $\mathbf{x}$?</strong></p>
 <p>For a $2 \times 2$ system with small numbers, you can subtract one equation from another and get the answer in two steps. But what about a $100 \times 100$ system? What about $1000 \times 1000$? The method needs to be systematic - a procedure that works every time, never gets confused, and along the way tells you whether there is one solution, no solution, or infinitely many.</p>
 <p>That procedure is Gaussian elimination. It is the foundation of computational linear algebra. Every serious linear system solver - whether in Python&rsquo;s NumPy, MATLAB, or the software guiding a spacecraft - is, at its core, a carefully engineered version of the same idea you are about to see.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Gaussian elimination on an $n \times n$ system costs about $\frac{2}{3}n^3$ floating-point operations. That number has an unusual claim to fame: the <strong>LINPACK benchmark</strong>, which ranks the world&rsquo;s supercomputers in the TOP500 list, measures how fast a machine can solve one huge dense linear system by exactly this method, with partial pivoting. When a supercomputer is announced as running at an exaflop, the figure was measured by doing the elimination in this post, at a scale of millions of unknowns.</p>
+</blockquote>
 <h2 id="the-intuition-simplify-until-obvious">The Intuition: Simplify Until Obvious</h2>
 <p>Before any formalism, here is the core idea in one sentence: <strong>repeatedly use one equation to kill a variable in all the others, until what remains is trivially solvable.</strong></p>
 <p>Say you have three equations in three unknowns and the first equation involves $x_1$. Use it to eliminate $x_1$ from equations 2 and 3 - subtract appropriate multiples. Now equations 2 and 3 involve only $x_2$ and $x_3$. Take equation 2 and use it to eliminate $x_2$ from equation 3. Now equation 3 involves only $x_3$: solve it. Plug $x_3$ into equation 2: solve for $x_2$. Plug both into equation 1: solve for $x_1$.</p>
@@ -257,6 +260,9 @@
 <p>$$\left(\begin{array}{ccc|c} 2 &amp; 4 &amp; 1 &amp; 7 \\ 0 &amp; 2 &amp; 5 &amp; 8 \\ 0 &amp; 0 &amp; 3 &amp; 6 \end{array}\right)$$</p>
 <p>Now column 2 has a valid pivot (the 2), and column 3 is already zero below its pivot (the 3). Triangular form achieved without further work.</p>
 <p>In practice, solvers often swap to the row with the <strong>largest</strong> entry in the column, not just any nonzero one. This is called <strong>partial pivoting</strong> and it controls numerical errors when computing with floating-point numbers.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why the <strong>largest</strong> entry, when any nonzero pivot would do? Because of rounding. Solve $\begin{pmatrix} 10^{-20} &amp; 1 \ 1 &amp; 1 \end{pmatrix} x = \begin{pmatrix} 1 \ 2 \end{pmatrix}$, whose true solution is very close to $(1, 1)$. Using the tiny $10^{-20}$ as the pivot multiplies row 1 by $10^{20}$, and in double precision the second row becomes $(0, -10^{20})$ with right side $-10^{20}$: the original 1s were rounded away entirely. Back substitution then returns $x_1 = 0$, which is completely wrong. Swapping rows first so the pivot is 1 gives the right answer. Partial pivoting keeps every multiplier at most 1 in size, which keeps rounding errors from being magnified.</p>
+</blockquote>
 <hr>
 <h2 id="when-no-pivot-exists-two-outcomes">When No Pivot Exists: Two Outcomes</h2>
 <p>Suppose after eliminating column $k$, every entry below the pivot position is zero - including the pivot position itself. No swap can help: the entire column below row $k$ is zero. The variable $x_k$ has no pivot.</p>
@@ -341,6 +347,9 @@
 <p>Now run the same process but put $I$ on the right instead of a single $\mathbf{b}$:</p>
 <p>$$[A \mid I] \xrightarrow{\text{RREF}} [I \mid \,?]$$</p>
 <p>The left block becomes $I$ by the same elimination. The right block, starting as $I$, absorbs the same operations - and ends up as $A^{-1}$, for exactly the same reason: whatever turned $A$ into $I$ is, by definition, $A^{-1}$, and applying it to $I$ gives $A^{-1} \cdot I = A^{-1}$.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A practical warning that comes with this section: to solve $A\mathbf{x} = \mathbf{b}$, do not compute $A^{-1}$ and multiply. Elimination (in practice an LU factorization) solves the system with roughly a third of the work, and usually with smaller rounding error, because forming the inverse adds error of its own before you have even used it. Numerical libraries reflect this: <code>numpy.linalg.solve(A, b)</code> is preferred over <code>numpy.linalg.inv(A) @ b</code>. The inverse is a fine theoretical object and rarely the right computational one.</p>
+</blockquote>
 <p>Reading it column by column makes this concrete. The $j$-th column of $I$ is $\mathbf{e}_j$. So the $j$-th column of $[A \mid I]$ on the right is just $\mathbf{e}_j$ - a single right-hand side. After RREF, that column becomes the solution $\mathbf{p}_j$ to $A\mathbf{p}_j = \mathbf{e}_j$. And $A^{-1}$ is precisely the matrix whose $j$-th column is the solution to $A\mathbf{p}_j = \mathbf{e}_j$. So the right block after reduction is $A^{-1}$, column by column.</p>
 <p>The matrix $A^{-1}$ satisfies $A \cdot A^{-1} = I$. We can solve all $n$ columns simultaneously by augmenting $A$ with the full identity matrix and reducing to RREF:</p>
 <p>$$[A \mid I] \xrightarrow{\text{RREF}} [I \mid A^{-1}].$$</p>

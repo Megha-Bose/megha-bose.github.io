@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -223,6 +223,9 @@
 <p>Given a point $G \in E(\mathbb{F}_p)$ and an integer $k$, define</p>
 <p>$$kG = \underbrace{G + G + \cdots + G}_{k \text{ times}}.$$</p>
 <p>This is called <strong>scalar multiplication</strong>. It can be computed in $O(\log k)$ group operations using double-and-add (the same idea as fast modular exponentiation).</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If double-and-add looks familiar, it is because it is the same algorithm as square-and-multiply for computing $g^k \bmod p$, written in additive notation. Multiplication of group elements becomes point addition, squaring becomes point doubling, and the binary digits of $k$ decide when to add. That is the payoff of the group abstraction: once you know elliptic curve points form a group, every algorithm and every attack designed for &ldquo;a group where discrete logarithms are hard&rdquo; carries over, including Diffie-Hellman, Schnorr signatures, and the generic baby-step giant-step and Pollard rho attacks.</p>
+</blockquote>
 <p>The <strong>Elliptic Curve Discrete Logarithm Problem (ECDLP)</strong> is: given $G$ and $Q = kG$, find $k$.</p>
 <p>For carefully chosen curves and parameters, no algorithm is known that solves ECDLP faster than $O(\sqrt{n})$ operations (via Pollard&rsquo;s rho algorithm), where $n = |E(\mathbb{F}_p)|$. For comparison, the integer discrete logarithm (used in Diffie-Hellman) can be solved in sub-exponential time using the index-calculus method. The absence of an index-calculus attack on elliptic curves (at least generically) is what makes ECDLP harder per bit.</p>
 <h2 id="ecdh-key-exchange">ECDH Key Exchange</h2>
@@ -296,6 +299,9 @@
 <p><strong>MOV attack.</strong> Some curves admit an efficiently computable &ldquo;Weil pairing&rdquo; that maps the ECDLP on $E(\mathbb{F}_p)$ to a discrete logarithm problem in $\mathbb{F}_{p^k}^*$ for small $k$. If $k$ is small, this can be solved using index calculus. Curves are called &ldquo;supersingular&rdquo; when this embedding degree $k$ is small; they are excluded from cryptographic use.</p>
 <p><strong>Anomalous curves (SSSA attack).</strong> A curve is anomalous over $\mathbb{F}_p$ if $\#E(\mathbb{F}_p) = p$. Such curves admit a &ldquo;lift&rdquo; to $p$-adic numbers that reduces ECDLP to an easy computation. Anomalous curves over $\mathbb{F}_p$ can be attacked in polynomial time.</p>
 <p><strong>Curve25519 and P-256.</strong> Modern secure curves are designed to avoid all known attacks. Curve25519 (designed by Bernstein) has order $8\ell$ for a large prime $\ell$ - a cofactor of 8, handled by &ldquo;clamping&rdquo; private keys - and uses the Montgomery form $y^2 = x^3 + 486662x^2 + x$, whose Montgomery ladder is fast, naturally constant-time, and accepts any 32-byte string as a public key, removing whole classes of implementation mistakes. NIST P-256 is a Weierstrass curve over a 256-bit prime and is the most widely deployed curve in TLS.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why so much concern over who chose a curve&rsquo;s constants? Because the constants can hide a trapdoor. The NIST-standardized random number generator <strong>Dual_EC_DRBG</strong> used two elliptic curve points whose relationship, if known to someone, would let that person predict its output. Researchers raised the concern in 2007, and documents published in 2013 indicated the NSA had pushed the design. Since then, the community has preferred curves whose every constant is &ldquo;rigid,&rdquo; derived from a public, explainable procedure that leaves no room for a hidden choice. Curve25519 is designed that way.</p>
+</blockquote>
 <h2 id="projective-coordinates">Projective Coordinates</h2>
 <p>The formulas above require field divisions (computing $\lambda$). Over $\mathbb{F}_p$, division means computing a modular inverse, which is relatively expensive. Projective coordinates avoid this.</p>
 <p>In projective coordinates, a point is represented as a triple $(X : Y : Z)$ with $(X : Y : Z) \sim (\lambda X : \lambda Y : \lambda Z)$ for $\lambda \neq 0$, corresponding to the affine point $(X/Z, Y/Z)$ when $Z \neq 0$. The point at infinity is $(0 : 1 : 0)$.</p>
