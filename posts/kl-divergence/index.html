@@ -166,7 +166,7 @@ Definition Definition. Let $P$ and $Q$ be probability distributions over the sam
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          6 min read
+          7 min read
         </div>
       </div>
     </header>
@@ -184,6 +184,10 @@ Definition Definition. Let $P$ and $Q$ be probability distributions over the sam
 <p>for discrete distributions, and for continuous distributions with densities $p$, $q$:</p>
 <p>$$D_{KL}(P \| Q) = \int p(x) \log \frac{p(x)}{q(x)} dx$$</p>
 <p>By convention $0 \log (0/q) = 0$ and $p \log(p/0) = +\infty$ whenever $p &gt; 0$. Thus $D_{KL}(P \| Q) = +\infty$ whenever $Q$ assigns zero probability to an event that $P$ does not - $P$ must be absolutely continuous with respect to $Q$ (written $P \ll Q$: wherever $Q$ is zero, $P$ is too) for the divergence to be finite.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> That convention has teeth. If $Q$ assigns probability zero to anything $P$ can produce, $D_{KL}(P | Q)$ is infinite, no matter how close the two are everywhere else. This is why classifiers trained with cross-entropy must never output an exact 0 for a possible class (one more reason for label smoothing and clipped logs), and why KL is a poor way to compare distributions with non-overlapping supports, the problem that pushed <a href="/posts/generative-adversarial-networks/" target="_blank" rel="noopener noreferrer">GANs</a>
+ toward the Wasserstein distance.</p>
+</blockquote>
 <h2 id="non-negativity-the-information-inequality">Non-negativity: The Information Inequality</h2>
 <p><strong>Theorem (Information Inequality).</strong> For all distributions $P$ and $Q$:</p>
 <p>$$D_{KL}(P \| Q) \geq 0$$</p>
@@ -199,6 +203,9 @@ Definition Definition. Let $P$ and $Q$ be probability distributions over the sam
 <p>The direction of KL divergence matters for approximation. In variational inference we approximate a target $P$ with a simpler $Q$.</p>
 <p><strong>Forward KL</strong> (moment-matching or mean-seeking): minimise $D_{KL}(P \| Q)$. This penalises $Q$ heavily whenever $Q(x) \approx 0$ but $P(x) &gt; 0$, forcing $Q$ to cover all modes of $P$. Since $D_{KL}(P \| Q) = -H(P) - \mathbb{E}_P[\log Q(X)]$, the optimal $Q$ maximizes $\mathbb{E}_P[\log Q(X)]$. For an exponential family $Q$, the maximizer has the same expected sufficient statistics as $P$ - for a Gaussian, the same mean and variance - hence &ldquo;moment-matching.&rdquo;</p>
 <p><strong>Reverse KL</strong> (mode-seeking): minimise $D_{KL}(Q \| P)$. This penalises $Q$ wherever $Q(x) &gt; 0$ but $P(x) \approx 0$, encouraging $Q$ to concentrate on a single mode of $P$ rather than spreading across all modes. Variational inference in the standard ELBO sense minimises the reverse KL.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Here is the direction you use most often without noticing. Training a model by maximum likelihood (minimizing cross-entropy on data) minimizes <strong>forward</strong> KL, $D_{KL}(P_{\text{data}} | Q_{\text{model}})$, so the model is punished hard for assigning near-zero probability to anything real, and only mildly for putting probability on things that never occur. The result is mass-covering: a language model spreads some probability over implausible continuations. That is part of why sampling tricks such as lower temperature, top-$k$ and top-$p$ exist, to trim the low-probability tail that forward KL left in.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/kl-divergence/fit.json"></div>
 <h2 id="cross-entropy-and-its-relation-to-kl">Cross-Entropy and Its Relation to KL</h2>
 <p><strong>Definition.</strong> The <strong>cross-entropy</strong> of $Q$ relative to $P$ is:</p>
