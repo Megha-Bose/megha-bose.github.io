@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -209,6 +209,9 @@ PartialDependenceDisplay<span style="color:#f92672">.</span>from_estimator(
 )
 </code></pre></div><p>A PDP that rises steeply over some range tells you the model believes that region matters most. A flat PDP means the feature has little effect. Two-feature PDPs show interaction effects.</p>
 <p><strong>Limitation</strong>: PDPs show averages. If the relationship is heterogeneous - the feature matters a lot for some subgroups and not at all for others - the average can be misleading. Individual Conditional Expectation (ICE) plots show per-example curves instead of the average.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> PDPs share a blind spot with permutation importance: correlated features. To compute the curve for &ldquo;number of rooms,&rdquo; the PDP sets every house in the dataset to, say, 8 rooms while leaving its floor area unchanged, so it averages predictions over 8-room houses with 40 square meters of floor space. The model has never seen such inputs, and its predictions there are guesses. <strong>Accumulated local effects (ALE)</strong> plots fix this by only varying a feature within ranges that actually occur alongside the other feature values.</p>
+</blockquote>
 <h2 id="shap-shapley-values-from-game-theory">SHAP: Shapley Values From Game Theory</h2>
 <p>SHAP (SHapley Additive exPlanations, Lundberg and Lee, 2017) is the current gold standard for feature attribution. It gives each feature a numeric contribution to a specific prediction - not just globally but locally, for each individual example.</p>
 <p>The mathematics comes from cooperative game theory. Imagine the features as players in a coalition game. The model&rsquo;s prediction is the &ldquo;payout.&rdquo; Each feature&rsquo;s <strong>Shapley value</strong> is its fair share of the payout, averaging its marginal contribution over all possible orderings in which features could join the prediction.</p>
@@ -224,6 +227,10 @@ PartialDependenceDisplay<span style="color:#f92672">.</span>from_estimator(
 <li><strong>Additivity</strong>: the Shapley values for a model that is a sum of two sub-models equals the sum of Shapley values from each sub-model separately.</li>
 </ul>
 <p>These properties are what distinguish Shapley values from simpler attribution schemes. Many intuitive approaches (like simply using gradients or split counts) violate one or more of these, leading to counterintuitive attributions.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A caution that applies to every method in this post: SHAP explains the <strong>model</strong>, not the world. A large SHAP value for &ldquo;zip code&rdquo; in a loan model says the model leans on zip code; it does not say that moving house would change anyone&rsquo;s creditworthiness, or that zip code causes default. Attributions describe associations the model learned, which may be proxies for something else. Questions of the form &ldquo;what would happen if we changed X&rdquo; belong to <a href="/posts/causal-inference/" target="_blank" rel="noopener noreferrer">causal inference</a>
+, and no attribution method answers them on its own.</p>
+</blockquote>
 <p><strong>The problem with naive Shapley</strong>: computing it exactly requires evaluating the model on $2^{|F|}$ feature subsets. With 100 features, that is $2^{100}$ evaluations - completely intractable.</p>
 <h3 id="treeshap-exact-and-fast-for-tree-models">TreeSHAP: Exact and Fast for Tree Models</h3>
 <p>Lundberg et al. developed TreeSHAP (2018), an algorithm that computes exact Shapley values for tree models (XGBoost, LightGBM, random forests) in $O(T L D^2)$ time, where $T$ is the number of trees, $L$ is the number of leaves, and $D$ is the depth. This is polynomial, not exponential.</p>

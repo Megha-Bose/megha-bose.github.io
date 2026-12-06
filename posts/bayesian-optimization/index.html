@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          9 min read
+          10 min read
         </div>
       </div>
     </header>
@@ -191,6 +191,9 @@
 <h2 id="why-grid-search-and-random-search-fall-short">Why Grid Search and Random Search Fall Short</h2>
 <p><strong>Grid search</strong> evaluates a fixed grid of hyperparameter combinations. It is exhaustive within the grid but wastes evaluations: if a region of the grid is bad, grid search still evaluates all grid points in that region. It also misses points between grid values - the true optimum may lie between the grid lines.</p>
 <p><strong>Random search</strong> (Bergstra and Bengio, 2012) is surprisingly better. The key insight: if only 2 of your 5 hyperparameters actually matter to performance, random search effectively searches those 2 important dimensions much more densely than grid search does. Grid search allocates equal evaluation budget to all dimensions including the irrelevant ones; random search does not.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why would random points beat a carefully planned grid? Because usually only a few hyperparameters matter. Suppose learning rate matters a lot and dropout barely matters. A 3×3 grid spends 9 runs but tries only 3 distinct learning rates, each repeated with three dropout values that make no difference. Nine random points try 9 distinct learning rates. Grid search wastes runs on combinations of the unimportant parameter; random search, by never repeating a value, explores every dimension at full resolution (Bergstra and Bengio&rsquo;s argument).</p>
+</blockquote>
 <p>But both methods share a fatal flaw: they ignore what was already evaluated. If configuration $x = (0.001, 64, 0.3, 4, 256)$ gave 91% validation accuracy and configuration $x' = (0.001, 64, 0.3, 4, 512)$ is very similar, you have good reason to believe $x'$ will also perform well - or that slightly different values near $(0.001, 64, 0.3, 4, \cdot)$ might do even better. Grid search and random search throw away that information completely. Every evaluation is independent.</p>
 <h2 id="the-core-idea---use-what-you-already-know">The Core Idea - Use What You Already Know</h2>
 <p>Bayesian optimization builds a model of $f$ from the evaluations it has already made, then uses that model to decide intelligently where to evaluate next.</p>
@@ -205,6 +208,11 @@
 <p>$$p(f(x) \mid \text{data}) = \mathcal{N}(\mu(x), \sigma^2(x))$$</p>
 <p>The posterior mean $\mu(x)$ is the GP&rsquo;s best guess for $f(x)$. The posterior variance $\sigma^2(x)$ quantifies uncertainty. Near observed points, the variance is small (we are confident). Far from any observation, the variance is large (we are uncertain).</p>
 <p>This is exactly what Bayesian optimization needs: a model that not only predicts, but also knows when it does not know.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The GP posterior mean has a familiar shape if you have met kernels before. It is a weighted sum of kernel similarities to the observed points, $\mu(x) = k(x, X)(K + \sigma_n^2 I)^{-1} y$, which is exactly <strong>kernel ridge regression</strong>, the same kernel machinery as <a href="/posts/classical-ml-k-nn-svms/" target="_blank" rel="noopener noreferrer">SVMs</a>
+. What the Bayesian view adds is the variance $\sigma^2(x)$: an honest error bar that is small near evaluated points and grows away from them. That error bar is the entire reason a GP, rather than any other regression model, is the classic surrogate here. The <a href="/posts/gaussian-processes/" target="_blank" rel="noopener noreferrer">Gaussian processes post</a>
+ develops this in full.</p>
+</blockquote>
 <h2 id="the-acquisition-function">The Acquisition Function</h2>
 <p>The acquisition function $\alpha(x)$ takes the GP&rsquo;s posterior mean and variance at point $x$ and returns a score for how useful it would be to evaluate $f(x)$ next. Maximizing $\alpha$ gives the next point to evaluate.</p>
 <p>The central tension is <strong>exploration vs exploitation</strong>. Exploitation means evaluating near the current best known point - likely to give a good result but unlikely to discover something better. Exploration means evaluating in high-uncertainty regions - the GP does not know what is there, and there might be something excellent.</p>
