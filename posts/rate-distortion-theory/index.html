@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -213,6 +213,9 @@
 <li><strong>Halving the distortion</strong> ($D \to D/2$) costs exactly half a bit per sample: $R(D/2) = R(D) + \frac{1}{2}\log_2 2 = R(D) + \frac{1}{2}$. Equivalently, each extra bit divides the distortion by 4, a gain of about 6.02 dB in signal-to-noise ratio.</li>
 </ul>
 <p>This $+\frac{1}{2}$ bit per halving is the rate-distortion analog of Shannon-Hartley&rsquo;s relationship between power and capacity.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> This is where the engineer&rsquo;s &ldquo;6 dB per bit&rdquo; rule comes from. Halving the mean squared error is a 3 dB improvement in signal-to-noise ratio, and each extra bit per sample buys two halvings in the Gaussian formula (since $R$ grows by $\frac{1}{2}$ bit per halving), so about $6.02$ dB per bit. Every analog-to-digital converter datasheet uses the same arithmetic: an ideal 16-bit converter has a signal-to-quantization-noise ratio of roughly $6.02 \times 16 + 1.76 \approx 98$ dB. Rate-distortion theory says no cleverer encoder can beat that slope by much for Gaussian signals.</p>
+</blockquote>
 <p><strong>The optimal encoder</strong> for a Gaussian source is a quantizer that maps $X$ to the nearest point in a codebook drawn from $\mathcal{N}(0, \sigma^2 - D)$. The reconstruction error is $\hat{X} - X$, which has variance $D$ and is independent of $\hat{X}$ when the code achieves $R(D)$ exactly. This independence - the &ldquo;innovation&rdquo; is orthogonal to the reconstruction - is the Gaussian version of sufficiency.</p>
 <p>Real codecs do not reach this curve. Quantizing each sample on its own, even with ideal entropy coding afterward, loses a fixed amount at high rate:</p>
 <div class="sf" data-sf="player" data-src="/data/rate-distortion-theory/rdcurve.json"></div>
@@ -223,6 +226,10 @@
 <p>$$R(f) = \max\left(0, \frac{1}{2}\log_2 \frac{S(f)}{\lambda}\right),$$</p>
 <p>where $\lambda$ is chosen so the total rate equals the target $R$. High-power components (tall $S(f)$) get more bits; components with $S(f) &lt; \lambda$, entirely under water, get zero bits (not worth encoding).</p>
 <p>The total distortion is $D = \int \min(S(f), \lambda) df$: frequencies coded at rate $R(f) &gt; 0$ contribute distortion $\lambda$; frequencies not coded contribute their full power $S(f)$.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Water-filling has a mirror image on the channel side. To send data over several parallel channels with different noise levels and a total power budget, the capacity-achieving allocation pours power into the quieter channels up to a common level and gives none to channels whose noise is above it. That is how OFDM systems such as Wi-Fi and 4G/5G assign power and bits across subcarriers. In compression you spend bits only on components above the water; in transmission you spend power only on channels below it, which is the <a href="/posts/mutual-information-capacity/" target="_blank" rel="noopener noreferrer">source-channel duality</a>
+ made concrete.</p>
+</blockquote>
 <p><strong>Why this appears in practice.</strong> JPEG implicitly performs water-filling: the DCT decomposes the image into frequency components (the $8 \times 8$ block coefficients), and quantization allocates more bits to low-frequency components (large $S(f)$, carrying most of the image energy) and fewer to high-frequency components (small $S(f)$, fine detail). Audio codecs like MP3 do the same explicitly in the frequency domain, with a perceptual model deciding how much error each band can hide.</p>
 <div class="sf" data-sf="player" data-src="/data/rate-distortion-theory/waterfill.json"></div>
 <hr>

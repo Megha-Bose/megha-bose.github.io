@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          8 min read
+          9 min read
         </div>
       </div>
     </header>
@@ -220,6 +220,9 @@ where $k \leftarrow \{0,1\}^n$ and $f$ is a uniformly random function. The disti
 $$c_0 = \text{IV}, \quad c_i = F_k(m_i \oplus c_{i-1})$$
 Decryption: $m_i = F_k^{-1}(c_i) \oplus c_{i-1}$.</p>
 <p>The IV must be fresh and uniform for each encryption (it is sent as part of the ciphertext). With a uniform IV, CBC is CPA-secure. The chaining means each block depends on all previous blocks - identical plaintext blocks produce different ciphertext. Weakness: encryption is sequential (decryption parallelizes, since every $c_{i-1}$ is already known), and a predictable IV breaks CPA security - the 2011 BEAST attack on TLS 1.0 exploited exactly this, because TLS 1.0 used the last ciphertext block of the previous record as the next IV.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> &ldquo;Fresh and uniform&rdquo; is not a formality. TLS 1.0 used the last ciphertext block of the previous record as the IV for the next one, so the IV was known to an attacker before the next message was encrypted. In 2011 the <strong>BEAST</strong> attack exploited exactly this: with the ability to inject chosen plaintext into a browser&rsquo;s encrypted connection, the attacker could test guesses about secret cookie bytes one block at a time. TLS 1.1 switched to explicit random IVs. The CPA definition above is the attack in abstract form.</p>
+</blockquote>
 <h3 id="ofb-output-feedback">OFB (Output Feedback)</h3>
 <p>$$z_0 = \text{IV}, \quad z_i = F_k(z_{i-1}), \quad c_i = m_i \oplus z_i$$
 The keystream $z_1, z_2, \ldots$ is computed from $F_k$ applied to itself, independently of the message. Encryption reduces to XOR with a pseudorandom stream. This turns the block cipher into a stream cipher. The keystream can be precomputed. The keystream cannot be computed in parallel, since each $z_i$ needs $z_{i-1}$. Error propagation: a bit flip in $c_i$ flips the same bit of $m_i$ and nothing else. In CBC, a flip in $c_i$ scrambles all of $m_i$ and flips the same bit of $m_{i+1}$.</p>
@@ -247,6 +250,9 @@ The keystream is $F_k(\text{IV}\|1), F_k(\text{IV}\|2), \ldots$ - the block ciph
 <div class="sf" data-sf="player" data-src="/data/symmetric-encryption/bitflip.json"></div>
  CCA security requires authentication on top of encryption. **Authenticated encryption (AE)** schemes (like AES-GCM) provide both CPA-style confidentiality and ciphertext integrity - ensuring that tampered ciphertexts are rejected before decryption.
 <p>The correct paradigm: <strong>Encrypt-then-MAC</strong> - encrypt the message, then compute a MAC over the ciphertext (including the IV), with independent keys. This gives CCA security from any CPA-secure cipher and any strongly unforgeable MAC (HMAC qualifies). MAC-then-Encrypt is not generically secure: the receiver must decrypt before it can check anything, which is what made the CBC padding-oracle attacks on TLS, such as Lucky Thirteen in 2013, possible. TLS 1.3 dropped it and allows only AEAD ciphers.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The order of encrypting and MACing has a history of real breaks. TLS&rsquo;s older CBC suites used <strong>MAC-then-encrypt</strong>: the receiver decrypts, removes padding, then checks the MAC. Any observable difference between &ldquo;bad padding&rdquo; and &ldquo;bad MAC&rdquo; (an error message, or just timing) becomes a padding oracle, as in Vaudenay&rsquo;s 2002 attack, Lucky Thirteen (2013) and POODLE (2014). Encrypt-then-MAC rejects tampered ciphertexts before decryption ever runs. Modern protocols go further and use <strong>authenticated encryption</strong> modes such as AES-GCM and ChaCha20-Poly1305, which combine both steps in one construction.</p>
+</blockquote>
 <hr>
 <h2 id="summary">Summary</h2>
 <table>

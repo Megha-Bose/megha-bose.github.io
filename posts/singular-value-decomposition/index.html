@@ -365,6 +365,10 @@
 <p><strong>Truncated SVD regularization.</strong> To solve an ill-conditioned system $Ax \approx b$, compute the truncated SVD solution:</p>
 <p>$$x_k = \sum_{i=1}^k \frac{u_i^T b}{\sigma_i} v_i,$$</p>
 <p>discarding terms where $\sigma_i$ is small (would amplify noise). This is <strong>Tikhonov regularization</strong> (ridge regression) in disguise.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Compare this with <a href="/posts/regularization-and-dropout/" target="_blank" rel="noopener noreferrer">ridge regression</a>
+. In the SVD basis, ridge multiplies each component&rsquo;s contribution by $\frac{\sigma_i^2}{\sigma_i^2 + \lambda}$: components with large singular values pass almost unchanged, and components with $\sigma_i^2 \ll \lambda$ are damped toward zero. Truncated SVD uses a hard step instead, keeping a component completely or dropping it completely. Both are filters on the singular values, one smooth and one sharp, which is why L2 regularization is often described as &ldquo;soft truncation&rdquo; of the small directions where noise gets amplified.</p>
+</blockquote>
 <h2 id="applications">Applications</h2>
 <h3 id="pca-as-svd-of-the-data-matrix">PCA as SVD of the Data Matrix</h3>
 <p>Given a centred data matrix $X \in \mathbb{R}^{n \times p}$ ($n$ observations, $p$ features, each column has zero mean), compute $X = U\Sigma V^T$. Then:</p>
@@ -386,6 +390,10 @@ k = 1          Best rank-1 approximation: u1 v1^T (one outer product)
 <p>Queries are matched against documents in the reduced rank-$k$ space, allowing for synonymy (words with similar meaning land near each other in concept space) and polysemy handling.</p>
 <h3 id="collaborative-filtering">Collaborative Filtering</h3>
 <p>User-item rating matrices (e.g., Netflix ratings) are large, sparse, and low-rank in practice (users have latent preference dimensions). SVD (or its variants like SVD$++$) finds a low-rank factorization $A \approx U\Sigma V^T$ where $U$ encodes user preferences and $V^T$ encodes item features in a shared latent space. Missing ratings are predicted by the corresponding entries of $U\Sigma V^T$.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A practical wrinkle: a ratings matrix is not a matrix you can take the SVD of, because most entries are <strong>missing</strong>, not zero, and filling them with zeros would teach the model that unrated means disliked. During the Netflix Prize, Simon Funk popularized fitting $U$ and $V$ by gradient descent on the observed entries only, with regularization, an &ldquo;SVD&rdquo; in spirit rather than in algorithm. That approach became a staple of the winning solutions and of the <a href="/posts/recommendation-systems/" target="_blank" rel="noopener noreferrer">matrix factorization recommenders</a>
+ used since.</p>
+</blockquote>
 <h2 id="when-low-rank-is-not-enough">When Low Rank Is Not Enough</h2>
 <p>Low-rank approximation via SVD is optimal in Frobenius norm - but Frobenius optimality does not guarantee interpretability. A matrix can be numerically low-rank (singular values decay quickly after the first few) without the leading singular vectors being semantically meaningful.</p>
 <p><strong>The dark side of PCA.</strong> PCA finds the directions of maximum variance. If the data has a low-dimensional structure aligned with variance, PCA recovers it. But if the structure is in a subspace that does not explain maximum variance - for example, a rare but important cluster of points - PCA discards it. Variance is not the same as importance.</p>
