@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -213,6 +213,9 @@
 <p><strong>Arithmetic.</strong> <code>add rax, rbx</code> adds <code>rbx</code> to <code>rax</code> and stores the result in <code>rax</code>, setting flags. <code>sub</code>, <code>mul</code>, <code>imul</code>, <code>div</code>, <code>idiv</code>. <code>imul</code> is used even for unsigned multiplication when you only need the low 64 bits - the hardware doesn&rsquo;t distinguish signed from unsigned for the low half.</p>
 <p><code>lea rax, [rdi + rdi*4]</code> computes an address arithmetic expression (<code>rdi + rdi*4 = 5*rdi</code>) and stores the result in <code>rax</code> without touching memory. Compilers use <code>lea</code> for multiplication by small constants because it has lower latency and consumes fewer execution ports than <code>imul</code> on most Intel microarchitectures.</p>
 <p><strong>Logic.</strong> <code>and</code>, <code>or</code>, <code>xor</code>, <code>not</code>, <code>shl</code> (shift left), <code>shr</code> (shift right logical), <code>sar</code> (shift right arithmetic, preserves sign bit). <code>xor rax, rax</code> zeroes a register in one instruction with fewer bytes than <code>mov rax, 0</code> - the disassembly of any generated code is full of it.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Reading compiler output, you will constantly see <code>xor eax, eax</code> where you expected <code>mov rax, 0</code>. Two quirks explain it. The <code>xor</code> form encodes in 2 bytes instead of 5 to 7, and CPUs recognize it as a &ldquo;zeroing idiom&rdquo; that does not depend on the old value of the register, so it costs essentially nothing. And writing to a 32-bit register like <code>eax</code> automatically zeroes the upper 32 bits of <code>rax</code>, so clearing <code>eax</code> clears all of <code>rax</code>. Once you know the idioms, optimized assembly gets much less mysterious.</p>
+</blockquote>
 <p><strong>Control flow.</strong> <code>jmp label</code> unconditionally transfers execution by loading <code>label</code> into <code>rip</code>. Conditional jumps - <code>je</code> (jump if equal / ZF=1), <code>jne</code>, <code>jl</code> (jump if less / SF≠OF), <code>jg</code>, <code>jge</code>, <code>jle</code>, <code>jb</code> (below, for unsigned), <code>ja</code> (above, for unsigned) - transfer execution only if the named condition holds in <code>rflags</code>.</p>
 <p>The typical sequence for an <code>if (a == b)</code> branch:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-nasm" data-lang="nasm"><span style="color:#a6e22e">cmp</span> rax, rbx   <span style="color:#75715e">; sets ZF if rax == rbx</span>
@@ -271,6 +274,9 @@
   lea    eax, [rdi + rsi]   ; compute a + b using LEA arithmetic
   ret
 </code></pre><p>The optimized version uses <code>lea</code> (load effective address) to compute the sum without touching memory at all - <code>rdi</code> holds <code>a</code>, <code>rsi</code> holds <code>b</code>, and <code>lea eax, [rdi + rsi]</code> computes <code>rdi + rsi</code> and stores it in <code>eax</code>. The entire function is 2 instructions. The unoptimized version is 9 instructions and 4 memory accesses, all redundant.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If you step through optimized code in a debugger, it will feel broken: lines execute out of order, some are skipped entirely, and variables show as <code>&lt;optimized out&gt;</code>. Nothing is wrong. The optimizer kept the program&rsquo;s observable behavior while dropping the one-to-one mapping between source lines and instructions, and a variable that lives only in a register for a few instructions has no memory location to show. This is why debugging is usually done at <code>-O0</code> or <code>-Og</code>, and why a bug that &ldquo;disappears in the debug build&rdquo; often turns out to be undefined behavior the optimizer was entitled to exploit.</p>
+</blockquote>
 <p>This is what optimization means at the assembly level: eliminating unnecessary memory accesses, choosing lower-latency instructions, removing redundant stack operations. Reading the difference between <code>-O0</code> and <code>-O2</code> output teaches you what the compiler considers &ldquo;unnecessary&rdquo; - and therefore what you should avoid writing in the first place.</p>
 <h2 id="att-syntax-vs-intel-syntax">AT&amp;T Syntax vs Intel Syntax</h2>
 <p>Two syntaxes exist for x86 assembly, and they are confusingly opposite:</p>

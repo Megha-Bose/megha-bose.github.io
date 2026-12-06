@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          28 min read
+          29 min read
         </div>
       </div>
     </header>
@@ -214,6 +214,10 @@
 <p><strong>Pipelining:</strong> Overlap the stages. While instruction N executes, instruction N+1 is being decoded, and instruction N+2 is being fetched. A modern out-of-order CPU has 10 - 20 pipeline stages. The downside: a mispredicted branch flushes the pipeline, wasting those in-flight instructions.</p>
 <div class="sf" data-sf="player" data-src="/data/how-computers-execute-programs/pipeline.json"></div>
 <p><strong>Out-of-order execution:</strong> The CPU does not execute instructions in program order. It maintains a reorder buffer, finds instructions whose operands are ready, and executes them ahead of later instructions that are stalled waiting for data. The result is committed in order, but execution is opportunistic.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If the CPU executes instructions out of order, why does your program never notice? Because results are <strong>retired</strong> in program order. Instructions may finish in any order, but a reorder buffer holds their results until all earlier instructions have completed, then commits them in sequence. If an earlier instruction faults, everything after it is thrown away, so exceptions appear exactly where the program says they should. The illusion is perfect for a single thread. It is not perfect for other cores watching your memory writes, which is the subject of <a href="/posts/memory-models-and-atomics/" target="_blank" rel="noopener noreferrer">memory models and atomics</a>
+.</p>
+</blockquote>
 <p><strong>Branch prediction:</strong> Conditional branches depend on values not yet computed. The CPU predicts which way the branch will go - using history tables tracking recent branch behavior - and speculatively executes the predicted path. Modern predictors are right 95 - 99% of the time. When they are wrong, the speculative work is discarded and the pipeline restarts.</p>
 <p>This is where Spectre and Meltdown came from. Speculative execution crossed security boundaries: the CPU would speculatively read memory it was not authorized to access, leave traces in the cache, and - even after squashing the speculative result - the cache state change persisted. Side-channel attacks could read that trace. Out-of-order execution and branch prediction are why modern CPUs are fast, and they are also why they had the most serious hardware vulnerabilities ever disclosed.</p>
 <h2 id="what-running-means-at-the-silicon-level">What &ldquo;Running&rdquo; Means at the Silicon Level</h2>
@@ -235,6 +239,9 @@
 </span><span style="color:#75715e"></span>mov rdx, <span style="color:#ae81ff">6</span>       <span style="color:#75715e">// length
 </span><span style="color:#75715e"></span>syscall          <span style="color:#75715e">// trap into kernel
 </span></code></pre></div><p>The kernel boundary matters for performance. Database engines use <code>io_uring</code> (Linux 5.1+) to batch system calls, reducing the per-call overhead. High-performance networking uses DPDK to bypass the kernel entirely for packet processing. Every abstraction the OS provides has a crossing cost.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How expensive is crossing into the kernel? A minimal system call costs on the order of a hundred nanoseconds to a microsecond, hundreds to thousands of times more than a function call, and the Meltdown mitigations of 2018 (separating kernel and user page tables) made it noticeably worse. So the kernel cheats where it can. <code>gettimeofday</code> and <code>clock_gettime</code> usually do not enter the kernel at all on Linux: the kernel maps a small read-only page of code and data (the vDSO) into every process, and the &ldquo;system call&rdquo; reads the time from there in user mode.</p>
+</blockquote>
 <h2 id="the-compilation-pipeline-source-to-silicon">The Compilation Pipeline: Source to Silicon</h2>
 <p>High-level code must be translated into machine instructions before a CPU can run it. For C, that journey has four stages:</p>
 <p><strong>Preprocessor:</strong> Handles <code>#include</code> and <code>#define</code> macros. Pure textual substitution, producing a single translation unit.</p>
@@ -382,6 +389,10 @@ objdump -d -M intel hello.o      <span style="color:#75715e"># disassemble: see 
 </tbody>
 </table>
 <p>The stack and heap grow toward each other. Stack overflow (no pun intended) occurs when the call stack is so deep it collides with the heap - recursive algorithms without tail-call optimization can hit this.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Every process on your machine believes its code starts at the same kind of address and its stack sits near the top of memory. How do they not overwrite each other? None of these addresses are physical. Each process has its own <strong>virtual address space</strong>, and the hardware translates every address through that process&rsquo;s page tables on every access. Two processes can both use address <code>0x7ffd1000</code> and reach entirely different RAM. The full story is in <a href="/posts/memory-management/" target="_blank" rel="noopener noreferrer">memory management</a>
+.</p>
+</blockquote>
 <p>The text segment is marked read-only and executable. The stack is writable but not executable by default (the NX bit, or &ldquo;No eXecute&rdquo;). This is a security measure: if an attacker injects shellcode onto the stack, the CPU will refuse to execute it. Return-oriented programming (ROP) is the attacker&rsquo;s answer - instead of executing injected code, chain together existing executable bytes in the text segment.</p>
 <h2 id="why-cloud-vms-feel-like-real-hardware">Why Cloud VMs Feel Like Real Hardware</h2>
 <p>When you launch an EC2 instance, you get what feels like a dedicated server. This illusion is maintained by the ISA abstraction and hardware virtualization.</p>

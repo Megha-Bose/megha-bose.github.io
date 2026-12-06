@@ -166,7 +166,7 @@ That someone is the operating system, and its job is harder than it looks." />
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          17 min read
+          18 min read
         </div>
       </div>
     </header>
@@ -219,6 +219,9 @@ That someone is the operating system, and its job is harder than it looks." />
 </code></pre></div><p><code>fork()</code> uses <strong>copy-on-write</strong>: the child initially shares the parent&rsquo;s physical memory pages. Pages are only copied when one process writes to them. A fork followed immediately by <code>exec</code> (the typical shell pattern) copies almost nothing - exec replaces the address space entirely anyway.</p>
 <p>This model underlies every shell, every <code>subprocess.Popen</code> call in Python, every web server that spawns worker processes. Nginx, Apache, Gunicorn - all use the fork-exec model to create worker processes that handle requests independently.</p>
 <p>The <code>fork()</code> call has a curious property: it returns twice - once in the parent (returning the child&rsquo;s PID) and once in the child (returning 0). This symmetry is an elegant design; a single call produces two execution paths.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> <code>fork()</code> has a trap in multithreaded programs. The child gets a copy of the whole address space but only one thread: the one that called <code>fork()</code>. If another thread was holding a lock at that moment (inside <code>malloc</code>, inside a logging library), the lock is copied in its locked state and the thread that would release it does not exist in the child. The child deadlocks the first time it needs that lock. This is why the usual rule is &ldquo;after <code>fork()</code> in a threaded program, call only <code>exec()</code>,&rdquo; and why Python&rsquo;s <code>multiprocessing</code> has moved away from plain <code>fork</code> as its default start method (spawn on macOS since 3.8, forkserver on Linux since 3.14).</p>
+</blockquote>
 <h2 id="cpu-scheduling-the-fairness-problem">CPU Scheduling: The Fairness Problem</h2>
 <p>The scheduler answers one question continuously: which process runs next?</p>
 <p>This seems simple but has deep tradeoffs. Interactive processes need low latency - your keypress should appear on screen within milliseconds. Background jobs need throughput - compile your code as fast as possible without blocking the user. Real-time processes (audio, video) need guaranteed time slots. A good scheduler handles all three simultaneously.</p>
@@ -324,6 +327,9 @@ That someone is the operating system, and its job is harder than it looks." />
 <li>Decrements the inode&rsquo;s <strong>link count</strong> by 1. When the link count reaches 0, the inode and its data blocks are marked as free in the filesystem&rsquo;s allocation bitmap.</li>
 </ol>
 <p>Neither step requires reading or zeroing the 10 GB of data. Marking blocks as &ldquo;available&rdquo; in a bitmap is a small fixed operation - O(1) regardless of file size. The 2.5 million data blocks are not touched; they remain on disk, silently ignored, until another file happens to be written and the filesystem reuses those blocks for new data.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The inode trick explains a classic production puzzle: <code>df</code> says the disk is full, but <code>du</code> cannot find the files using the space. Usually a process still has a deleted file open, most often a log file that was removed while the server kept writing to it. An open file descriptor counts as a reference too, so the inode and its data blocks survive until the last descriptor is closed, even though no directory entry points to them anymore. <code>lsof +L1</code> lists such deleted-but-open files; restarting the process or truncating the file through <code>/proc/&lt;pid&gt;/fd/</code> gets the space back.</p>
+</blockquote>
 <p>This is why file recovery software works: the data survives deletion. The OS has simply stopped tracking where it is. A recovery tool can scan the disk for inode patterns and reconstruct the file before the blocks are overwritten.</p>
 <h3 id="why-copying-is-on">Why Copying Is O(n)</h3>
 <p>Creating or copying the same 10 GB file takes proportional time because you must actually move 10 GB of bytes. The OS allocates new data blocks, reads from the source, and writes to the destination. At 500 MB/s sequential disk throughput, 10 GB takes about 20 seconds. No shortcuts available.</p>

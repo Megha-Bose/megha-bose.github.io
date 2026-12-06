@@ -166,7 +166,7 @@ On x86, the answer is 1." />
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          13 min read
+          14 min read
         </div>
       </div>
     </header>
@@ -192,7 +192,14 @@ On x86, the answer is 1." />
 <h2 id="the-false-promise-of-sequential-consistency">The False Promise of Sequential Consistency</h2>
 <p><strong>Sequential consistency (SC)</strong> is the intuitive model: all operations from all threads appear to execute in some global sequential order consistent with each thread&rsquo;s own program order. Under SC, if Thread A stores to <code>x</code> then stores to <code>ready</code>, any thread that sees <code>ready == 1</code> is guaranteed to also see <code>x == 1</code>. The store to <code>x</code> &ldquo;happened&rdquo; globally before the store to <code>ready</code>.</p>
 <p>SC is easy to reason about. It is also expensive to enforce. Preventing a store from becoming visible to other cores until the prior store has propagated globally requires either very conservative hardware design or explicit synchronization after every store. Early symmetric multiprocessing (SMP) systems in the 1980s and early 1990s often provided SC by design - they were slow enough that the cost was manageable. Modern hardware is not.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If these words sound familiar from databases, that is not a coincidence. A multicore chip is a small distributed system: each core has private state (registers, store buffer, L1 cache) that other cores see only after some delay, much like replicas receiving writes asynchronously. &ldquo;Sequential consistency&rdquo; here is the same idea as in <a href="/posts/consistency-cap-theorem/" target="_blank" rel="noopener noreferrer">distributed consistency models</a>
+, and acquire/release resembles causal consistency: everything I wrote before the release is visible to whoever observes the release. The hardware designers and the database designers ran into the same problem at different scales.</p>
+</blockquote>
 <p>x86 provides something close to SC: <strong>Total Store Order (TSO)</strong>. Loads are never reordered with loads; stores are never reordered with stores; loads are never reordered before <em>prior</em> stores to the same address. Only one reordering is allowed: a load may appear to happen before a prior store to a <em>different</em> address (because the load gets its result from the L1 cache while the store sits in the store buffer). This is why the opening example &ldquo;works&rdquo; on x86 without explicit synchronization - TSO is close enough to SC for most producer-consumer patterns. The one pattern it breaks is the store-buffering test below, where each thread writes one variable and then reads the other.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Here is the one reordering TSO does allow, as a concrete test. Start with <code>x = y = 0</code>. Thread 1 runs <code>x = 1; r1 = y</code>. Thread 2 runs <code>y = 1; r2 = x</code>. Under sequential consistency, at least one thread must see the other&rsquo;s write, so <code>r1 = r2 = 0</code> is impossible. On a real x86 machine it happens: each thread&rsquo;s store sits in its own store buffer while its load goes ahead and reads the old value from cache. This &ldquo;store buffering&rdquo; result is the classic litmus test, and it is exactly why Dekker&rsquo;s and Peterson&rsquo;s textbook mutual exclusion algorithms fail on x86 without a fence.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/memory-models-and-atomics/litmus.json"></div>
 <p>ARM provides a significantly weaker model - closer to the theoretical &ldquo;no guarantees unless you ask for them&rdquo; end of the spectrum. The two-thread example fails on ARM without explicit memory barriers.</p>
 <h2 id="the-c11c11-memory-model">The C11/C++11 Memory Model</h2>
@@ -244,6 +251,9 @@ std<span style="color:#f92672">::</span>atomic<span style="color:#f92672">&lt;</
 <h2 id="the-volatile-keyword-what-it-is-and-is-not">The <code>volatile</code> Keyword: What It Is and Is Not</h2>
 <p><code>volatile</code> tells the compiler: do not cache this value in a register; re-read it from the memory location every time it is accessed. Historically used for memory-mapped hardware registers where each read is an observable side effect.</p>
 <p><code>volatile</code> is <em>not</em> sufficient for inter-thread synchronization. It prevents compiler reordering but does not prevent hardware reordering. It does not establish any happens-before relationship. A <code>volatile</code> flag used as a synchronization primitive between threads is a data race and undefined behavior. The GCC documentation is explicit: &ldquo;Do not use <code>volatile</code> for threading.&rdquo;</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> A warning if you also write Java or C#: <code>volatile</code> in those languages means something much stronger. A Java <code>volatile</code> field gives ordering guarantees similar to sequentially consistent atomics: a write to it publishes every earlier write, and a read of it sees them. So <code>volatile boolean ready</code> is a correct way to publish data between threads in Java and a broken one in C and C++. Same keyword, very different contract.</p>
+</blockquote>
 <p>Use <code>std::atomic&lt;T&gt;</code> with <code>memory_order_relaxed</code> if you need atomicity without ordering. Use <code>std::atomic&lt;T&gt;</code> with <code>acquire</code>/<code>release</code> if you need ordering. Use <code>volatile</code> only for memory-mapped hardware registers or signal handlers where you genuinely want each access to hit memory.</p>
 <h2 id="the-double-checked-locking-pattern">The Double-Checked Locking Pattern</h2>
 <p>The classic broken pattern for lazy initialization:</p>

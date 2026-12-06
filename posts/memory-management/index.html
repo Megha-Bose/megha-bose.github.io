@@ -184,6 +184,9 @@
 <p>This mechanism provides three things:</p>
 <p><strong>Isolation:</strong> Process A&rsquo;s virtual address <code>0x400000</code> maps to a different physical frame than Process B&rsquo;s <code>0x400000</code>. The MMU enforces this separation in hardware. No matter how buggy Process A is, it cannot corrupt Process B&rsquo;s memory without a kernel vulnerability.</p>
 <p><strong>Overcommit:</strong> You can allocate 16 GB of virtual address space on a machine with 8 GB of RAM. The kernel only maps physical pages on first access. Many allocations that are reserved but never touched cost nothing real.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Overcommit explains a behavior that seems impossible at first: <code>malloc</code> succeeds, the program runs fine for a while, and then the kernel kills it. On Linux, by default, <code>malloc</code> reserves address space, not RAM. Physical pages are assigned only when you first touch them. If many processes touch their memory at the same time and RAM plus swap run out, there is no failing call left to return an error from, so the kernel&rsquo;s OOM killer picks a process and kills it. In practice, a successful <code>malloc</code> on Linux is a promise the kernel may not be able to keep.</p>
+</blockquote>
 <p><strong>Swap:</strong> When physical RAM is exhausted, the kernel can evict a page to disk (swap), freeing the physical frame for something else. When that virtual address is accessed again, a page fault fires, the kernel reads the page from disk, and execution resumes. Major page faults - requiring disk I/O - cost around 100 µs on an SSD and ~10 ms on a spinning disk: five to seven orders of magnitude slower than an L1 cache hit.</p>
 <h3 id="the-tlb-caching-translations">The TLB: Caching Translations</h3>
 <p>Translating every memory access through a multi-level page table would be catastrophically slow. The <strong>Translation Lookaside Buffer</strong> (TLB) is a small hardware cache of recent virtual-to-physical translations, sitting inside the CPU core. A TLB hit costs ~1 cycle. A TLB miss - requiring a page table walk - costs ~10 - 100 cycles.</p>
@@ -263,6 +266,9 @@ b<span style="color:#f92672">.</span>partner <span style="color:#f92672">=</span
 <p>This handles cycles cleanly. The downside is <strong>stop-the-world pauses</strong> proportional to heap size - genuinely problematic for latency-sensitive applications. Early Java GC was notorious for multi-second pauses on large heaps.</p>
 <h3 id="generational-garbage-collection">Generational Garbage Collection</h3>
 <p>The key empirical insight: <strong>most objects die young</strong>. In typical programs, the vast majority of heap objects are short-lived temporaries - intermediate results, request objects, string buffers. A small fraction survive long enough to be considered &ldquo;old.&rdquo;</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why is collecting the nursery fast? Because a copying collector&rsquo;s work is proportional to the <strong>live</strong> objects, not the garbage. It walks what is reachable, copies those survivors out, and treats the whole nursery as free afterward, without ever looking at the dead objects. If 95% of nursery objects are already dead, a collection touches only the 5% that survived. &ldquo;Most objects die young&rdquo; is what makes this a good deal: the more garbage there is, the cheaper each collection gets, which is the opposite of what intuition suggests.</p>
+</blockquote>
 <p>Generational GC exploits this:</p>
 <ul>
 <li>The <strong>nursery</strong> (young generation) is small and collected frequently. Collection is fast because most objects are dead.</li>

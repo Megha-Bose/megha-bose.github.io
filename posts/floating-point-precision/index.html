@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -216,6 +216,9 @@
 <p>The represented value is:</p>
 <p>$$(-1)^{\text{sign}} \times 1.\text{mantissa} \times 2^{\text{exponent} - 1023}$$</p>
 <p>The leading <code>1.</code> before the mantissa is <strong>implicit</strong> - since every normalized binary number starts with 1, storing that bit would waste space. This &ldquo;hidden bit&rdquo; gives <code>float64</code> an effective 53 bits of mantissa, producing about 15 - 16 significant decimal digits of precision. The range spans roughly $5 \times 10^{-324}$ to $1.8 \times 10^{308}$.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why store the exponent with a bias of 1023 instead of as an ordinary signed number? Because of what it does to sorting. With the sign first, then the biased exponent, then the mantissa, the bit patterns of positive floats are ordered exactly like the numbers they represent: a larger float has a larger 64-bit pattern when read as an unsigned integer. Hardware and sorting routines can compare non-negative floats with plain integer comparison. A two&rsquo;s-complement exponent would have broken that ordering.</p>
+</blockquote>
 <p>A 32-bit float (<code>float32</code>) has 8 exponent bits and 23 mantissa bits - about 7 significant decimal digits and range $1.2 \times 10^{-38}$ to $3.4 \times 10^{38}$.</p>
 <h2 id="special-values-ieee-754s-edge-cases">Special Values: IEEE 754&rsquo;s Edge Cases</h2>
 <p>IEEE 754 reserves certain bit patterns for special values:</p>
@@ -231,6 +234,9 @@ print(math<span style="color:#f92672">.</span>isnan(x))   <span style="color:#75
 <p>Machine epsilon $\varepsilon$ is the gap between 1.0 and the next larger representable float. For <code>float64</code>:</p>
 <p>$$\varepsilon \approx 2.22 \times 10^{-16}$$</p>
 <p>Rounding to nearest, any real number is stored with a relative error of at most $\varepsilon / 2$. Near $10^{10}$, the gap between adjacent representable floats is about $2 \times 10^{-6}$. Floating-point precision is relative to magnitude, not absolute.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Relative precision has a consequence that surprises people: the gaps between floats grow with magnitude. Near 1.0 the spacing is about $2.2 \times 10^{-16}$; near $10^{16}$ it is 2. Above $2^{53} \approx 9 \times 10^{15}$, a double cannot represent every integer, so in Python <code>float(2**53) + 1 == float(2**53)</code> is <code>True</code>. This is why JavaScript, whose numbers are doubles, has <code>Number.MAX_SAFE_INTEGER</code> $= 2^{53} - 1$, and why 64-bit database IDs sent through JSON to a browser can silently change. In <code>float32</code> the limit is much lower: 16,777,217 ($2^{24} + 1$) already cannot be stored.</p>
+</blockquote>
 <div class="sf" data-sf="player" data-src="/data/floating-point-precision/floats.json"></div>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> sys
 print(sys<span style="color:#f92672">.</span>float_info<span style="color:#f92672">.</span>epsilon)  <span style="color:#75715e"># 2.220446049250313e-16</span>

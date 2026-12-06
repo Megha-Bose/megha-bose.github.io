@@ -168,7 +168,7 @@ Here is the concrete version. A square matrix of floats, 4096 × 4096 elements."
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -288,6 +288,9 @@ Here is the concrete version. A square matrix of floats, 4096 × 4096 elements."
             C[i][j] <span style="color:#f92672">+=</span> A[i][k] <span style="color:#f92672">*</span> B[k][j];
 </code></pre></div><p>The inner triple loop works on three 64×64 blocks: 64×64×4 bytes = 16 KB each, well within L1 (32 - 64 KB). The same data is reused repeatedly before eviction. Tiled matrix multiply is 5 - 10× faster than naive for large matrices, and the performance gap grows with matrix size.</p>
 <p>This is why BLAS (Basic Linear Algebra Subroutines) libraries exist - they implement exactly these optimizations, plus SIMD vectorization, for every architecture. <code>numpy.dot</code> calls BLAS under the hood. Writing matrix multiply yourself and matching BLAS performance takes years of expertise.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why can matrix multiplication be optimized so much, while something like adding two vectors cannot? Count the work per byte. Multiplying two $n \times n$ matrices does about $2n^3$ arithmetic operations on $3n^2$ numbers, so each number loaded can be reused about $n$ times, and tiling is how you capture that reuse in cache. Adding two vectors does one operation per pair of numbers loaded, with no reuse at all, so it runs at memory bandwidth no matter how clever the code. This ratio, operations per byte of memory traffic, is called <strong>arithmetic intensity</strong>, and it tells you in advance whether a computation is limited by memory or by compute.</p>
+</blockquote>
 <h2 id="array-of-structs-vs-struct-of-arrays">Array-of-Structs vs Struct-of-Arrays</h2>
 <p>Consider a particle simulation: each particle has position, velocity, and mass. Two ways to represent 1 million particles:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-c" data-lang="c"><span style="color:#75715e">// Array of Structs (AoS)
@@ -312,6 +315,9 @@ Here is the concrete version. A square matrix of floats, 4096 × 4096 elements."
 };
 </code></pre></div><p>The AoS layout is intuitive - one particle, one struct. But if your inner loop only updates positions (<code>x, y, z</code>), each cache line loaded for one particle also contains <code>vx, vy, vz, mass, charge</code> - fields you never touch. Half the cache line is wasted.</p>
 <p>The SoA layout keeps all <code>x</code> values contiguous, all <code>y</code> values contiguous, etc. A position-update loop reads exactly the data it needs, filling cache lines with useful values. SoA typically achieves 2 - 4× speedup for partial-field access.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> SoA is not only a game-engine trick. It is why <strong>columnar</strong> storage formats and databases (Parquet, Arrow, ClickHouse, BigQuery) exist. An analytics query like &ldquo;average order value last month&rdquo; reads two columns out of fifty; a row store must pull every row&rsquo;s fifty fields through memory, while a column store reads just the two contiguous arrays, which also compress well and feed SIMD units directly. Row stores are AoS on disk, and column stores are SoA on disk. The same layout reasoning applies from the L1 cache to the data warehouse.</p>
+</blockquote>
 <p>SoA also enables <strong>SIMD vectorization</strong>: AVX2 can multiply 8 floats in a single instruction, but only if they are contiguous in memory. SoA makes <code>x[i]</code> through <code>x[i+7]</code> contiguous; AoS does not.</p>
 <p>Game engines, physics simulators, and high-performance databases use SoA or a hybrid (structure-of-arrays-of-structs) layout for exactly this reason. This design philosophy is called <strong>Data-Oriented Design</strong> - organize data by access pattern, not by conceptual grouping.</p>
 <h2 id="false-sharing-the-invisible-contention">False Sharing: The Invisible Contention</h2>
