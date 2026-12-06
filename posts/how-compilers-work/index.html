@@ -331,6 +331,10 @@ done:
 <p><strong>Instruction scheduling</strong> reorders instructions to keep the CPU&rsquo;s <strong>pipeline</strong> busy. Modern CPUs overlap many instructions at once and can run several per cycle, but an instruction that needs a result still being computed has to wait. The scheduler fills those waits with independent work.</p>
 <p><strong>Register allocation</strong> maps the unlimited virtual registers onto the few real ones. When too many values are <em>live</em> at once (still needed later), some get <strong>spilled</strong> to memory and reloaded. Two values whose lifetimes overlap can&rsquo;t share a register, so this is <a href="/posts/graph-coloring-algorithms/" target="_blank" rel="noopener noreferrer">graph coloring</a>
 : one node per value, an edge wherever lifetimes overlap, one color per register. Optimal coloring is NP-hard, so compilers use heuristics. Fast JITs use <strong>linear scan</strong>, a single greedy sweep over lifetimes; GCC and LLVM color the interference graph properly for better code.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Register allocation hides a famous hard problem. Build an <strong>interference graph</strong>: one node per variable, and an edge between two variables that are alive at the same time. Assigning $k$ registers so that interfering variables never share one is exactly <a href="/posts/constraint-satisfaction-backtracking/" target="_blank" rel="noopener noreferrer">graph coloring</a>
+ with $k$ colors, which is NP-complete in general. Compilers color greedily with good heuristics, and when the graph needs more colors than the CPU has registers, they &ldquo;spill&rdquo; some variables to memory. A textbook NP-complete problem runs inside every build you do.</p>
+</blockquote>
 <hr>
 <h2 id="why-llvm-changed-everything">Why LLVM Changed Everything</h2>
 <p>Before LLVM, a new language needed years of backend work per CPU, which is why research languages often ran on only one or two architectures. With LLVM, a front end that emits LLVM IR gets x86-64, ARM, RISC-V, WebAssembly and more, at competitive quality.</p>
@@ -346,6 +350,9 @@ done:
 <details>
 <summary>CPython, PyPy, HotSpot, JAX and torch.compile</summary>
 <p><strong>CPython</strong> compiles Python to <em>bytecode</em> (the <code>.pyc</code> files), compact platform-independent instructions that its interpreter executes one at a time in a big C <code>switch</code>. It&rsquo;s simple and portable, but slow.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> This shows that &ldquo;interpreted versus compiled&rdquo; is not really a property of a language. Python is compiled (to bytecode) and then interpreted; Java is compiled to bytecode, interpreted at first, then JIT-compiled to machine code; JavaScript engines do something similar; and C can be interpreted (tools like <code>cling</code> do it). What differs is how far ahead of execution each translation step happens and how much information about the running program it can use.</p>
+</blockquote>
 <p><strong>PyPy</strong> is a JIT for Python built with RPython, its own meta-tracing JIT framework. It finds hot loops, compiles them to machine code, and specializes them for the types it observes. CPU-bound pure-Python code often runs several times faster. It helps far less with code that spends its time inside C extensions like NumPy, which are already compiled.</p>
 <p><strong>Java&rsquo;s HotSpot</strong> interprets bytecode at first, compiles warm methods with a quick compiler (C1), then recompiles the hottest with an aggressive one (C2). Long-running Java often gets close to C++ speed.</p>
 <p><strong>JAX</strong> compiles by <em>tracing</em>. <code>jax.jit(f)(x)</code> runs <code>f</code> on abstract tracer values that record every operation instead of computing numbers, producing a graph in XLA&rsquo;s HLO IR, which XLA compiles and caches for those input shapes. There&rsquo;s no lexer or parser at all; the &ldquo;source&rdquo; is just the operations performed. The catch: Python <code>if</code> statements on traced values are frozen at trace time.</p>

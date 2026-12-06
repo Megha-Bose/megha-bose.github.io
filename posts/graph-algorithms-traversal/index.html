@@ -166,7 +166,7 @@ His move was to throw away everything that didn&rsquo;t matter." />
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -209,6 +209,10 @@ His move was to throw away everything that didn&rsquo;t matter." />
                 queue<span style="color:#f92672">.</span>append(v)
     <span style="color:#66d9ef">return</span> dist, parent                    <span style="color:#75715e"># parent pointers trace each shortest path back</span>
 </code></pre></div><p><strong>Depth-first search</strong> uses a stack, usually the call stack via recursion: dive as deep as possible, and back up only at a dead end. Its paths aren&rsquo;t shortest, but its <em>structure</em> is very useful. A vertex <strong>finishes</strong> only after everything reachable from it has finished, and running into a vertex that&rsquo;s still on the current path reveals a <strong>cycle</strong>.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Recursive DFS has a practical trap on large graphs: Python&rsquo;s default <a href="/posts/recursion-when-functions-call-themselves/" target="_blank" rel="noopener noreferrer">recursion limit</a>
+ is 1,000, so a DFS down a long path, such as a linked chain of 100,000 nodes, crashes with <code>RecursionError</code>. The fix is an explicit stack. Be careful, though: the simple &ldquo;pop a node, push all its neighbors&rdquo; loop does not visit nodes in the same order as recursive DFS, and it does not give you finish times. Algorithms that rely on finish order (topological sort, SCCs) need an iterative version that tracks which neighbor each node is up to.</p>
+</blockquote>
 <details>
 <summary>Code: DFS with cycle detection and finish order</summary>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">dfs</span>(graph):
@@ -249,6 +253,9 @@ finish_order, cycle <span style="color:#f92672">=</span> dfs(graph)
 <div class="sf" data-sf="player" data-src="/data/graph-algorithms-traversal/kahn.json">This is an interactive animation. It needs JavaScript to run.</div>
 <p>If the output ends up shorter than the graph, some counts never reached zero: there&rsquo;s a cycle, so no valid order exists.</p>
 <p><strong>The DFS way</strong> is just as fast: run DFS and <strong>reverse the finish order</strong>. If $u \to v$, DFS finishes $v$ (and everything after it) before it can finish $u$, so reversing puts $u$ first. For a chain $A \to B \to C$: finish order C, B, A; reversed, A, B, C.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why does reversing the finish order give a valid topological order? Take any edge $u \to v$. When DFS is exploring $u$, either $v$ is already finished, or $v$ is still unvisited and will be explored and finished from inside $u$&rsquo;s call. ($v$ cannot be &ldquo;in progress,&rdquo; because that would mean a path from $v$ back to $u$, which together with the edge makes a cycle.) Either way, $v$ finishes before $u$. So every edge points from a later finish to an earlier one, and reversing the finish order puts every $u$ before its $v$.</p>
+</blockquote>
 <details>
 <summary>Code: both topological sorts</summary>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">from</span> collections <span style="color:#f92672">import</span> deque, defaultdict

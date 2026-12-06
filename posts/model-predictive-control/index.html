@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          11 min read
+          12 min read
         </div>
       </div>
     </header>
@@ -204,6 +204,10 @@ $$x_{t+N} \in \mathcal{X}_f$$</p>
 <p>Let $(u_t^{\ast}, \ldots, u_{t+N-1}^{\ast})$ be the optimal solution. Apply only the first input: $u_t \leftarrow u_t^{\ast}$. Observe $x_{t+1}$, shift the window to $[t+1, t+N]$, and repeat.</p>
 <div class="sf" data-sf="player" data-src="/data/model-predictive-control/park.json"></div>
 <p>Switch to <strong>LQR + clipping</strong> for the contrast. LQR is the optimal controller when there are no limits, and it is optimizing the very same cost. But it has no idea the motor saturates, so it brakes too late. MPC&rsquo;s plan knew about both limits all along.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> LQR has a well-known twin. Its optimal gain comes from solving a <strong>Riccati equation</strong> backward in time, and the <a href="/posts/kalman-filtering/" target="_blank" rel="noopener noreferrer">Kalman filter</a>
+ estimates hidden states by solving a Riccati equation of the same form forward in time. Kalman himself noticed this duality: optimal control of a linear system with quadratic cost and optimal estimation of a linear system with Gaussian noise are the same mathematics with time and matrices transposed. MPC adds constraints to the control side; moving-horizon estimation adds them to the estimation side.</p>
+</blockquote>
 <p>Three components of the formulation need careful design. The <strong>prediction horizon</strong> $N$ trades off computation against approximation quality: larger $N$ gives a better approximation to the infinite-horizon cost but requires solving a larger optimization problem. The <strong>terminal cost</strong> $V_f : \mathbb{R}^n \to \mathbb{R}$ approximates the tail cost $\sum_{k=N}^{\infty} \ell(x_{t+k}, u_{t+k})$ - it must be chosen to ensure stability. The <strong>terminal set</strong> $\mathcal{X}_f \subseteq \mathcal{X}$ constrains where the state can be at the end of the horizon, serving as both a stability mechanism and a recursive feasibility guarantee.</p>
 <p>The key insight is that re-solving the optimization at each step with the new measured state $x_{t+1}$ provides <strong>feedback</strong>. Disturbances and model errors that push the state off the predicted trajectory are corrected automatically - the optimization simply starts from the actual current state rather than the predicted one. This gives MPC a useful degree of robustness to model mismatch, even though the model used in the optimization never perfectly matches reality. (Guaranteed robustness takes more care: see tube MPC below.)</p>
 <hr>
@@ -260,6 +264,10 @@ This preserves feasibility of the QP even when the hard constraint set would be 
 <p>The connection to dynamic programming is exact. The optimal value function $V^{\ast}(x)$ for the infinite-horizon problem satisfies the Bellman equation:
 $$V^{\ast}(x) = \min_u \left[ \ell(x,u) + V^{\ast}(f(x,u)) \right]$$
 MPC approximates this by truncating at horizon $N$ and replacing the tail with $V_f \approx V^{\ast}$. If $V_f = V^{\ast}$ exactly, MPC recovers the globally optimal policy regardless of $N$. In practice $V_f$ is an approximation, and larger $N$ reduces the approximation error.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If the receding horizon sounds familiar from game-playing AI, it should. AlphaZero at each move searches a tree of possible futures with its model of the game, plays only the first move of the best line, and searches again from the new position. That is MPC with <a href="/posts/monte-carlo-tree-search-llms/" target="_blank" rel="noopener noreferrer">tree search</a>
+ in place of a QP solver, and a learned value network as the terminal cost. Plan far, commit to one step, replan: the same loop flies drones and plays Go.</p>
+</blockquote>
 <p><strong>Learned models:</strong> given data $\{(x_t, u_t, x_{t+1})\}$, fit a model $\hat{f}$ - linear regression, Gaussian process, neural network - and use it in the MPC optimization. This is the core of <strong>learning-based MPC</strong>. The model error introduces a mismatch between the optimization and reality, which can be bounded using robust MPC techniques (tube MPC, stochastic MPC).</p>
 <p><strong>MPC as a safety filter for RL:</strong> a learned policy $\pi_\theta$ may be performant on average but occasionally violate safety constraints. MPC can act as a <strong>safety layer</strong>: at each step, check whether applying $\pi_\theta(x_t)$ leads to a safe trajectory; if not, substitute the MPC action. This recovers constraint satisfaction guarantees without retraining the policy.</p>
 <p><strong>Value function approximation:</strong> in model-based RL, the learned value function $\hat{V}$ is a natural candidate for the terminal cost $V_f$ in MPC. This closes the loop between the two frameworks - RL learns a better tail-cost approximation, MPC uses it to improve finite-horizon planning, and the improved policy generates better data for RL.</p>
