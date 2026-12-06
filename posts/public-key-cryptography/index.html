@@ -260,6 +260,9 @@
 <p>$$\text{Enc}(m) = (0x00 \| 0x02 \| \text{random bytes} \| 0x00 \| m)^e \bmod N$$</p>
 <p>The random bytes make encryption non-deterministic, defeating small-message and common-modulus attacks. This was the standard for TLS key transport for many years.</p>
 <p>But broken under CCA: <strong>Bleichenbacher&rsquo;s 1998 attack</strong> showed that if a TLS server reveals whether a decrypted ciphertext begins with $0x00\ 0x02$ (a PKCS conformant message - often just an error code), an adversary can iteratively query the server with crafted ciphertexts and narrow down the plaintext. The attack requires roughly $10^6$ adaptive queries. The padding format itself becomes an oracle. Variants kept surfacing: the 2017 ROBOT study found 27 of the top 100 websites still exposed to it. TLS 1.3 removed RSA key transport entirely, partly for this reason.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Bleichenbacher&rsquo;s attack refused to stay in 1998. Servers patched it by hiding which padding check failed, but any remaining difference in error messages or timing revived it. In 2017 the <strong>ROBOT</strong> study found the same attack still worked against servers from several major vendors and against well-known websites. The lasting fix was structural: TLS 1.3 removed RSA key exchange entirely, keeping only ephemeral (EC)Diffie-Hellman, and new designs use RSA-OAEP or avoid RSA encryption altogether. Padding oracles are a lesson that &ldquo;almost CCA-secure&rdquo; is not secure.</p>
+</blockquote>
 <p><strong>RSA-OAEP (Optimal Asymmetric Encryption Padding).</strong> The current standard. The message is mixed with randomness through a pair of hash-based mask generating functions before encrypting:</p>
 <ol>
 <li>Choose random $r \leftarrow \{0,1\}^k$.</li>
