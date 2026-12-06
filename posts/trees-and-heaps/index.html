@@ -166,7 +166,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -272,6 +272,10 @@ flowchart LR
 </script>
 
 <p><strong>Red-black trees</strong> use a looser rule: color each node red or black, never allow two reds in a row, and give every root-to-leaf path the same number of black nodes. That caps the height at $2\log_2(n + 1)$, and needs fewer rotations than AVL, which suits write-heavy workloads. C++&rsquo;s <code>std::map</code>, Java&rsquo;s <code>TreeMap</code> and the Linux scheduler all use them.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Red-black rules look arbitrary until you see where they come from. Merge each black node with its red children and you get a node with one, two, or three keys, which is exactly a <strong>2-3-4 tree</strong>, the smallest kind of <a href="#b-trees-trees-for-disks" target="_blank" rel="noopener noreferrer">B-tree</a>
+ described below. &ldquo;No red node has a red child&rdquo; says these merged nodes never get too big, and &ldquo;every path has the same number of black nodes&rdquo; says the 2-3-4 tree is perfectly balanced. Red-black trees are B-trees encoded in binary nodes, which is why Sedgewick could design the much simpler left-leaning variant directly from that view.</p>
+</blockquote>
 <div class="mermaid">
 flowchart TD
     A["7"]:::black --> B["3"]:::red & C["18"]:::red
@@ -334,6 +338,9 @@ flowchart TD
 <h2 id="b-trees-trees-for-disks">B-Trees: Trees for Disks</h2>
 <p>On a spinning disk, one read costs roughly 100,000 times a memory access. A balanced binary tree over a billion records is about 30 levels deep, so 30 disk reads per lookup. Far too slow.</p>
 <p>The fix is <strong>fat nodes</strong>. A B-tree node holds many sorted keys, sized to fill one disk block, and has one more child than it has keys. With hundreds of keys per node, a billion records fit in a tree 3 or 4 levels deep: 3 or 4 reads per lookup.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> How flat is &ldquo;fat&rdquo;? With 500 keys per node, a B-tree of height 4 can index $500^4 \approx 6 \times 10^{10}$ keys. The top two levels hold only about 250,000 keys, small enough to stay cached in memory permanently, so finding any one of tens of billions of rows costs one or two disk reads. That is why database indexes on huge tables still answer point lookups in milliseconds, and why the number that matters for disk-based trees is fan-out, not $\log_2 n$.</p>
+</blockquote>
 <div class="mermaid">
 flowchart TD
     A["10 | 20 | 30"] --> B["3 | 7"] & C["13 | 17"] & D["23 | 27"] & E["35 | 40"]
