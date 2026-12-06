@@ -164,7 +164,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          5 min read
+          6 min read
         </div>
       </div>
     </header>
@@ -210,6 +210,10 @@
 <h2 id="arc-consistency-propagating-further">Arc Consistency: Propagating Further</h2>
 <p><strong>Arc consistency</strong> pushes the same idea through chains of constraints. An arc $(X_i, X_j)$ is consistent if every value of $X_i$ has at least one compatible value of $X_j$, its <em>support</em>. A value with no support can never appear in a solution, so delete it immediately.</p>
 <p><strong>AC-3</strong> keeps a worklist of arcs. Whenever a domain shrinks, the arcs pointing into that variable go back on the list, since their supports might have just disappeared:</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> If you read the <a href="/posts/sat-constraint-satisfaction/" target="_blank" rel="noopener noreferrer">SAT post</a>
+, this will look familiar. <strong>Unit propagation</strong> in a SAT solver (&ldquo;this clause has only one unassigned literal left, so it must be true&rdquo;) is arc consistency applied to Boolean constraints, and it is where modern solvers spend most of their time. SAT solvers and CSP solvers are close relatives: both interleave a guess with as much forced deduction as possible, and both win by making the deduction cheap and the guessing rare.</p>
+</blockquote>
 <pre tabindex="0"><code>AC3(csp):
     queue = every arc (Xi, Xj)
     while queue is not empty:
@@ -230,6 +234,9 @@ Revise(Xi, Xj):
 <hr>
 <h2 id="variable-ordering-fail-first">Variable Ordering: Fail First</h2>
 <p>Which variable you assign next matters enormously.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> The two standard heuristics can look contradictory: pick the variable <strong>most</strong> likely to fail, then give it the value <strong>least</strong> likely to cause failure. They answer different questions. Every variable has to be assigned eventually, so if one of them is doomed, you want to discover that at the top of the tree, where a failure prunes the most. But among values, you only need one that works, so you try the one that leaves the most options open for everything else. Fail early on variables; succeed early on values.</p>
+</blockquote>
 <ul>
 <li><strong>Minimum remaining values (MRV)</strong>: choose the variable with the fewest legal values left, $X^* = \arg\min |D_X|$. If one has a single option, there&rsquo;s no real choice; if one has zero, you&rsquo;ve found a dead end immediately. Tackling the most constrained variable first discovers failures while the subtrees beneath them are still small.</li>
 <li><strong>Degree heuristic</strong>: to break MRV ties, choose the variable involved in the most constraints with unassigned variables, since it prunes the most.</li>

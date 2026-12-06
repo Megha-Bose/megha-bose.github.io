@@ -167,7 +167,7 @@ So is appending $O(n)$? For that one unlucky call, yes. But ask what $n$ appends
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          6 min read
+          7 min read
         </div>
       </div>
     </header>
@@ -192,6 +192,9 @@ So is appending $O(n)$? For that one unlucky call, yes. But ask what $n$ appends
 <p>Start with capacity 1 and append $n$ times. Every append writes once: $n$ in total. Resizes happen at sizes 1, 2, 4, 8, &hellip;, and each copies everything present:</p>
 <p>$$1 + 2 + 4 + \cdots + 2^{\lfloor \log_2 n \rfloor} &lt; 2n$$</p>
 <p>since each term is double the one before, so the sum is less than twice the largest term, which is at most $n$. Total: less than $n + 2n = 3n$. <strong>Per append: at most 3, so $O(1)$ amortized</strong>, even though one append can cost $O(n)$.</p>
+<blockquote>
+<p><strong>Discomfort check.</strong> Why double, rather than grow by a fixed amount? Grow by 1,000 slots each time and the copies cost $1000 + 2000 + 3000 + \cdots$ up to $n$, which sums to about $n^2 / 2000$, which is $O(n^2)$ total and $O(n)$ per append, no matter how large the step. Only multiplicative growth makes the copies form a geometric series that sums to $O(n)$. The factor does not have to be 2: some implementations use 1.5, which wastes less memory and lets freed blocks be reused, at the price of copying a bit more often. Any factor greater than 1 gives amortized $O(1)$.</p>
+</blockquote>
 <hr>
 <h2 id="method-2-the-accounting-method">Method 2: The Accounting Method</h2>
 <p>Charge each operation a fixed fee. When an operation costs less than its fee, bank the difference as credit. When one costs more, pay from the bank. The single rule: <strong>the bank must never go negative.</strong> If a fee of $f$ always keeps the bank solvent, every operation is $O(f)$ amortized.</p>
@@ -213,6 +216,10 @@ So is appending $O(n)$? For that one unlucky call, yes. But ask what $n$ appends
 <p>Every append is exactly 3 amortized: the potential&rsquo;s drop swallows the copying cost.</p>
 <blockquote>
 <p><strong>&ldquo;Why not just call append $O(n)$ worst case?&quot;</strong> Because charging every operation its worst case badly overcounts. That would put $n$ appends at $O(n^2)$, when we&rsquo;ve just proved they cost $O(n)$. Dynamic arrays would look no better than linked lists, when in practice they&rsquo;re far faster. Amortized analysis gives the accurate picture.</p>
+</blockquote>
+<blockquote>
+<p><strong>Discomfort check.</strong> One honest caveat: amortized bounds say nothing about any single operation, and sometimes a single operation is what matters. A dynamic array that resizes in the middle of a 60 frames-per-second game loop, or a hash table that rehashes 50 million keys while a user waits, still causes a visible stall. Real-time and latency-sensitive systems therefore <strong>deamortize</strong>: they spread the expensive work over many cheap operations (as Redis does with <a href="/posts/hash-maps-and-o1-lookup/" target="_blank" rel="noopener noreferrer">incremental rehashing</a>
+), trading a slightly higher constant for a guaranteed worst case.</p>
 </blockquote>
 <hr>
 <h2 id="application-splay-trees">Application: Splay Trees</h2>
