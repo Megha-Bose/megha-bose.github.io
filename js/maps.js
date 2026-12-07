@@ -120,6 +120,24 @@
     var wrap = h('div', { class: 'sf-map-wrap' }, [plot]);
     ui.body.appendChild(wrap);
 
+    // On narrow screens the diagram is replaced (via CSS) by the same concepts as grouped, tappable chips.
+    var chips = {};
+    var listView = h('div', { class: 'sf-map-list' });
+    (spec.groups || []).forEach(function (g) {
+      var row = h('div', { class: 'sf-map-list-group' }, [h('p', { class: 'sf-rowlabel', style: 'color:' + (TOK[g.tok] || g.tok), text: g.label })]);
+      var box = h('div', { class: 'sf-chips' });
+      spec.nodes.forEach(function (n) {
+        if (n.g !== g.id) return;
+        var c = h('button', { class: 'sf-chip sf-chip-btn sf-map-chip', type: 'button', style: '--tok:' + boxes[n.id].col, text: String(n.label).replace(/\n/g, ' '),
+          onclick: function () { st.focus = n.id; render(); card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+        chips[n.id] = c;
+        box.appendChild(c);
+      });
+      row.appendChild(box);
+      listView.appendChild(row);
+    });
+    ui.body.appendChild(listView);
+
     var card = h('div', { class: 'sf-map-card' });
     ui.body.appendChild(card);
 
@@ -195,6 +213,10 @@
         b.g.style.opacity = on ? '' : 0.18;
         b.rect.style.fill = (st.focus === k || (!st.focus && step && step.focus === k)) ? b.col : '';
         b.g.classList.toggle('is-sel', st.focus === k || (!st.focus && !!step && step.focus === k));
+        if (chips[k]) {
+          chips[k].style.opacity = on ? '' : 0.35;
+          chips[k].classList.toggle('is-sel', st.focus === k || (!st.focus && !!step && step.focus === k));
+        }
       });
       edgeEls.forEach(function (x) {
         var on = !lit || (lit[x.e.u] && lit[x.e.v] && (!st.focus || x.e.u === st.focus || x.e.v === st.focus));
@@ -257,7 +279,8 @@
     var meters = h('div', { class: 'sf-lab-meters' });
     var verdict = h('p', { class: 'sf-lab-verdict' });
     var findings = h('ul', { class: 'sf-lab-findings' });
-    ui.body.appendChild(h('div', { class: 'sf-lab-result' }, [verdict, meters, findings]));
+    ui.body.appendChild(h('div', { class: 'sf-lab-result' }, [verdict, meters, findings,
+      h('p', { class: 'sf-note', text: spec.note || 'Grades are rules of thumb that encode common failure modes, not measurements of a real system. Real designs depend on numbers this lab leaves out.' })]));
 
     function choose(s) {
       sc = s;

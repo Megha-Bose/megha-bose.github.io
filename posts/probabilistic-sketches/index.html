@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
-    <link rel="stylesheet" href="/css/algo-demos.css?v=1796621647" />
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1796623335" />
     <script src="/js/algo-demos.js?v=1795420903" defer></script>
     <script src="/js/player.js?v=1795704078" defer></script>
 
@@ -205,7 +205,7 @@
 <p>The standard error is about $1.04/\sqrt{m}$. With $m = 16384$ registers of 6 bits each (12 KB), that is 0.81%, whether the true count is a thousand or a billion. Watch the error band in the demo: it depends on $m$, not on how many items you have counted.</p>
 <div class="sf" data-sf="player" data-src="/data/probabilistic-sketches/sketches.json"></div>
 <h3 id="in-practice">In practice</h3>
-<p>Redis exposes HyperLogLog as <code>PFADD</code>, <code>PFCOUNT</code> and <code>PFMERGE</code> (the PF honours Philippe Flajolet). BigQuery&rsquo;s <code>APPROX_COUNT_DISTINCT</code>, Presto, Druid and Spark use <strong>HyperLogLog++</strong>, Google&rsquo;s 2013 refinement. It uses 64-bit hashes so huge counts do not saturate, applies an empirical bias correction in the middle range, and uses a sparse representation when few registers are set, so small sets cost far less than 12 KB.</p>
+<p>Redis exposes HyperLogLog as <code>PFADD</code>, <code>PFCOUNT</code> and <code>PFMERGE</code> (the PF honours Philippe Flajolet). BigQuery&rsquo;s <code>APPROX_COUNT_DISTINCT</code> and Spark&rsquo;s <code>approx_count_distinct</code> use <strong>HyperLogLog++</strong>, Google&rsquo;s 2013 refinement, and most other analytics engines use a HyperLogLog variant. It uses 64-bit hashes so huge counts do not saturate, applies an empirical bias correction in the middle range, and uses a sparse representation when few registers are set, so small sets cost far less than 12 KB.</p>
 <p>What HyperLogLog cannot do well is <strong>intersections</strong>. $|A \cap B| = |A| + |B| - |A \cup B|$ works in principle, but the absolute error of each term is a percentage of a large number, so a small intersection gets swamped. For similarity between sets, <strong>MinHash</strong> is the better tool: keep the minimum hash value of each set, and the probability that two sets share the same minimum equals their Jaccard similarity.</p>
 <h2 id="count-min-sketch-how-often">Count-Min Sketch: How Often?</h2>
 <p>HyperLogLog counts distinct items. Often you want the count <em>of each</em> item: how many times has this IP address hit us, which products are trending.</p>
@@ -225,7 +225,7 @@
 <p>Averages hide problems, so latency is monitored by percentiles. But exact percentiles need every value, and you cannot average the p99 of two servers to get the p99 of both.</p>
 <ul>
 <li><strong>t-digest</strong> (Dunning) clusters values into centroids, each with a mean and a count, and lets clusters be large in the middle of the distribution but tiny near the tails. That gives very accurate extreme percentiles (p99, p99.9) in a few kilobytes, and digests merge by combining centroids. Elasticsearch and many metrics pipelines use it.</li>
-<li><strong>KLL</strong> (Karnin, Lang and Liberty, 2016) keeps a hierarchy of buffers. When a level fills up, it sorts the buffer and promotes every other element, chosen at a random offset, to the next level with double the weight. It has provably optimal space for a given rank error, and is what Apache DataSketches and BigQuery&rsquo;s <code>APPROX_QUANTILES</code> build on.</li>
+<li><strong>KLL</strong> (Karnin, Lang and Liberty, 2016) keeps a hierarchy of buffers. When a level fills up, it sorts the buffer and promotes every other element, chosen at a random offset, to the next level with double the weight. It has provably optimal space for a given rank error, and is the quantile sketch in Apache DataSketches and behind BigQuery&rsquo;s <code>KLL_QUANTILES</code> functions.</li>
 </ul>
 <p>Prometheus histograms take the simplest route: fixed buckets. They are mergeable and cheap, but only as accurate as the bucket boundaries you chose.</p>
 <h2 id="choosing-a-sketch">Choosing a Sketch</h2>
