@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Probabilistic Sketches - Counting Billions in Kilobytes // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1796621647" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Probabilistic Sketches - Counting Billions in Kilobytes"/>
+<meta name="twitter:description" content="Helpful context:
+ Hash Maps - Trading Space for Constant-Time Lookup  Bloom Filters - Answering &ldquo;Definitely Not&rdquo; in Constant Space  Randomized Algorithms - When a Coin Flip Beats Careful Thinking    How many distinct users visited the site today? Which search queries are the most frequent this hour? What is the 99th percentile latency across ten thousand servers? Each question has an exact answer, and each exact answer needs memory proportional to the data."/>
+
+    <meta property="og:title" content="Probabilistic Sketches - Counting Billions in Kilobytes" />
+<meta property="og:description" content="Helpful context:
+ Hash Maps - Trading Space for Constant-Time Lookup  Bloom Filters - Answering &ldquo;Definitely Not&rdquo; in Constant Space  Randomized Algorithms - When a Coin Flip Beats Careful Thinking    How many distinct users visited the site today? Which search queries are the most frequent this hour? What is the 99th percentile latency across ten thousand servers? Each question has an exact answer, and each exact answer needs memory proportional to the data." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/probabilistic-sketches/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-07T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-07T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/posts/start-here/">Start Here</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/computer-systems/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Probabilistic Sketches - Counting Billions in Kilobytes</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          10 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/hash-maps-and-o1-lookup/" target="_blank" rel="noopener noreferrer">Hash Maps - Trading Space for Constant-Time Lookup</a>
+</li>
+<li><a href="/posts/bloom-filters/" target="_blank" rel="noopener noreferrer">Bloom Filters - Answering &ldquo;Definitely Not&rdquo; in Constant Space</a>
+</li>
+<li><a href="/posts/randomized-algorithms/" target="_blank" rel="noopener noreferrer">Randomized Algorithms - When a Coin Flip Beats Careful Thinking</a>
+</li>
+</ul>
+<hr>
+<p>How many distinct users visited the site today? Which search queries are the most frequent this hour? What is the 99th percentile latency across ten thousand servers? Each question has an exact answer, and each exact answer needs memory proportional to the data. To count distinct users exactly you must remember every user you have seen: a billion 64-bit ids is 8 GB, per day, per metric.</p>
+<p>A <strong>sketch</strong> is a small summary of a stream that answers one kind of question approximately, with an error bound you choose in advance, in memory that does not grow (or grows only logarithmically) with the data. The <a href="/posts/bloom-filters/" target="_blank" rel="noopener noreferrer">Bloom filter</a>
+ is the best-known sketch, answering membership. This post covers the others you will meet in practice: <strong>HyperLogLog</strong> for distinct counts, <strong>count-min</strong> for frequencies, <strong>reservoir sampling</strong> for uniform samples, and <strong>t-digest</strong> and <strong>KLL</strong> for quantiles.</p>
+<p>All of them follow one recipe: use a hash function to turn data into random-looking bits, keep a few statistics of those bits, and accept an error that shrinks as you give the sketch more memory.</p>
+<h2 id="three-properties-that-make-sketches-useful">Three Properties That Make Sketches Useful</h2>
+<ul>
+<li><strong>Bounded memory.</strong> The size is set by the accuracy you want, not by the size of the stream.</li>
+<li><strong>One pass.</strong> Each item is processed once on arrival and never revisited. Sketches work on streams too large or too fast to store.</li>
+<li><strong>Mergeable.</strong> Two sketches built on different machines or different days can be combined into the sketch of the union. This is what makes them practical at scale: each server keeps its own, and a query merges them. Distinct users this week is the merge of seven daily sketches, with no reprocessing.</li>
+</ul>
+<p>That last property should look familiar. A HyperLogLog merge is an element-wise max, a count-min merge is element-wise addition, and both are commutative, associative and (for max) idempotent. A HyperLogLog is a <a href="/posts/crdts-collaborative-editing/" target="_blank" rel="noopener noreferrer">CRDT</a>
+.</p>
+<h2 id="hyperloglog-counting-distinct-items">HyperLogLog: Counting Distinct Items</h2>
+<h3 id="the-intuition-runs-of-heads">The intuition: runs of heads</h3>
+<p>Flip a fair coin repeatedly and record the longest run of heads you see at the start of a sequence. If someone tells you &ldquo;the longest initial run I saw was 10 heads in a row&rdquo;, you would guess they performed about $2^{10}$ sequences, since a run of 10 has probability $2^{-10}$.</p>
+<p>Hash every item to a uniformly random 64-bit string and look at its leading zeros. A hash starting with $k$ zeros appears with probability $2^{-(k+1)}$. If the maximum number of leading zeros seen across all items is $k$, the number of <em>distinct</em> items is probably around $2^{k}$. Duplicates do not matter, because the same item always produces the same hash. This is the idea behind Flajolet and Martin&rsquo;s 1985 algorithm, and the whole state is a single small number.</p>
+<p>One maximum is a very noisy estimate: a single lucky hash can double it.</p>
+<h3 id="stochastic-averaging">Stochastic averaging</h3>
+<p>HyperLogLog (Flajolet, Fusy, Gandouet and Meunier, 2007) reduces the noise by splitting the stream into $m = 2^b$ substreams. The first $b$ bits of each hash pick one of $m$ <strong>registers</strong>, and the remaining bits are used for the leading-zero count. Each register keeps the maximum it has seen, $M_j$. Each register sees about $n/m$ distinct items, so the estimate combines them:</p>
+<p>$$\hat n = \alpha_m \, m^2 \left(\sum_{j=1}^{m} 2^{-M_j}\right)^{-1}.$$</p>
+<p>That is $m$ times the <strong>harmonic mean</strong> of the per-register estimates $2^{M_j}$, with a constant $\alpha_m \approx 0.7213$ correcting a systematic bias. The harmonic mean matters: it is dominated by the small values, so one register with an unusually long run cannot inflate the estimate much. When many registers are still zero (small counts), the algorithm switches to <strong>linear counting</strong>, estimating $n \approx m \ln(m / V)$ from the number $V$ of empty registers.</p>
+<p>The standard error is about $1.04/\sqrt{m}$. With $m = 16384$ registers of 6 bits each (12 KB), that is 0.81%, whether the true count is a thousand or a billion. Watch the error band in the demo: it depends on $m$, not on how many items you have counted.</p>
+<div class="sf" data-sf="player" data-src="/data/probabilistic-sketches/sketches.json"></div>
+<h3 id="in-practice">In practice</h3>
+<p>Redis exposes HyperLogLog as <code>PFADD</code>, <code>PFCOUNT</code> and <code>PFMERGE</code> (the PF honours Philippe Flajolet). BigQuery&rsquo;s <code>APPROX_COUNT_DISTINCT</code>, Presto, Druid and Spark use <strong>HyperLogLog++</strong>, Google&rsquo;s 2013 refinement. It uses 64-bit hashes so huge counts do not saturate, applies an empirical bias correction in the middle range, and uses a sparse representation when few registers are set, so small sets cost far less than 12 KB.</p>
+<p>What HyperLogLog cannot do well is <strong>intersections</strong>. $|A \cap B| = |A| + |B| - |A \cup B|$ works in principle, but the absolute error of each term is a percentage of a large number, so a small intersection gets swamped. For similarity between sets, <strong>MinHash</strong> is the better tool: keep the minimum hash value of each set, and the probability that two sets share the same minimum equals their Jaccard similarity.</p>
+<h2 id="count-min-sketch-how-often">Count-Min Sketch: How Often?</h2>
+<p>HyperLogLog counts distinct items. Often you want the count <em>of each</em> item: how many times has this IP address hit us, which products are trending.</p>
+<p>A count-min sketch (Cormode and Muthukrishnan, 2005) is a $d \times w$ array of counters and $d$ independent hash functions, one per row. To add an item, hash it with each function and increment one counter in each row. To estimate an item&rsquo;s count, read its $d$ counters and return the <strong>minimum</strong>.</p>
+<p>Why the minimum? Every counter holding item $x$ also holds every other item that hashed to the same cell, so each counter is the true count <em>plus</em> collision noise, never less. The least-noisy row gives the best estimate, and the estimate is never too low. With a total stream length $N$, choosing $w = \lceil e/\varepsilon \rceil$ and $d = \lceil \ln(1/\delta) \rceil$ guarantees</p>
+<p>$$\hat f_x \le f_x + \varepsilon N \quad \text{with probability at least } 1 - \delta.$$</p>
+<p>The proof is two lines. In one row, the expected collision noise on $x$ is at most $N/w = \varepsilon N / e$, so by Markov&rsquo;s inequality the noise exceeds $\varepsilon N$ with probability at most $1/e$. The rows are independent, so all $d$ rows exceed it with probability at most $e^{-d} = \delta$.</p>
+<p>Notice what the guarantee says: the error is relative to the <em>total</em> stream, not to the item. Count-min is accurate for frequent items and useless for rare ones, whose true counts are below the noise. That is exactly what you need for <strong>heavy hitters</strong>. Keep a count-min sketch plus a small heap of the top $k$ items by estimated count, and you can track the most frequent queries, flows or products in fixed memory. Network routers, DDoS detectors and trending-topic systems all use this pattern.</p>
+<p>Two refinements are worth knowing. <strong>Conservative update</strong> only increments the counters currently at the minimum, which noticeably reduces overestimation. The <strong>count sketch</strong> (Charikar, Chen and Farach-Colton) multiplies each update by a random $\pm 1$ per row and returns the median, which gives an unbiased estimate with error relative to the $\ell_2$ norm of the frequencies rather than the total. That is better when a few items dominate.</p>
+<h2 id="reservoir-sampling-a-fair-sample-of-an-unknown-stream">Reservoir Sampling: A Fair Sample of an Unknown Stream</h2>
+<p>You want $k$ items chosen uniformly at random from a stream whose length you do not know in advance, such as a sample of today&rsquo;s log lines. Store everything and sample at the end? That defeats the point.</p>
+<p><strong>Algorithm R</strong> keeps a reservoir of $k$ items. The first $k$ items go straight in. Item number $i &gt; k$ replaces a uniformly random reservoir slot with probability $k/i$, and is discarded otherwise.</p>
+<p>The proof is a telescoping product. Item $i$ enters with probability $k/i$. At each later step $j$, it is evicted only if item $j$ is admitted and picks its slot, with probability $\frac{k}{j} \cdot \frac{1}{k} = \frac1j$. So it survives to the end of a stream of length $n$ with probability</p>
+<p>$$\frac{k}{i} \prod_{j=i+1}^{n} \left(1 - \frac1j\right) = \frac{k}{i} \cdot \frac{i}{n} = \frac{k}{n},$$</p>
+<p>the same for every item. <strong>Weighted reservoir sampling</strong> (Efraimidis and Spirakis) gives item $i$ the random key $u^{1/w_i}$ and keeps the $k$ largest, which samples proportionally to weight $w_i$, and the same trick works in parallel since &ldquo;keep the $k$ largest keys&rdquo; is mergeable.</p>
+<h2 id="quantiles-t-digest-and-kll">Quantiles: t-digest and KLL</h2>
+<p>Averages hide problems, so latency is monitored by percentiles. But exact percentiles need every value, and you cannot average the p99 of two servers to get the p99 of both.</p>
+<ul>
+<li><strong>t-digest</strong> (Dunning) clusters values into centroids, each with a mean and a count, and lets clusters be large in the middle of the distribution but tiny near the tails. That gives very accurate extreme percentiles (p99, p99.9) in a few kilobytes, and digests merge by combining centroids. Elasticsearch and many metrics pipelines use it.</li>
+<li><strong>KLL</strong> (Karnin, Lang and Liberty, 2016) keeps a hierarchy of buffers. When a level fills up, it sorts the buffer and promotes every other element, chosen at a random offset, to the next level with double the weight. It has provably optimal space for a given rank error, and is what Apache DataSketches and BigQuery&rsquo;s <code>APPROX_QUANTILES</code> build on.</li>
+</ul>
+<p>Prometheus histograms take the simplest route: fixed buckets. They are mergeable and cheap, but only as accurate as the bucket boundaries you chose.</p>
+<h2 id="choosing-a-sketch">Choosing a Sketch</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Sketch</th>
+<th>Memory</th>
+<th>Error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Is $x$ in the set?</td>
+<td><a href="/posts/bloom-filters/" target="_blank" rel="noopener noreferrer">Bloom filter</a>
+</td>
+<td>~10 bits per item for 1%</td>
+<td>False positives only</td>
+</tr>
+<tr>
+<td>How many distinct items?</td>
+<td>HyperLogLog</td>
+<td>12 KB</td>
+<td>~0.8% relative</td>
+</tr>
+<tr>
+<td>How often did $x$ appear? Top $k$?</td>
+<td>Count-min (+ heap)</td>
+<td>$O(\frac1\varepsilon \log\frac1\delta)$</td>
+<td>Overestimate by up to $\varepsilon N$</td>
+</tr>
+<tr>
+<td>How similar are two sets?</td>
+<td>MinHash</td>
+<td>$k$ hashes per set</td>
+<td>$\approx 1/\sqrt{k}$</td>
+</tr>
+<tr>
+<td>A uniform sample</td>
+<td>Reservoir</td>
+<td>$k$ items</td>
+<td>Exact distribution</td>
+</tr>
+<tr>
+<td>p50, p99, p99.9?</td>
+<td>t-digest, KLL</td>
+<td>A few KB</td>
+<td>Small, best at the tails (t-digest)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-pattern-underneath">The Pattern Underneath</h2>
+<p>Every sketch here makes the same trade: <strong>give up exactness, get memory independent of $n$</strong>. And each one uses the same small set of tools from <a href="/posts/randomized-algorithms/" target="_blank" rel="noopener noreferrer">probability</a>
+:</p>
+<ul>
+<li><strong>Hashing as a source of randomness.</strong> A good hash makes adversarial or skewed input behave like uniform random bits, and makes duplicates collide on purpose.</li>
+<li><strong>Averaging independent estimates</strong> to reduce variance: HyperLogLog&rsquo;s registers, count-min&rsquo;s rows, MinHash&rsquo;s $k$ functions. Variance falls like $1/m$, so error falls like $1/\sqrt m$: four times the memory for twice the accuracy, every time.</li>
+<li><strong>Concentration bounds</strong> (Markov, Chebyshev, Chernoff) to turn &ldquo;accurate on average&rdquo; into &ldquo;accurate with probability $1 - \delta$&rdquo;. The <a href="/posts/concentration-inequalities/" target="_blank" rel="noopener noreferrer">concentration inequalities post</a>
+ develops these properly.</li>
+</ul>
+<p>The same ideas, with different names, are behind random projections and the Johnson-Lindenstrauss lemma in <a href="/posts/high-dimensional-geometry/" target="_blank" rel="noopener noreferrer">high-dimensional geometry</a>
+, where a few random dimensions preserve all pairwise distances approximately. Whenever exact answers are too expensive and a small, controlled error is acceptable, that combination of hashing or random projection, averaging, and a concentration bound is the tool to reach for.</p>
+<h2 id="the-critique">The Critique</h2>
+<p><strong>The error bounds are averages over hash functions, not guarantees for your data.</strong> A poor hash function, or input built by an adversary who knows your hash, can make a sketch arbitrarily wrong. Use a well-tested hash, seeded when inputs may be hostile.</p>
+<p><strong>Sketch numbers get mistaken for exact ones.</strong> A dashboard showing 1,048,212 unique visitors suggests a precision that does not exist when the true error is ±8,000. Report sketch results with their error, or round them.</p>
+<p><strong>Count-min&rsquo;s error scales with the whole stream.</strong> On a stream of a billion events with $\varepsilon = 0.001$, every estimate can be off by a million. That is fine for finding heavy hitters and useless for counting a specific rare item.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Sketches answer one question approximately in memory set by the desired accuracy, in one pass, and are mergeable across machines and time.</li>
+<li><strong>HyperLogLog</strong> estimates distinct counts from the leading zeros of hashes, averaged over $m$ registers with a harmonic mean: 12 KB for 0.81% error at any scale.</li>
+<li><strong>Count-min</strong> takes the minimum over $d$ hashed counters; it never underestimates and is off by at most $\varepsilon N$ with probability $1 - \delta$. Paired with a heap it finds heavy hitters.</li>
+<li><strong>Reservoir sampling</strong> keeps a uniform sample of an unknown-length stream by admitting item $i$ with probability $k/i$.</li>
+<li><strong>t-digest</strong> and <strong>KLL</strong> summarize distributions for mergeable percentiles.</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

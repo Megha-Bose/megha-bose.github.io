@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Leaderless Replication - Quorums, Read Repair and Gossip // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1796621647" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Leaderless Replication - Quorums, Read Repair and Gossip"/>
+<meta name="twitter:description" content="Helpful context:
+ Sharding &amp; Replication - Splitting Data So No Single Machine Drowns  Logical Clocks &amp; Global State - Ordering Events When There Is No Global Clock  Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Fault Tolerance - Building Systems That Survive Their Own Failures    Raft and Paxos route every write through a leader. That gives a single order of writes, which is what strong consistency needs."/>
+
+    <meta property="og:title" content="Leaderless Replication - Quorums, Read Repair and Gossip" />
+<meta property="og:description" content="Helpful context:
+ Sharding &amp; Replication - Splitting Data So No Single Machine Drowns  Logical Clocks &amp; Global State - Ordering Events When There Is No Global Clock  Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Fault Tolerance - Building Systems That Survive Their Own Failures    Raft and Paxos route every write through a leader. That gives a single order of writes, which is what strong consistency needs." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/leaderless-replication/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-07T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-07T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/posts/start-here/">Start Here</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/computer-systems/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Leaderless Replication - Quorums, Read Repair and Gossip</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          10 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/sharding-data-replication/" target="_blank" rel="noopener noreferrer">Sharding &amp; Replication - Splitting Data So No Single Machine Drowns</a>
+</li>
+<li><a href="/posts/logical-clocks-global-state/" target="_blank" rel="noopener noreferrer">Logical Clocks &amp; Global State - Ordering Events When There Is No Global Clock</a>
+</li>
+<li><a href="/posts/consistency-cap-theorem/" target="_blank" rel="noopener noreferrer">Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape</a>
+</li>
+<li><a href="/posts/fault-tolerance/" target="_blank" rel="noopener noreferrer">Fault Tolerance - Building Systems That Survive Their Own Failures</a>
+</li>
+</ul>
+<hr>
+<p><a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft</a>
+ and <a href="/posts/paxos-consensus/" target="_blank" rel="noopener noreferrer">Paxos</a>
+ route every write through a leader. That gives a single order of writes, which is what strong consistency needs. It also means that when the leader is unreachable, nobody can write until a new one is elected. That pause is usually a few seconds, and for some applications even that is unacceptable.</p>
+<p>In 2007 Amazon published the <strong>Dynamo</strong> paper, describing the store behind its shopping cart. The requirement was blunt: adding an item to a cart must <em>always</em> succeed, even during a datacenter failure, because a failed &ldquo;add to cart&rdquo; is lost revenue. Dynamo&rsquo;s answer was to remove the leader entirely. Any replica accepts any read or write, and replicas reconcile afterwards. Cassandra, Riak and Voldemort followed the same design, now called <strong>leaderless</strong> or <strong>Dynamo-style</strong> replication.</p>
+<p>Without a leader, replicas will disagree. This post is about the machinery that keeps that disagreement bounded and repairs it: <strong>quorums</strong>, <strong>read repair</strong>, <strong>hinted handoff</strong>, <strong>Merkle-tree anti-entropy</strong>, and the <strong>gossip</strong> protocols that let a cluster know who is alive.</p>
+<h2 id="where-a-key-lives">Where a Key Lives</h2>
+<p>Keys are placed with <a href="/posts/sharding-data-replication/" target="_blank" rel="noopener noreferrer">consistent hashing</a>
+. Nodes sit at positions on a ring, a key hashes to a position, and the key is stored on the first $N$ distinct nodes clockwise from it. That list of $N$ nodes is the key&rsquo;s <strong>preference list</strong>. With $N = 3$, every key has three replicas, and adding or removing a node only moves the keys adjacent to it on the ring.</p>
+<p>A client (or a coordinator node acting for it) sends each read or write to all $N$ replicas in parallel and waits for some of them to answer.</p>
+<h2 id="quorums-r--w--n">Quorums: R + W &gt; N</h2>
+<p>Two numbers control the waiting:</p>
+<ul>
+<li>$W$: how many replicas must acknowledge a write before it counts as successful.</li>
+<li>$R$: how many replicas must answer a read before a result is returned.</li>
+</ul>
+<p>If $R + W &gt; N$, then every set of $R$ replicas overlaps every set of $W$ replicas. A read is therefore guaranteed to contact at least one replica that has the most recent successful write. Each value carries a version, and the reader returns the newest one it sees.</p>
+<p>Changing the numbers changes the tradeoff:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$N = 3, W = 2, R = 2$</td>
+<td>Common default. Tolerates one slow or dead replica for both reads and writes.</td>
+</tr>
+<tr>
+<td>$N = 3, W = 3, R = 1$</td>
+<td>Fast reads; a write fails if any replica is down.</td>
+</tr>
+<tr>
+<td>$N = 3, W = 1, R = 3$</td>
+<td>Fast writes; reads need every replica.</td>
+</tr>
+<tr>
+<td>$W + R \le N$</td>
+<td>Lower latency, but a read can miss the latest write entirely. Eventual consistency only.</td>
+</tr>
+</tbody>
+</table>
+<p>Cassandra exposes these per query as consistency levels (<code>ONE</code>, <code>QUORUM</code>, <code>ALL</code>, <code>LOCAL_QUORUM</code>), so the same table can serve both a dashboard that tolerates staleness and a check that does not.</p>
+<p>Note the latency effect too. Waiting for 2 of 3 replicas means waiting for the <em>second fastest</em>, not the slowest. A single slow node does not slow down requests, which is a large part of why leaderless stores have good tail latency.</p>
+<h2 id="how-replicas-fall-behind-and-catch-up">How Replicas Fall Behind and Catch Up</h2>
+<p>A write that reaches only $W$ of $N$ replicas succeeds, so the other replicas can be left behind. Three mechanisms bring them back, each covering a different gap. Step through them below.</p>
+<div class="sf" data-sf="player" data-src="/data/leaderless-replication/dynamo.json"></div>
+<h3 id="read-repair">Read Repair</h3>
+<p>When a read gets replies with different versions, the coordinator writes the newest version back to the replicas that returned old ones. Data that is read often heals quickly. Data that is rarely read can stay stale for a long time, which is why read repair alone is not enough.</p>
+<h3 id="sloppy-quorums-and-hinted-handoff">Sloppy Quorums and Hinted Handoff</h3>
+<p>What if two of a key&rsquo;s three replicas are down? A strict quorum write with $W = 2$ fails. Dynamo instead uses a <strong>sloppy quorum</strong>: the write goes to the next healthy nodes on the ring, outside the preference list. Those stand-ins store the data with a <strong>hint</strong> naming the intended owner, and when the owner recovers they hand the data over.</p>
+<p>Sloppy quorums keep the system writable through failures, which was Dynamo&rsquo;s whole point. But they break the overlap guarantee: the write quorum now includes nodes that no read of the real replicas will contact. So $R + W &gt; N$ under a sloppy quorum is only a durability guarantee, not a consistency guarantee. Cassandra keeps hinted handoff but does not count hints towards the consistency level.</p>
+<h3 id="anti-entropy-with-merkle-trees">Anti-Entropy With Merkle Trees</h3>
+<p>Hints can be lost, disks can be replaced, and a replica can be down longer than hints are kept. To catch everything, replicas periodically compare their full contents. Sending every key would be far too expensive, so they compare <strong>Merkle trees</strong> instead: each leaf is a hash of one key range, and each parent is a hash of its children&rsquo;s hashes (the same structure that secures <a href="/posts/message-authentication-hashing/" target="_blank" rel="noopener noreferrer">blockchains and file systems</a>
+).</p>
+<p>Two replicas exchange the root hashes. If they match, the replicas are identical and the comparison is over. If not, they compare the children and descend only into subtrees whose hashes differ. With $K$ keys and $d$ differences, this exchanges about $O(d \log K)$ hashes rather than $K$ values. Cassandra runs this as <code>nodetool repair</code>, and operators schedule it regularly because hints alone do not guarantee convergence.</p>
+<h2 id="conflicting-writes">Conflicting Writes</h2>
+<p>Quorums decide what a reader sees, but not what to do when two clients write the same key <em>concurrently</em>. Without a leader to order them, the replicas may receive the writes in different orders. There are two broad answers.</p>
+<p><strong>Last writer wins (LWW).</strong> Attach a timestamp to each write and keep the one with the largest timestamp. Cassandra does this. It is simple and always converges, but it silently discards writes: of two concurrent writes, one is lost. Worse, the timestamps come from physical clocks, and a node whose clock runs <a href="/posts/distributed-time-clocks/" target="_blank" rel="noopener noreferrer">a few hundred milliseconds fast</a>
+ can overwrite newer data with older. LWW is safe only when each key is effectively written once, or when losing a concurrent update is acceptable.</p>
+<p><strong>Keep all concurrent versions.</strong> Track causality with <strong>version vectors</strong> (one counter per replica, as in <a href="/posts/logical-clocks-global-state/" target="_blank" rel="noopener noreferrer">vector clocks</a>
+). If one version&rsquo;s vector dominates another&rsquo;s, it supersedes it. If neither dominates, the writes were concurrent, and the store keeps both as <strong>siblings</strong> and returns both to the next reader, who must merge them. Dynamo&rsquo;s shopping cart merged siblings by taking the union of items, which famously meant that deleted items could reappear. Riak does this, and Riak&rsquo;s later answer to merging was built-in <a href="/posts/crdts-collaborative-editing/" target="_blank" rel="noopener noreferrer">CRDTs</a>
+: data types whose concurrent versions merge automatically.</p>
+<h2 id="quorums-are-not-linearizable">Quorums Are Not Linearizable</h2>
+<p>It is tempting to read $R + W &gt; N$ as &ldquo;always see the latest write&rdquo;. There are several ways it falls short:</p>
+<ul>
+<li><strong>Sloppy quorums</strong>, as above, break the overlap.</li>
+<li><strong>A failed write is not rolled back.</strong> If a write reached only one replica and was reported as failed, later reads may or may not see it, depending on which replicas they reach.</li>
+<li><strong>A read concurrent with a write</strong> can see the new value from one replica, and a later read can still see the old value if it hits different replicas before the write finishes propagating. Linearizability forbids this &ldquo;going back in time&rdquo;.</li>
+<li><strong>LWW with skewed clocks</strong> can make a newer write disappear.</li>
+</ul>
+<p>Making quorum reads linearizable is possible: the reader performs read repair synchronously before returning (the ABD algorithm). Most leaderless stores do not do this by default, because the extra round trip removes the latency benefit they exist for.</p>
+<h2 id="gossip-who-is-in-the-cluster">Gossip: Who Is in the Cluster?</h2>
+<p>A leaderless cluster also has no master keeping the list of members. Each node learns the membership by <strong>gossip</strong>: periodically, it picks a random peer and exchanges what it knows (membership, heartbeat counters, schema versions, ring ownership). Each piece of information spreads like an epidemic.</p>
+<div class="sf" data-sf="player" data-src="/data/leaderless-replication/gossip.json"></div>
+<p>Gossip reaches all $n$ nodes in $O(\log n)$ rounds, and each node sends a constant number of messages per round, so the load per node does not grow with cluster size. It also has no single point of failure: losing any node, or many messages, only slows it down. The cost is that information is never instantly consistent. Different nodes briefly hold different views of the cluster.</p>
+<h2 id="failure-detection">Failure Detection</h2>
+<p>A node must decide when a peer is dead, and it can only ever <em>suspect</em>. A silent node might be crashed, partitioned, or paused for garbage collection. Three common designs:</p>
+<ul>
+<li><strong>Fixed heartbeat timeouts.</strong> Declare a node dead after $T$ seconds of silence. A small $T$ produces false alarms during load spikes; a large $T$ reacts slowly.</li>
+<li><strong>Phi accrual detector</strong> (Hayashibara et al., used by Cassandra and Akka). Instead of yes or no, it outputs a suspicion level $\phi$ computed from the observed distribution of heartbeat intervals: $\phi = -\log_{10} P(\text{a heartbeat this late if the node were alive})$. A threshold of $\phi = 8$ means roughly a 1 in $10^8$ chance of being wrong under that model. The detector adapts automatically to a network whose normal latency varies.</li>
+<li><strong>SWIM</strong> (used by Consul and Serf). A node pings a random peer. If there is no reply, it asks $k$ other nodes to ping that peer indirectly, so a single bad link does not cause a false accusation. A suspected node is marked &ldquo;suspect&rdquo; and given time to refute the rumour before it is declared dead, and the result is spread by piggybacking on ping messages. Detection time and per-node load both stay constant as the cluster grows.</li>
+</ul>
+<h2 id="leaderless-vs-leader-based">Leaderless vs Leader-Based</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Leader-based (Raft, Paxos, primary-backup)</th>
+<th>Leaderless (Dynamo-style)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Write availability during failure</td>
+<td>Pauses until a new leader is elected</td>
+<td>Continues as long as $W$ replicas (or stand-ins) respond</td>
+</tr>
+<tr>
+<td>Ordering of writes</td>
+<td>Single total order</td>
+<td>None; concurrent writes must be resolved</td>
+</tr>
+<tr>
+<td>Strongest consistency</td>
+<td>Linearizable</td>
+<td>Eventual, or quorum with caveats</td>
+</tr>
+<tr>
+<td>Tail latency</td>
+<td>Bounded by the leader</td>
+<td>Bounded by the $W$-th or $R$-th fastest replica</td>
+</tr>
+<tr>
+<td>Conflict handling</td>
+<td>Not needed</td>
+<td>LWW, siblings, or CRDTs</td>
+</tr>
+<tr>
+<td>Examples</td>
+<td>etcd, Spanner, CockroachDB, Kafka</td>
+<td>Cassandra, Riak, ScyllaDB, Dynamo</td>
+</tr>
+</tbody>
+</table>
+<p>A naming trap: <strong>Amazon DynamoDB</strong>, the managed service, is <em>not</em> Dynamo-style internally. Each partition is replicated with a leader elected by Multi-Paxos, which is how it offers strongly consistent reads. It took the name and the key-value interface from Dynamo, not the replication design.</p>
+<h2 id="the-critique">The Critique</h2>
+<p><strong>Conflict resolution is pushed onto developers.</strong> Leaderless stores remove coordination from the write path by moving it into application code. LWW quietly loses data, and sibling merging is easy to get subtly wrong. Many teams chose Cassandra for its write availability and only later found that their read-modify-write logic was racing.</p>
+<p><strong>&ldquo;Eventual&rdquo; has no deadline.</strong> Without regular anti-entropy, a replica can stay stale indefinitely. Cassandra deletes are represented as tombstones that are kept only for a grace period. If a replica misses a delete and repair does not run within that period, the deleted data can come back.</p>
+<p><strong>The pendulum swung back.</strong> Many systems that once chose leaderless replication for availability now use leader-based consensus per shard (DynamoDB, CockroachDB, TiKV, YugabyteDB), accepting brief unavailability during leader changes in exchange for simpler semantics. Leaderless designs remain the right choice when writes must never fail and conflicts are naturally mergeable, such as sensor data, carts, counters and activity logs.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Leaderless stores send every request to $N$ replicas and wait for $W$ (writes) or $R$ (reads). $R + W &gt; N$ makes read and write quorums overlap.</li>
+<li>Replicas that miss writes are caught up by <strong>read repair</strong> (on access), <strong>hinted handoff</strong> (after a temporary outage) and <strong>Merkle-tree anti-entropy</strong> (in the background, $O(d \log K)$ hashes for $d$ differences).</li>
+<li>Sloppy quorums keep writes available but void the overlap guarantee. Even strict quorums are not linearizable by default.</li>
+<li>Concurrent writes are resolved by last-writer-wins (which loses data) or kept as siblings with version vectors, ideally merged by CRDTs.</li>
+<li><strong>Gossip</strong> spreads membership in $O(\log n)$ rounds. <strong>Phi accrual</strong> and <strong>SWIM</strong> detect failures without fixed timeouts or a central monitor.</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

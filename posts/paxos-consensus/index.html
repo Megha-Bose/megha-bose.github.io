@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Paxos and the Consensus Family - Agreement When Anyone Can Fail // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1796621647" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Paxos and the Consensus Family - Agreement When Anyone Can Fail"/>
+<meta name="twitter:description" content="Helpful context:
+ Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Fault Tolerance - Building Systems That Survive Their Own Failures  Raft - How Distributed Systems Agree on Anything    The Raft post explains how a cluster keeps a replicated log. Raft was designed in 2014 to be understandable, and it was explicitly a reaction to Paxos, Leslie Lamport&rsquo;s 1989 protocol that underlies Google&rsquo;s Chubby and Spanner, Microsoft&rsquo;s Azure Storage, and much of the infrastructure that predates Raft."/>
+
+    <meta property="og:title" content="Paxos and the Consensus Family - Agreement When Anyone Can Fail" />
+<meta property="og:description" content="Helpful context:
+ Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Fault Tolerance - Building Systems That Survive Their Own Failures  Raft - How Distributed Systems Agree on Anything    The Raft post explains how a cluster keeps a replicated log. Raft was designed in 2014 to be understandable, and it was explicitly a reaction to Paxos, Leslie Lamport&rsquo;s 1989 protocol that underlies Google&rsquo;s Chubby and Spanner, Microsoft&rsquo;s Azure Storage, and much of the infrastructure that predates Raft." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/paxos-consensus/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-07T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-07T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/posts/start-here/">Start Here</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/computer-systems/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Paxos and the Consensus Family - Agreement When Anyone Can Fail</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          11 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/consistency-cap-theorem/" target="_blank" rel="noopener noreferrer">Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape</a>
+</li>
+<li><a href="/posts/fault-tolerance/" target="_blank" rel="noopener noreferrer">Fault Tolerance - Building Systems That Survive Their Own Failures</a>
+</li>
+<li><a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft - How Distributed Systems Agree on Anything</a>
+</li>
+</ul>
+<hr>
+<p>The <a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft post</a>
+ explains how a cluster keeps a replicated log. Raft was designed in 2014 to be understandable, and it was explicitly a reaction to <strong>Paxos</strong>, Leslie Lamport&rsquo;s 1989 protocol that underlies Google&rsquo;s Chubby and Spanner, Microsoft&rsquo;s Azure Storage, and much of the infrastructure that predates Raft. Paxos has a reputation for being impossible to understand. That reputation comes mostly from its original paper, which describes the protocol as the parliament of a fictional Greek island.</p>
+<p>The core of Paxos is in fact very small: two message rounds and two rules. Understanding it pays off beyond Paxos itself, because every consensus protocol, Raft included, is a variation on the same few ideas. This post builds single-decree Paxos, shows why it is safe, explains why it can still fail to finish, and then places Multi-Paxos, Raft, Viewstamped Replication, chain replication and Byzantine protocols on one map.</p>
+<h2 id="the-problem">The Problem</h2>
+<p>A set of processes must agree on one value. Any process can propose a value, and the protocol must guarantee:</p>
+<ul>
+<li><strong>Agreement:</strong> no two processes decide different values.</li>
+<li><strong>Validity:</strong> the decided value was proposed by someone.</li>
+<li><strong>Termination:</strong> every non-crashed process eventually decides.</li>
+</ul>
+<p>The environment is hostile in specific ways. Messages can be delayed arbitrarily, reordered, duplicated or lost. Processes can crash and later restart (with their disk intact). What is <em>not</em> allowed is lying: a process either follows the protocol or stops. Protocols for processes that may lie are <strong>Byzantine</strong> protocols, covered at the end.</p>
+<p>Why is this hard? Suppose every process sends its proposal to a single coordinator, which decides. If the coordinator crashes after deciding but before telling anyone, nobody knows the decision, and a new coordinator might decide something else. Any fix has to make the decision survive the loss of any minority of processes, without anyone being able to tell a crashed process from a slow one.</p>
+<h2 id="roles">Roles</h2>
+<p>Paxos describes three roles. A real process usually plays all of them.</p>
+<ul>
+<li><strong>Proposers</strong> try to get a value chosen.</li>
+<li><strong>Acceptors</strong> vote. There are $2f + 1$ of them, to tolerate $f$ crashes.</li>
+<li><strong>Learners</strong> find out which value was chosen.</li>
+</ul>
+<p>A value is <strong>chosen</strong> when a majority of acceptors have accepted the same proposal. A proposal is a pair (round number $n$, value $v$). Round numbers must be unique and totally ordered. A common construction is (counter, proposer id), so two proposers never use the same number.</p>
+<h2 id="the-two-phases">The Two Phases</h2>
+<p><strong>Phase 1 (prepare / promise).</strong> A proposer picks a round number $n$ higher than any it has used and sends <strong>prepare($n$)</strong> to the acceptors. An acceptor that receives prepare($n$):</p>
+<ul>
+<li>if $n$ is greater than every round it has promised before, <strong>promises</strong> not to accept any proposal numbered below $n$, and replies with the highest-numbered proposal it has already accepted, if any;</li>
+<li>otherwise ignores the request or replies with a rejection (NACK).</li>
+</ul>
+<p><strong>Phase 2 (accept / accepted).</strong> If the proposer receives promises from a majority, it chooses a value:</p>
+<ul>
+<li>if any promise reported an accepted proposal, it <strong>must</strong> use the value of the highest-numbered such proposal;</li>
+<li>only if none did may it use its own value.</li>
+</ul>
+<p>It sends <strong>accept($n$, $v$)</strong> to the acceptors. An acceptor accepts unless it has since promised a round higher than $n$. Once a majority has accepted ($n$, $v$), $v$ is chosen. Learners find out either by hearing from the acceptors directly or from the proposer.</p>
+<p>Each acceptor stores just two things on disk: the highest round it has promised, and the last proposal it accepted. Both must be written to disk before replying, so a restart does not let an acceptor forget a promise.</p>
+<p>Step through the three runs below. The race in particular is worth watching closely: acceptor A1 holds a proposal for X that was never chosen, and the protocol correctly discards it in favour of Y.</p>
+<div class="sf" data-sf="player" data-src="/data/paxos-consensus/paxos.json"></div>
+<h2 id="why-it-is-safe">Why It Is Safe</h2>
+<p>The whole safety argument rests on one fact: <strong>any two majorities of the same set intersect.</strong> With 3 acceptors, any two groups of 2 share at least one member. With 5, any two groups of 3 do.</p>
+<p>The invariant Paxos maintains is:</p>
+<blockquote>
+<p>If a proposal with value $v$ is chosen in round $n$, then every proposal issued in any round higher than $n$ has value $v$.</p>
+</blockquote>
+<p>Here is the sketch. Suppose ($n$, $v$) was chosen, so some majority $Q_2$ accepted it. A later proposer with round $m &gt; n$ collects promises from a majority $Q_1$. Because $Q_1$ and $Q_2$ intersect, at least one acceptor in $Q_1$ accepted ($n$, $v$) before promising $m$. (It cannot have promised $m$ first, because then it would have rejected round $n$.) So the proposer hears about round $n$ or about some round between $n$ and $m$. By induction on round number, every proposal in those later rounds also carries $v$. Taking the highest-numbered accepted proposal therefore yields $v$.</p>
+<p>The two rules divide the work. The <strong>promise</strong> stops an old round from completing after a newer round has started to look around, and the <strong>highest-numbered rule</strong> makes the newer round carry forward anything that might already be chosen. Remove either and two different values can be chosen.</p>
+<h2 id="why-it-might-not-finish-flp">Why It Might Not Finish: FLP</h2>
+<p>Run the &ldquo;duelling proposers&rdquo; scenario. P1 prepares round 1, then P2 prepares round 2, which invalidates P1&rsquo;s accept. P1 prepares round 3, which invalidates P2&rsquo;s accept, and so on. Every step is safe, and nothing is ever chosen.</p>
+<p>This is not a flaw specific to Paxos. In 1985 Fischer, Lynch and Paterson proved that <strong>no deterministic protocol can guarantee consensus in an asynchronous system if even one process may crash</strong> (the <strong>FLP impossibility result</strong>). The proof idea: call a system state <em>bivalent</em> if both outcomes are still possible. FLP shows that some initial state is bivalent, and that from any bivalent state, an adversarial scheduler that only delays messages can always reach another bivalent state. The protocol can be kept undecided forever, because it can never tell whether a silent process has crashed or is just slow.</p>
+<p>Practical protocols escape FLP by giving up a little of the asynchronous model:</p>
+<ul>
+<li><strong>Partial synchrony.</strong> Assume the network is eventually well-behaved for long enough. Safety never depends on timing; only liveness does.</li>
+<li><strong>A leader.</strong> Elect one distinguished proposer, and only it proposes. Duels then occur only during leader changes.</li>
+<li><strong>Randomized timeouts</strong>, as in Raft&rsquo;s elections, so two candidates rarely collide repeatedly.</li>
+</ul>
+<p>Every consensus protocol in production has the same shape: <strong>always safe, live when the network behaves.</strong> CAP and FLP are two faces of one constraint: during a partition or an unbounded delay you must choose between waiting and risking disagreement.</p>
+<h2 id="multi-paxos-from-one-value-to-a-log">Multi-Paxos: From One Value to a Log</h2>
+<p>Single-decree Paxos agrees on one value. A replicated database needs a sequence of them: the commands in its log. <strong>Multi-Paxos</strong> runs one Paxos instance per log slot, with an optimization that makes it practical.</p>
+<p>Phase 1 does not depend on the value. So a stable leader runs phase 1 <em>once</em>, for all future slots at once (&ldquo;prepare round $n$ for every slot from $i$ onward&rdquo;). Afterwards each new command needs only phase 2: one round trip to a majority. That is the same cost as Raft&rsquo;s AppendEntries in steady state.</p>
+<p>When the leader fails, a new leader runs phase 1 for all slots, learns any values that may have been chosen in slots it did not know about, and fills gaps with no-ops. This recovery is where Multi-Paxos gets complicated, and the original papers left much of it unspecified. Google&rsquo;s &ldquo;Paxos Made Live&rdquo; paper (2007) describes how many such details it took to build Chubby.</p>
+<h2 id="raft-is-multi-paxos-with-constraints">Raft Is Multi-Paxos With Constraints</h2>
+<p>Raft maps directly onto these ideas:</p>
+<table>
+<thead>
+<tr>
+<th>Paxos</th>
+<th>Raft</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Round (ballot) number</td>
+<td>Term</td>
+</tr>
+<tr>
+<td>Phase 1: prepare / promise</td>
+<td>RequestVote: a candidate collects votes from a majority</td>
+</tr>
+<tr>
+<td>Promise not to accept lower rounds</td>
+<td>A server that has seen a higher term rejects older ones</td>
+</tr>
+<tr>
+<td>Phase 2: accept / accepted</td>
+<td>AppendEntries, acknowledged by a majority</td>
+</tr>
+<tr>
+<td>Adopt the highest-numbered accepted value</td>
+<td>Only a candidate with an up-to-date log can win</td>
+</tr>
+</tbody>
+</table>
+<p>The key difference is in that last row. A new Paxos leader may have gaps in its log and must learn missing values from the acceptors. Raft forbids that: voters refuse a candidate whose log is less up to date than their own, so the winner already has every committed entry, and logs only flow from leader to follower. That restriction costs some flexibility and is the main reason Raft is easier to implement correctly.</p>
+<p><strong>Viewstamped Replication</strong> (Oki and Liskov, 1988) reached essentially the same design independently, a year before Paxos, using &ldquo;views&rdquo; and a primary. ZooKeeper&rsquo;s <strong>Zab</strong> is another close relative. Under different names, all of these use a leader per epoch, majority quorums, and a rule that the new leader must carry forward whatever might have been committed.</p>
+<h2 id="variations-worth-knowing">Variations Worth Knowing</h2>
+<p><strong>Flexible Paxos</strong> (Howard, 2016). The safety proof needs only that every phase 1 quorum intersects every phase 2 quorum. Majorities are one way to achieve that, but not the only one. With 10 acceptors, you could use phase 2 quorums of 3 and phase 1 quorums of 8: $3 + 8 &gt; 10$. Steady-state commits then need only 3 acknowledgements, at the price of a larger quorum during rare leader changes.</p>
+<p><strong>EPaxos</strong> (Egalitarian Paxos) has no leader. Any replica can commit a command in one round trip if no concurrent command touches the same keys. This helps geo-distributed systems where a single leader would be far from most clients.</p>
+<p><strong>Chain replication</strong> (van Renesse and Schneider, 2004) arranges replicas in a line. Writes enter at the head and pass down the chain, and are acknowledged by the tail once every replica has them. Reads go to the tail, which only ever holds fully replicated data, so reads are strongly consistent and cheap. Chain replication does not run consensus itself: a separate configuration service, usually Paxos or Raft based, decides who is in the chain and repairs it when a node fails. It shows a useful split: <strong>use consensus for the small, rarely changing configuration, and a simpler protocol for the data</strong>. Many systems work this way.</p>
+<h2 id="byzantine-consensus">Byzantine Consensus</h2>
+<p>If nodes can lie, sending different messages to different peers or forging state, majority quorums are not enough. A liar in the intersection of two quorums can tell each side something different. <strong>Practical Byzantine Fault Tolerance</strong> (PBFT, Castro and Liskov, 1999) tolerates $f$ Byzantine nodes with $3f + 1$ replicas and quorums of $2f + 1$. Any two such quorums intersect in at least $f + 1$ nodes, so at least one honest node is in every intersection.</p>
+<p>PBFT needs $O(n^2)$ messages per decision, which limits it to tens of nodes. Newer protocols such as Tendermint and HotStuff reduce the communication and underlie several <a href="/posts/blockchain/" target="_blank" rel="noopener noreferrer">blockchains</a>
+. Inside a datacenter where you control every machine, crash fault tolerance is almost always the right model: Byzantine protocols cost far more replicas and messages for a threat that is usually not there.</p>
+<h2 id="the-map">The Map</h2>
+<table>
+<thead>
+<tr>
+<th>Protocol</th>
+<th>Failure model</th>
+<th>Replicas for $f$ faults</th>
+<th>Steady-state cost</th>
+<th>Where it shows up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single-decree Paxos</td>
+<td>Crash</td>
+<td>$2f + 1$</td>
+<td>2 round trips</td>
+<td>Building block</td>
+</tr>
+<tr>
+<td>Multi-Paxos</td>
+<td>Crash</td>
+<td>$2f + 1$</td>
+<td>1 round trip</td>
+<td>Chubby, Spanner, Megastore</td>
+</tr>
+<tr>
+<td>Raft / VR / Zab</td>
+<td>Crash</td>
+<td>$2f + 1$</td>
+<td>1 round trip</td>
+<td>etcd, Consul, CockroachDB, ZooKeeper</td>
+</tr>
+<tr>
+<td>Flexible Paxos</td>
+<td>Crash</td>
+<td>Any intersecting quorums</td>
+<td>1 round trip to a small quorum</td>
+<td>Research, some production variants</td>
+</tr>
+<tr>
+<td>EPaxos</td>
+<td>Crash</td>
+<td>$2f + 1$</td>
+<td>1 round trip when commands do not conflict</td>
+<td>Geo-replication research</td>
+</tr>
+<tr>
+<td>Chain replication</td>
+<td>Crash, with external configuration</td>
+<td>$f + 1$ in the chain</td>
+<td>Pass along the chain</td>
+<td>Object stores, CRAQ</td>
+</tr>
+<tr>
+<td>PBFT / HotStuff</td>
+<td>Byzantine</td>
+<td>$3f + 1$</td>
+<td>$O(n^2)$ or $O(n)$ messages</td>
+<td>Permissioned blockchains</td>
+</tr>
+</tbody>
+</table>
+<p>The ideas that recur across every row:</p>
+<ol>
+<li><strong>Quorum intersection</strong> is what carries knowledge from one round to the next.</li>
+<li><strong>Monotonic round numbers</strong> (ballots, terms, views, epochs) let anyone tell old instructions from new ones. The <a href="/posts/distributed-mutual-exclusion/" target="_blank" rel="noopener noreferrer">fencing tokens</a>
+ used with distributed locks are the same idea.</li>
+<li><strong>Safety never depends on timing. Liveness does.</strong> That is the practical response to FLP.</li>
+</ol>
+<h2 id="the-critique">The Critique</h2>
+<p><strong>Paxos is underspecified for real use.</strong> The algorithm in the paper decides one value. Building a replicated log needs leader election, log compaction, membership changes, client deduplication and read handling, and every Paxos-based system has invented its own versions. Raft&rsquo;s main contribution was specifying all of these in one place.</p>
+<p><strong>Consensus is expensive and should be used sparingly.</strong> Every decision costs a round trip to a majority, and the leader is a throughput bottleneck. Well-designed systems put consensus on the control plane (who is leader, which shard lives where, configuration) and use cheaper replication for the data itself, as chain replication and Kafka&rsquo;s in-sync replicas do.</p>
+<p><strong>Reads are the forgotten half.</strong> A leader that thinks it is still the leader may have been replaced during a partition. Serving reads from it without checking can return stale data. Correct systems either confirm leadership with a quorum round trip on each read, or use <strong>leases</strong>: time-bounded leadership that relies on bounded clock drift. That puts timing back into the correctness argument, which is exactly what consensus protocols try hard to avoid.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Paxos chooses one value with two phases. Phase 1 gathers promises from a majority, and phase 2 asks a majority to accept.</li>
+<li>Promises block stale rounds, and the &ldquo;highest-numbered accepted value&rdquo; rule carries any possibly-chosen value forward. Quorum intersection makes both work.</li>
+<li>FLP proves that no deterministic protocol can guarantee termination under asynchrony with crashes. Real systems are always safe and live only when the network is eventually well-behaved.</li>
+<li>Multi-Paxos runs phase 1 once per leader. Raft, Viewstamped Replication and Zab are the same design with stricter rules on logs.</li>
+<li>Chain replication moves consensus to the configuration. Byzantine protocols need $3f + 1$ replicas because liars can sit in quorum intersections.</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

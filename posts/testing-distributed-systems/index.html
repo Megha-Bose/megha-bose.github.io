@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Testing Distributed Systems - Linearizability, Jepsen and Simulation // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1796621647" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Testing Distributed Systems - Linearizability, Jepsen and Simulation"/>
+<meta name="twitter:description" content="Helpful context:
+ Writing Clean Code - The Art of Making Future-You Grateful  Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Raft - How Distributed Systems Agree on Anything  Database Concurrency Control - Locks, Optimism and Versions    A unit test runs a function on an input and checks the output. Distributed systems break that model in three ways. Their behaviour depends on timing: which message arrives first, which node pauses for garbage collection, which clock runs fast."/>
+
+    <meta property="og:title" content="Testing Distributed Systems - Linearizability, Jepsen and Simulation" />
+<meta property="og:description" content="Helpful context:
+ Writing Clean Code - The Art of Making Future-You Grateful  Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape  Raft - How Distributed Systems Agree on Anything  Database Concurrency Control - Locks, Optimism and Versions    A unit test runs a function on an input and checks the output. Distributed systems break that model in three ways. Their behaviour depends on timing: which message arrives first, which node pauses for garbage collection, which clock runs fast." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/testing-distributed-systems/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-07T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-07T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/posts/start-here/">Start Here</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/computer-systems/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Testing Distributed Systems - Linearizability, Jepsen and Simulation</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          11 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/writing-clean-testable-code/" target="_blank" rel="noopener noreferrer">Writing Clean Code - The Art of Making Future-You Grateful</a>
+</li>
+<li><a href="/posts/consistency-cap-theorem/" target="_blank" rel="noopener noreferrer">Consistency &amp; CAP - The Tradeoff Distributed Systems Cannot Escape</a>
+</li>
+<li><a href="/posts/raft-consensus/" target="_blank" rel="noopener noreferrer">Raft - How Distributed Systems Agree on Anything</a>
+</li>
+<li><a href="/posts/database-concurrency-control/" target="_blank" rel="noopener noreferrer">Database Concurrency Control - Locks, Optimism and Versions</a>
+</li>
+</ul>
+<hr>
+<p>A unit test runs a function on an input and checks the output. Distributed systems break that model in three ways. Their behaviour depends on <strong>timing</strong>: which message arrives first, which node pauses for garbage collection, which clock runs fast. Their failures are <strong>partial</strong>: one node crashes, one link drops packets, one disk lies about an fsync. And their bugs are <strong>rare</strong>: a race that needs a partition at exactly the moment of a leader change might happen once a month in production and never in a test suite.</p>
+<p>Kyle Kingsbury&rsquo;s <strong>Jepsen</strong> analyses have found lost writes, stale reads or split-brain behaviour in many widely used databases, including MongoDB, Elasticsearch, Redis, Cassandra and etcd, often in configurations their documentation called safe. These were mature systems built by careful engineers. Ordinary testing does not find these bugs, because ordinary testing does not explore the space where they live.</p>
+<p>This post covers the tools that do: <strong>consistency checkers</strong> that decide whether an observed history was legal, <strong>Jepsen-style fault injection</strong>, <strong>property-based testing</strong>, <strong>deterministic simulation</strong>, and <strong>formal model checking</strong> with TLA+. First, though, we need a precise statement of what &ldquo;correct&rdquo; means.</p>
+<h2 id="what-are-we-checking-consistency-models">What Are We Checking? Consistency Models</h2>
+<p>A distributed store promises a <strong>consistency model</strong>: a rule for which results of concurrent operations are allowed. The <a href="/posts/consistency-cap-theorem/" target="_blank" rel="noopener noreferrer">CAP post</a>
+ introduced the spectrum. For testing, the precise definitions matter:</p>
+<ul>
+<li><strong>Linearizability</strong> (Herlihy and Wing, 1990) is about single objects, such as one key. Every operation appears to take effect at a single instant somewhere between its invocation and its response, and those instants are consistent with real time. If operation A finished before B started, A takes effect first. The system behaves like one copy of the data.</li>
+<li><strong>Serializability</strong> is about transactions over many objects. The result equals <em>some</em> serial order of the transactions, but that order need not respect real time. A transaction can appear to run &ldquo;in the past&rdquo;, before one that had already committed.</li>
+<li><strong>Strict serializability</strong> is both: a serial order that also respects real time. Spanner provides this, and it is what most people imagine when they think of a single-machine database.</li>
+<li><strong>Sequential consistency</strong> keeps each client&rsquo;s operations in its own program order, but different clients' operations need not respect real time.</li>
+<li><strong>Causal consistency</strong> only orders operations that are causally related: if you saw a post and then replied, everyone sees the post before the reply. Concurrent operations may appear in different orders to different observers.</li>
+</ul>
+<p>The difference between linearizability and serializability is a common source of confusion, and the <a href="/posts/database-concurrency-control/" target="_blank" rel="noopener noreferrer">concurrency control post</a>
+ is about the serializable side. A quick test: linearizability is a <strong>recency</strong> guarantee for single operations (&ldquo;I always see the latest write&rdquo;), and serializability is an <strong>isolation</strong> guarantee for groups of operations (&ldquo;my transaction did not interleave with yours&rdquo;).</p>
+<h2 id="checking-a-history">Checking a History</h2>
+<p>A test records a <strong>history</strong>: for each operation, which client issued it, when it was invoked, when it returned, and what it returned. The checker&rsquo;s question is: is there a way to assign each operation an instant inside its interval so that, in that order, every result is what a single register would have produced?</p>
+<p>The <strong>Wing and Gong</strong> algorithm answers by search. At each step it picks an operation that is allowed to go next, meaning no other remaining operation finished before it was invoked. It applies the operation to a model of the object and checks that the result matches. If the result is wrong, it tries a different operation, and it backtracks when stuck. If it places all operations, the history is linearizable. If every branch fails, it is not.</p>
+<div class="sf" data-sf="player" data-src="/data/testing-distributed-systems/linearizability.json"></div>
+<p>The second history is the subtle case. Each read on its own overlaps the write, so each could legally return either 0 or 1. Together, though, they show the value going backwards in time: C2 has already observed 1, and afterwards C3 observes 0. This is exactly the anomaly that <a href="/posts/leaderless-replication/" target="_blank" rel="noopener noreferrer">quorum reads without read repair</a>
+ can produce. No single operation is wrong; only the whole history is.</p>
+<p>Checking linearizability is NP-complete in general (Gibbons and Korach, 1997), because the search can branch on every set of concurrent operations. Practical checkers keep it tractable:</p>
+<ul>
+<li><strong>Knossos</strong> (Jepsen&rsquo;s original checker) prunes the search by memoizing states that have already been explored.</li>
+<li><strong>Porcupine</strong> (Go) exploits <strong>P-compositionality</strong>: linearizability is compositional, so a history over many keys is linearizable exactly when each key&rsquo;s sub-history is. Checking a million operations becomes many small checks.</li>
+<li><strong>Elle</strong> (Kingsbury and Alvaro, 2020) checks transactional isolation without search. It records operations whose results reveal their order, such as appending unique values to lists, so a read shows the exact order of the writes before it. From that it builds a dependency graph of write-write, write-read and read-write edges between transactions, and looks for cycles. This is the <a href="/posts/database-concurrency-control/" target="_blank" rel="noopener noreferrer">precedence graph</a>
+ from serializability theory, built from observed data. Each kind of cycle corresponds to a specific anomaly, such as write skew or a lost update, and Elle reports which one it found.</li>
+</ul>
+<h2 id="jepsen-breaking-things-on-purpose">Jepsen: Breaking Things on Purpose</h2>
+<p>A Jepsen test has four parts:</p>
+<ol>
+<li><strong>A generator</strong> produces a stream of random client operations (reads, writes, compare-and-sets, transactions) across many concurrent clients.</li>
+<li><strong>A nemesis</strong> injects faults while the operations run: network partitions (complete, partial, and asymmetric where A can reach B but not the reverse), process crashes and pauses (<code>SIGSTOP</code>, simulating long GC pauses), clock skew, and on some setups disk faults.</li>
+<li><strong>Clients</strong> record every invocation and result, including operations that time out. A timed-out write may or may not have happened, and the checker must allow both.</li>
+<li><strong>Checkers</strong> analyze the history afterwards with Knossos, Elle or simpler invariants (&ldquo;every acknowledged write is eventually readable&rdquo;).</li>
+</ol>
+<p>The recurring findings have a few shapes. A leader that has been partitioned away keeps accepting writes for a few seconds until it notices, and those writes are later discarded. Reads are served from a node that is no longer the leader. Retries after a timeout apply a write twice. Clock-based leases assume a bound on clock drift that a paused process violates. Most are not exotic: they are the <a href="/posts/distributed-mutual-exclusion/" target="_blank" rel="noopener noreferrer">fencing token</a>
+ and lease problems from distributed systems theory, appearing in real code.</p>
+<h2 id="property-based-testing">Property-Based Testing</h2>
+<p>Example-based tests check the cases you thought of. <strong>Property-based testing</strong> (QuickCheck in Haskell, 1999; Hypothesis in Python; proptest in Rust) checks <em>properties</em> against many generated inputs:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">from</span> hypothesis <span style="color:#f92672">import</span> given, strategies <span style="color:#66d9ef">as</span> st
+
+<span style="color:#a6e22e">@given</span>(st<span style="color:#f92672">.</span>lists(st<span style="color:#f92672">.</span>integers()))
+<span style="color:#66d9ef">def</span> <span style="color:#a6e22e">test_sort</span>(xs):
+    out <span style="color:#f92672">=</span> my_sort(xs)
+    <span style="color:#66d9ef">assert</span> sorted(out) <span style="color:#f92672">==</span> out              <span style="color:#75715e"># ordered</span>
+    <span style="color:#66d9ef">assert</span> Counter(out) <span style="color:#f92672">==</span> Counter(xs)     <span style="color:#75715e"># same elements</span>
+</code></pre></div><p>When a property fails, the framework <strong>shrinks</strong> the failing input to a minimal one, so instead of a 300-element list you get <code>[1, 0]</code>.</p>
+<p>For stateful systems, <strong>model-based testing</strong> generates random <em>sequences</em> of operations, runs them against the real system and against a simple reference model (a dictionary for a key-value store, say), and checks that they agree after every step. Add concurrency and fault injection to the generated sequences, and you have a small Jepsen inside the test suite. Good properties for distributed code tend to be round-trips (&ldquo;decode(encode(x)) == x&rdquo;), invariants (&ldquo;there is at most one leader per term&rdquo;), and agreement with a simpler model.</p>
+<h2 id="deterministic-simulation-testing">Deterministic Simulation Testing</h2>
+<p>The deepest problem with testing distributed systems is that runs are not reproducible. A failure that depends on a particular interleaving of threads and packets may never happen again. <strong>Deterministic simulation testing</strong> removes that problem by removing all nondeterminism.</p>
+<p><strong>FoundationDB</strong> is the classic example. Before writing the database, its team wrote a simulator. The whole cluster, with many nodes, the network, disks and clocks, runs in a <strong>single thread</strong>, and every source of nondeterminism (scheduling, network delays, random numbers, time) comes from one seeded pseudorandom generator. A test run is a function of its seed: the same seed always produces exactly the same execution, so any bug found can be replayed, debugged and verified as fixed.</p>
+<p>The simulator then makes the world as hostile as possible: it drops and reorders packets, kills machines, swaps IP addresses, makes disks slow or full, and, through <code>BUGGIFY</code> macros in the production code, makes rare code paths happen often (for example, deliberately returning a spurious timeout 1% of the time). Thousands of simulated hours run every night. The FoundationDB team has said the simulator found nearly all of their bugs before customers did.</p>
+<p>The same approach is used by TigerBeetle (its VOPR simulator), by Rust libraries such as <code>madsim</code> and <code>turmoil</code>, and by Antithesis, a company founded by former FoundationDB engineers that runs unmodified software inside a deterministic hypervisor. For concurrency inside a single process, Rust&rsquo;s <code>loom</code> explores the thread interleavings and weak-memory reorderings allowed by the <a href="/posts/memory-models-and-atomics/" target="_blank" rel="noopener noreferrer">C++ memory model</a>
+, and finds orderings that a stress test could run for years without hitting.</p>
+<p>The cost is design: everything must go through interfaces the simulator controls (no direct system calls, no real threads, no wall clock). It is far easier to build in from the start than to retrofit.</p>
+<h2 id="model-checking-with-tla">Model Checking With TLA+</h2>
+<p>Testing explores executions of the code. <strong>Model checking</strong> explores <em>every</em> execution of a design, up to a size bound. In <strong>TLA+</strong> (Lamport), you describe the system as a state machine: its variables, its initial states, and the steps any process may take. You then state invariants (&ldquo;no two nodes believe they are leader in the same term&rdquo;) and temporal properties (&ldquo;every request is eventually answered&rdquo;). The <strong>TLC</strong> model checker enumerates every reachable state for, say, 3 nodes and 2 failures, and if an invariant can be broken, gives you the exact sequence of steps that does it.</p>
+<p>Amazon&rsquo;s 2014 paper &ldquo;Use of Formal Methods at Amazon Web Services&rdquo; reports TLA+ finding serious bugs in DynamoDB, S3 and internal lock managers. One bug in DynamoDB&rsquo;s replication needed a 35-step trace to reproduce, which no testing had found. Raft, Paxos and many commercial protocols have TLA+ specifications. Microsoft&rsquo;s <strong>P</strong> language and newer tools such as FizzBee and Quint aim at the same thing with a more programmer-friendly syntax.</p>
+<p>The limit is that a model checks the design, not the code. A correct TLA+ specification and a buggy implementation can coexist. That is why the techniques combine: model checking for the protocol, simulation and Jepsen for the implementation.</p>
+<h2 id="chaos-engineering">Chaos Engineering</h2>
+<p>Netflix&rsquo;s <strong>Chaos Monkey</strong> (2011) randomly terminates production instances during business hours, so that every service must survive losing a machine at any time. <strong>Chaos engineering</strong> generalizes this: form a hypothesis about steady-state behaviour (&ldquo;checkout error rate stays below 0.1%&quot;), inject a real fault in production or a production-like environment (kill a zone, add latency to a dependency, fill a disk), and see whether the hypothesis holds.</p>
+<p>It finds a different class of problem than the techniques above: missing timeouts, retry storms, alerting that does not fire, runbooks that are wrong, dependencies nobody knew about. Those come from how the whole system is deployed and operated, not from the protocol. It complements <a href="/posts/reliability-patterns/" target="_blank" rel="noopener noreferrer">reliability patterns</a>
+ and <a href="/posts/sre-slos-error-budgets/" target="_blank" rel="noopener noreferrer">SRE practice</a>
+ rather than replacing correctness testing.</p>
+<h2 id="a-layered-strategy">A Layered Strategy</h2>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>What it explores</th>
+<th>Finds</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit and example tests</td>
+<td>Cases you thought of</td>
+<td>Logic errors</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>Property-based / model-based tests</td>
+<td>Many random inputs and op sequences</td>
+<td>Edge cases, broken invariants</td>
+<td>Low to medium</td>
+</tr>
+<tr>
+<td>Deterministic simulation</td>
+<td>Many random schedules and faults, reproducible</td>
+<td>Races, recovery bugs, rare interleavings</td>
+<td>High up front, then cheap</td>
+</tr>
+<tr>
+<td>Jepsen-style fault injection</td>
+<td>Real binaries under real partitions, crashes, clock skew</td>
+<td>Consistency violations in deployed configurations</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Model checking (TLA+)</td>
+<td>Every execution of the design, up to a bound</td>
+<td>Protocol design flaws</td>
+<td>Medium; requires a separate spec</td>
+</tr>
+<tr>
+<td>Chaos engineering</td>
+<td>The production system as deployed</td>
+<td>Operational and dependency failures</td>
+<td>Medium; needs safety controls</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-critique">The Critique</h2>
+<p><strong>A passing test proves little.</strong> Jepsen and simulation sample a huge space. &ldquo;We ran it for a week and found nothing&rdquo; is evidence, not proof, and a nemesis that never tries asymmetric partitions will never find the bugs they cause.</p>
+<p><strong>Documentation is part of the system.</strong> Many Jepsen findings were not code bugs but claims, such as &ldquo;linearizable&rdquo;, &ldquo;ACID&rdquo; or &ldquo;no data loss&rdquo;, that held only in configurations the documentation did not mention. Precisely stating your consistency model is as important as implementing it.</p>
+<p><strong>The best testing is designed in.</strong> Determinism, injectable clocks and networks, and explicit invariants are architectural decisions. Teams that add them on day one test far more effectively than teams that try to bolt a simulator onto a system that calls <code>time.now()</code> in five hundred places.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Linearizability means each operation takes effect at one instant inside its interval, consistent with real time. Serializability is about transactions and need not respect real time. Strict serializability is both.</li>
+<li>Checkers such as Wing-Gong, Knossos and Porcupine search for a valid order of operations. Elle finds isolation anomalies as cycles in a dependency graph.</li>
+<li>Jepsen combines random operations, a fault-injecting nemesis and history checkers on real deployments.</li>
+<li>Property-based tests check invariants over generated inputs and shrink failures to minimal cases.</li>
+<li>Deterministic simulation makes every run reproducible from a seed and makes rare faults common.</li>
+<li>TLA+ checks every execution of the design. Chaos engineering tests the system as actually operated.</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

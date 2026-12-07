@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en-us">
+  <head>
+    <title>Database Concurrency Control - Locks, Optimism and Versions // Megha Bose</title>
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <meta charset="utf-8" />
+    <meta name="generator" content="Hugo 0.92.2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Megha Bose" />
+    <meta name="description" content="" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/css/main.min.18a6cd1e68e7eb7049eb61f1ad5e047c50655481246a8308a953e48602e04e01.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/algo-demos.css?v=1796621647" />
+    <script src="/js/algo-demos.js?v=1795420903" defer></script>
+    <script src="/js/player.js?v=1795704078" defer></script>
+
+    
+    <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://megha-bose.github.io/avatar.jpg"/>
+
+<meta name="twitter:title" content="Database Concurrency Control - Locks, Optimism and Versions"/>
+<meta name="twitter:description" content="Helpful context:
+ Databases &amp; Indexes - The Structures That Make Queries Fast  Write-Ahead Log - The Invisible Guarantee Behind Every Database Write  Concurrency &amp; Race Conditions - When Two Threads Meet on a Shared Variable  Transactions - Atomicity Across Services, Two Ways    A database serving a thousand clients runs a thousand transactions at once, but each client wants to write code as if it were alone."/>
+
+    <meta property="og:title" content="Database Concurrency Control - Locks, Optimism and Versions" />
+<meta property="og:description" content="Helpful context:
+ Databases &amp; Indexes - The Structures That Make Queries Fast  Write-Ahead Log - The Invisible Guarantee Behind Every Database Write  Concurrency &amp; Race Conditions - When Two Threads Meet on a Shared Variable  Transactions - Atomicity Across Services, Two Ways    A database serving a thousand clients runs a thousand transactions at once, but each client wants to write code as if it were alone." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://megha-bose.github.io/posts/database-concurrency-control/" /><meta property="og:image" content="https://megha-bose.github.io/avatar.jpg"/><meta property="article:section" content="posts" />
+<meta property="article:published_time" content="2026-12-07T00:00:00+00:00" />
+<meta property="article:modified_time" content="2026-12-07T00:00:00+00:00" />
+
+
+    <meta property="fb:app_id" content="3721256308022480" />
+
+    <script>
+      (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="app-header">
+      <a href="https://megha-bose.github.io/"><img class="app-header-avatar" src="/avatar.jpg" alt="Megha Bose" /></a>
+      <span class="app-header-title">Megha Bose</span><p class="app-header-tagline">Yet another wave in the ocean</p>
+      <nav class="app-header-menu">
+          <a class="app-header-menu-item" href="/about/">About Me</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/posts/start-here/">Start Here</a>
+             <br> 
+          
+          <a class="app-header-menu-item" href="/bookshelf/">Bookshelf</a>
+      </nav>
+      <div class="app-header-social app-header-social-primary">
+        
+          
+          <a href="mailto:megh.bose@gmail.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-mail">
+  <title>Email</title>
+  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://github.com/Megha-Bose" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-github">
+  <title>Github</title>
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.linkedin.com/in/megha-bose/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-linkedin">
+  <title>Linkedin</title>
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle>
+</svg>
+          </a>
+          
+        
+          
+        
+          
+        
+          
+        
+          
+        
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+        <span class="theme-toggle-icon"></span>
+      </button>
+      <div class="app-header-social app-header-social-secondary">
+        
+          
+        
+          
+        
+          
+        
+          
+          <a href="https://twitter.com/MegsB2001" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="icon icon-twitter" xmlns="http://www.w3.org/2000/svg">
+  <title>X</title>
+  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.254 5.622 4.91-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/nimbus2o01/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-instagram">
+  <title>Instagram</title>
+  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://www.instagram.com/whimsymeg.art/" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-paintbrush" xmlns="http://www.w3.org/2000/svg">
+  <title>Art Instagram (whimsymeg.art)</title>
+  <path d="m11 10 3 3"/>
+  <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/>
+  <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/>
+</svg>
+          </a>
+          
+        
+          
+          <a href="https://meghabose10.wordpress.com" target="_blank" rel="noreferrer noopener me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-globe">
+  <title>Old Website</title>
+  <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+          </a>
+          
+        
+      </div>
+    </header>
+    <main class="app-container">
+      
+  <article class="post">
+    <a class="post-back-link" href="https://megha-bose.github.io/categories/computer-systems/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-arrow-left">
+  <title>arrow-left</title>
+  <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+</svg>Back
+    </a>
+    <header class="post-header">
+      <h1 class ="post-title">Database Concurrency Control - Locks, Optimism and Versions</h1>
+      <div class="post-meta">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-calendar">
+  <title>calendar</title>
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>
+</svg>
+          Dec 2026
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-clock">
+  <title>clock</title>
+  <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+          13 min read
+        </div>
+      </div>
+    </header>
+    <div class="post-content">
+      <p><strong>Helpful context:</strong></p>
+<ul>
+<li><a href="/posts/databases-indexes/" target="_blank" rel="noopener noreferrer">Databases &amp; Indexes - The Structures That Make Queries Fast</a>
+</li>
+<li><a href="/posts/write-ahead-log/" target="_blank" rel="noopener noreferrer">Write-Ahead Log - The Invisible Guarantee Behind Every Database Write</a>
+</li>
+<li><a href="/posts/concurrency-race-conditions/" target="_blank" rel="noopener noreferrer">Concurrency &amp; Race Conditions - When Two Threads Meet on a Shared Variable</a>
+</li>
+<li><a href="/posts/transactions-2pc-vs-saga/" target="_blank" rel="noopener noreferrer">Transactions - Atomicity Across Services, Two Ways</a>
+</li>
+</ul>
+<hr>
+<p>A database serving a thousand clients runs a thousand transactions at once, but each client wants to write code as if it were alone. <strong>Isolation</strong>, the I in ACID, is the promise that makes this possible: the result of running transactions concurrently should be the same as running them one after another in <em>some</em> order. That property is called <strong>serializability</strong>.</p>
+<p>Promising it is easy. Delivering it without making everything slow is the hard part, and databases have found three broad ways to do it:</p>
+<ul>
+<li><strong>Pessimistic:</strong> assume conflicts will happen and prevent them with locks. This is <strong>two-phase locking</strong>.</li>
+<li><strong>Optimistic:</strong> assume conflicts are rare, run without locks, and check at the end. This is <strong>optimistic concurrency control</strong>.</li>
+<li><strong>Multiversion:</strong> keep old versions of every row so readers never wait for writers. This is <strong>MVCC</strong>, and almost every modern database uses it, usually combined with one of the other two.</li>
+</ul>
+<p>The <a href="/posts/transactions-2pc-vs-saga/" target="_blank" rel="noopener noreferrer">transactions post</a>
+ covers isolation levels from the user&rsquo;s side. This post is about the machinery underneath them, and about one anomaly, <strong>write skew</strong>, that shows exactly where each scheme draws its line.</p>
+<h2 id="what-can-go-wrong">What Can Go Wrong</h2>
+<p>Interleaving two correct transactions can produce results that neither ordering would. The classic anomalies, from crudest to subtlest:</p>
+<table>
+<thead>
+<tr>
+<th>Anomaly</th>
+<th>What happens</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dirty read</td>
+<td>T2 reads a value T1 wrote but has not committed; T1 then aborts</td>
+<td>T2 sees a balance that never existed</td>
+</tr>
+<tr>
+<td>Lost update</td>
+<td>T1 and T2 both read x = 10, both write x + 1; one increment vanishes</td>
+<td>Two likes counted as one</td>
+</tr>
+<tr>
+<td>Non-repeatable read</td>
+<td>T1 reads x twice and gets different values because T2 committed in between</td>
+<td>A report whose totals do not add up</td>
+</tr>
+<tr>
+<td>Phantom</td>
+<td>T1 runs the same query twice; T2 inserted a row that matches it</td>
+<td>&ldquo;Count bookings for room 4&rdquo; changes mid-transaction</td>
+</tr>
+<tr>
+<td>Write skew</td>
+<td>T1 and T2 read overlapping data, then write <em>different</em> rows, each based on what it read</td>
+<td>Both on-call doctors go off call</td>
+</tr>
+</tbody>
+</table>
+<p>Write skew is the subtle one. No single row is written twice, so nothing looks like a conflict on any one row. The problem is that each transaction made a decision based on a fact (two doctors are on call) that the other transaction was in the middle of invalidating.</p>
+<h2 id="serializability-and-the-precedence-graph">Serializability and the Precedence Graph</h2>
+<p>How can a database tell whether an interleaving (a <strong>schedule</strong>) is equivalent to some serial order? Two operations <strong>conflict</strong> if they come from different transactions, touch the same item, and at least one is a write. A conflicting pair forces an order: if T1 writes x before T2 reads x, then T1 must come before T2 in any equivalent serial order.</p>
+<p>Draw a node for each transaction and an edge T1 → T2 for every conflict where T1&rsquo;s operation came first. This is the <strong>precedence graph</strong>, and the key theorem is short:</p>
+<blockquote>
+<p>A schedule is conflict-serializable if and only if its precedence graph has no cycle.</p>
+</blockquote>
+<p>A topological sort of an acyclic graph gives you the serial order. A cycle T1 → T2 → T1 means T1 must come both before and after T2, which no serial execution can do.</p>
+<p>Every scheme below is a way to keep that graph acyclic. Locking prevents cycles by making transactions wait. Optimistic schemes let cycles start forming and abort a transaction before one closes. They differ in <em>when</em> they pay and <em>how</em>.</p>
+<h2 id="two-phase-locking">Two-Phase Locking</h2>
+<p>Each item has a lock with two modes. <strong>Shared (S)</strong> locks are for reading, and any number of transactions can hold S on the same item. <strong>Exclusive (X)</strong> locks are for writing and are incompatible with everything. A transaction obeys <strong>two-phase locking (2PL)</strong> if it never acquires a lock after releasing one. Its life has a <strong>growing phase</strong> (acquire only) and a <strong>shrinking phase</strong> (release only).</p>
+<p>Why does this guarantee serializability? Look at each transaction&rsquo;s <strong>lock point</strong>, the moment it holds its last new lock. If T1 → T2 is an edge, T2 had to wait for T1 to release a lock on a shared item, and T1 only releases after its lock point. So T1&rsquo;s lock point comes before T2&rsquo;s. Every edge goes forward in lock-point order, so the graph cannot have a cycle.</p>
+<p>In practice databases use <strong>strict 2PL</strong>: X locks are held until commit or abort. Without this, T2 could read a value T1 wrote and released, then T1 aborts, and T2 has read data that never existed. Holding X locks to the end prevents dirty reads and the <strong>cascading aborts</strong> they cause.</p>
+<h3 id="deadlock">Deadlock</h3>
+<p>Locking&rsquo;s price is that transactions wait, and waits can form cycles. In the doctors example, both transactions hold S on alice and bob after counting. T1 then needs X on alice (blocked by T2&rsquo;s S) and T2 needs X on bob (blocked by T1&rsquo;s S). Each waits for the other forever.</p>
+<p>Databases handle this in one of two ways:</p>
+<ul>
+<li><strong>Detection.</strong> Maintain a <strong>waits-for graph</strong> and look for cycles periodically or when a wait starts. Pick a victim (often the youngest transaction, or the one that has done the least work), abort it, and let the others proceed. PostgreSQL and MySQL InnoDB do this.</li>
+<li><strong>Prevention.</strong> Give each transaction a timestamp at start and allow waits in only one direction. In <strong>wait-die</strong>, an older transaction may wait for a younger one, but a younger one that would wait for an older one aborts itself. In <strong>wound-wait</strong>, an older transaction aborts (&ldquo;wounds&rdquo;) a younger holder, while a younger one waits. Either way every waits-for edge points the same direction in age order, so no cycle can form. Distributed databases like Spanner use wound-wait, because finding a cycle that spans machines is expensive.</li>
+</ul>
+<h3 id="phantoms-and-predicate-locks">Phantoms and Predicate Locks</h3>
+<p>Locks on rows cannot stop a phantom: &ldquo;count bookings for room 4 between 2 and 3pm&rdquo; locks the rows that exist, but a new row inserted by another transaction is not locked by anyone. The fix is to lock the <em>predicate</em>, not the rows. Exact predicate locks are expensive to check, so databases approximate them by locking ranges of an index. InnoDB&rsquo;s <strong>next-key locks</strong> lock each index entry the query scans <em>plus the gap before it</em>, so an insert into the scanned range must wait.</p>
+<h3 id="granularity">Granularity</h3>
+<p>Locking every row of a ten-million-row scan is wasteful; locking the whole table blocks everyone. <strong>Multi-granularity locking</strong> lets a transaction lock a table, page or row, and uses <strong>intention locks</strong> (IS, IX) on ancestors to say &ldquo;someone below me holds S or X&rdquo;. A transaction wanting X on the whole table checks one lock on the table rather than ten million on the rows.</p>
+<h2 id="optimistic-concurrency-control">Optimistic Concurrency Control</h2>
+<p>Locking makes every reader pay for coordination, even when nobody else is touching the same data. <strong>Optimistic concurrency control (OCC)</strong>, proposed by Kung and Robinson in 1981, bets that conflicts are rare. Each transaction runs in three phases:</p>
+<ol>
+<li><strong>Read phase.</strong> Read from the database and record every item read in a <strong>read set</strong>. Writes go to a private buffer, the <strong>write set</strong>, invisible to others.</li>
+<li><strong>Validation phase.</strong> Check whether anything that would make the result non-serializable happened.</li>
+<li><strong>Write phase.</strong> If validation passed, install the write set. Otherwise abort and retry.</li>
+</ol>
+<p>The simplest validation rule is <strong>backward validation</strong>: for every transaction that committed after I started, check whether its write set overlaps my read set. If it does, something I read may have changed under me, and I abort. Validation and write happen together in a short critical section, so commits are ordered.</p>
+<p>OCC never blocks and never deadlocks. When conflicts are rare it does almost no extra work. When they are common it degrades badly: a transaction can do all its work and then throw it away, again and again. Under heavy contention on hot rows, 2PL&rsquo;s queueing is usually better than OCC&rsquo;s repeated retrying.</p>
+<h3 id="you-already-use-occ">You Already Use OCC</h3>
+<p>The same idea shows up far outside database engines, which is a good reason to recognize its shape:</p>
+<ul>
+<li><strong>Version columns.</strong> <code>UPDATE accounts SET balance = 90, version = 8 WHERE id = 1 AND version = 7</code>. If zero rows were updated, someone else got there first: re-read and retry. ORMs like Hibernate call this optimistic locking.</li>
+<li><strong>HTTP ETags.</strong> <code>PUT /doc/42</code> with <code>If-Match: &quot;v7&quot;</code> fails with 412 Precondition Failed if the document changed. This is OCC over HTTP.</li>
+<li><strong>Compare-and-swap.</strong> The CPU instruction behind <a href="/posts/lock-free-data-structures/" target="_blank" rel="noopener noreferrer">lock-free data structures</a>
+ is OCC on a single word: read, compute, and write only if the value is still what you read.</li>
+<li><strong>Kubernetes.</strong> Every object has a <code>resourceVersion</code>, and updates with a stale version are rejected. Controllers re-read and retry.</li>
+</ul>
+<h2 id="timestamp-ordering">Timestamp Ordering</h2>
+<p>A third classical approach assigns each transaction a timestamp at start and decides in advance that the serial order <em>is</em> timestamp order. Each item remembers the largest timestamp that has read it and the largest that has written it. A transaction that tries to read a value already overwritten by a &ldquo;later&rdquo; transaction, or write a value already read by a later one, arrives too late and is aborted and restarted with a new timestamp. The <strong>Thomas write rule</strong> adds one optimization: a write that is older than the item&rsquo;s current write timestamp can simply be skipped, since a later write has already superseded it.</p>
+<p>Pure timestamp ordering is rare in practice, but the idea of fixing the order with timestamps reappears in distributed databases, combined with multiversioning.</p>
+<h2 id="mvcc-never-overwrite">MVCC: Never Overwrite</h2>
+<p>Both 2PL and OCC treat a row as one value that is either being read or being written. <strong>Multiversion concurrency control (MVCC)</strong> keeps several versions of each row, each tagged with the transaction that created it. A transaction reads from a consistent <strong>snapshot</strong>: for each row, the newest version committed before the transaction began.</p>
+<p>This has one huge payoff: <strong>readers never block writers and writers never block readers</strong>. A long analytics query reads from its snapshot while updates keep landing on newer versions. For read-heavy workloads this removes most contention.</p>
+<p>How engines store versions differs:</p>
+<ul>
+<li><strong>PostgreSQL</strong> writes a new tuple for every update. Each tuple carries <code>xmin</code> (the transaction that created it) and <code>xmax</code> (the one that deleted or replaced it), and a snapshot decides visibility from those. Dead tuples are later removed by <strong>VACUUM</strong>.</li>
+<li><strong>MySQL InnoDB and Oracle</strong> update the row in place and keep older versions in an <strong>undo log</strong>. A reader that needs an old version walks back through the undo records.</li>
+</ul>
+<p>Both pay a cost for old versions. A transaction left open for hours pins every version created since it began, because its snapshot might need them. In Postgres this shows up as table bloat and VACUUM falling behind. &ldquo;Close your transactions&rdquo; is real operational advice.</p>
+<h2 id="snapshot-isolation-and-write-skew">Snapshot Isolation and Write Skew</h2>
+<p>MVCC by itself gives <strong>snapshot isolation (SI)</strong>: every transaction sees a consistent snapshot, and two concurrent transactions that write the <em>same</em> row cannot both commit (<strong>first-committer-wins</strong>). That prevents dirty reads, non-repeatable reads and lost updates. For years, SI was assumed to be serializable. Oracle still calls it SERIALIZABLE.</p>
+<p>It is not. SI only detects <strong>write-write</strong> conflicts, and write skew has none. Step through the demo below and compare the four schemes on the doctors example.</p>
+<div class="sf" data-sf="player" data-src="/data/database-concurrency-control/writeskew.json"></div>
+<p>Under snapshot isolation, T1 and T2 both see two doctors on call in their snapshots, and each writes a different row. First-committer-wins has nothing to catch, both commit, and nobody is on call.</p>
+<p>Under SI, the fix used to be on the application: lock the rows you base a decision on with <code>SELECT ... FOR UPDATE</code>, or turn the invariant into a write conflict (for example, both transactions update a shared <code>oncall_count</code> row). Both work, but you have to know to do it.</p>
+<h2 id="serializable-snapshot-isolation">Serializable Snapshot Isolation</h2>
+<p>In 2008 Michael Cahill showed how to make SI serializable without giving up its non-blocking reads. The insight comes from looking at which precedence-graph edges SI allows. Write-write edges are already blocked. The problem edges are <strong>rw-antidependencies</strong>: T1 reads a version of x, and a concurrent T2 writes a newer version. T1 did not see T2&rsquo;s write, so T1 must come <em>before</em> T2.</p>
+<p>Cahill proved that every cycle SI allows contains a transaction with an rw-antidependency coming <strong>in</strong> and another going <strong>out</strong>: a &ldquo;pivot&rdquo; in a <strong>dangerous structure</strong> T_in → T_pivot → T_out. <strong>Serializable snapshot isolation (SSI)</strong> tracks rw-antidependencies with lightweight non-blocking &ldquo;SIREAD&rdquo; markers and aborts a transaction when it would complete a dangerous structure.</p>
+<p>In the doctors example, T1 read bob, which T2 wrote, and T2 read alice, which T1 wrote. T2 has an edge in and an edge out, so SSI aborts it at commit.</p>
+<p>SSI is conservative. A dangerous structure is necessary for a cycle, not sufficient, so some aborts are false positives. In exchange it needs no locks that block and no cycle search over the full graph. PostgreSQL has implemented SSI as its SERIALIZABLE level since version 9.1, and CockroachDB runs serializable transactions on a related MVCC design.</p>
+<h2 id="distributed-databases-mix-and-match">Distributed Databases Mix and Match</h2>
+<p>These are building blocks, and real systems combine them:</p>
+<ul>
+<li><strong>Google Spanner</strong> runs read-write transactions with strict 2PL and wound-wait, then commits with <a href="/posts/transactions-2pc-vs-saga/" target="_blank" rel="noopener noreferrer">two-phase commit</a>
+ across shards. Read-only transactions skip locking entirely: they read an MVCC snapshot at a timestamp chosen with TrueTime.</li>
+<li><strong>CockroachDB</strong> uses MVCC with <a href="/posts/logical-clocks-global-state/" target="_blank" rel="noopener noreferrer">hybrid logical clock</a>
+ timestamps and serializable isolation, detecting conflicts by timestamp ordering and restarting or &ldquo;refreshing&rdquo; transactions whose reads were invalidated.</li>
+<li><strong>FoundationDB</strong> uses OCC: transactions read at a snapshot version, and at commit a set of resolvers checks whether anything in the read set was written since. It scales because conflicts on well-designed keyspaces are rare.</li>
+<li><strong>Redis</strong> <code>WATCH</code>/<code>MULTI</code>/<code>EXEC</code> is OCC on keys: if a watched key changed before <code>EXEC</code>, the transaction is discarded.</li>
+</ul>
+<h2 id="choosing">Choosing</h2>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>Good fit</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read-heavy, long reports alongside writes</td>
+<td>MVCC (snapshots)</td>
+<td>Readers never block writers</td>
+</tr>
+<tr>
+<td>Many short writes to a few hot rows</td>
+<td>2PL</td>
+<td>Waiting in a queue beats repeatedly redoing work</td>
+</tr>
+<tr>
+<td>Rare conflicts, many machines</td>
+<td>OCC</td>
+<td>No lock traffic; validation is cheap when it nearly always passes</td>
+</tr>
+<tr>
+<td>Invariants spanning rows (write skew risk)</td>
+<td>SSI, or SI plus explicit locks</td>
+<td>SI alone allows write skew</td>
+</tr>
+<tr>
+<td>User edits a form for minutes before saving</td>
+<td>Application OCC (version column, ETag)</td>
+<td>You cannot hold a database lock across human think time</td>
+</tr>
+</tbody>
+</table>
+<p>The deeper pattern: <strong>pessimism pays up front for every transaction, optimism pays later only for the ones that conflict.</strong> Which is cheaper depends entirely on how often conflicts actually happen. The same tradeoff comes back in <a href="/posts/lock-free-data-structures/" target="_blank" rel="noopener noreferrer">lock-free data structures</a>
+, in <a href="/posts/distributed-mutual-exclusion/" target="_blank" rel="noopener noreferrer">distributed mutual exclusion</a>
+, and in <a href="/posts/crdts-collaborative-editing/" target="_blank" rel="noopener noreferrer">CRDTs</a>
+, which make every concurrent update mergeable so that there is nothing to conflict at all.</p>
+<h2 id="the-critique">The Critique</h2>
+<p><strong>Isolation level names are a mess.</strong> The SQL standard defined its levels in terms of anomalies that turned out to be ambiguous, and vendors reused the names for different things. Oracle&rsquo;s SERIALIZABLE is snapshot isolation. PostgreSQL&rsquo;s REPEATABLE READ is also snapshot isolation, which is stronger than the standard requires. MySQL&rsquo;s default REPEATABLE READ is something else again. The only reliable approach is to read your database&rsquo;s documentation for what each level actually prevents.</p>
+<p><strong>Most applications run below serializable and do not know it.</strong> The default in PostgreSQL, Oracle and SQL Server is READ COMMITTED. A large share of production bugs that look like &ldquo;this should be impossible&rdquo; are lost updates and write skews permitted by that default. Studies of real web applications have found many such invariant violations caused by weak isolation.</p>
+<p><strong>Serializable is cheaper than its reputation.</strong> With SSI, the extra cost over snapshot isolation is often small. For code that maintains invariants across rows, running at SERIALIZABLE and retrying on serialization failures is usually less work than finding every place that needs <code>FOR UPDATE</code>.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Serializability means equivalent to <em>some</em> serial order; a schedule is conflict-serializable exactly when its precedence graph is acyclic.</li>
+<li><strong>2PL</strong> keeps the graph acyclic by blocking. It needs deadlock handling, and range locks to stop phantoms.</li>
+<li><strong>OCC</strong> runs freely and validates at commit. It is great when conflicts are rare and wasteful when they are not. Version columns, ETags and CAS are the same idea.</li>
+<li><strong>MVCC</strong> keeps old versions so readers never block. On its own it gives snapshot isolation, which allows <strong>write skew</strong>.</li>
+<li><strong>SSI</strong> adds tracking of read-write dependencies to snapshot isolation and aborts dangerous structures, giving serializability without blocking reads.</li>
+</ul>
+
+    </div>
+    <div class="post-footer">
+      
+    </div>
+  </article>
+
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+      onload="renderMathInElement(document.body, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false}
+        ],
+        ignoredClasses: ['nomath']
+      });"></script>
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle');
+        function applyTheme(theme, save) {
+          if (theme === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          if (save) localStorage.setItem('theme', theme);
+        }
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'light' ? 'dark' : 'light', true);
+        });
+        
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) {
+            applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark', false);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
