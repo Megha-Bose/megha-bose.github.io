@@ -276,10 +276,11 @@ losses <span style="color:#f92672">=</span> batched_loss(w, X, Y)  <span style="
 </code></pre></div><p>This composes two transformations - <code>vmap</code> and <code>grad</code> - and JAX handles the algebra. The result is a function that computes all per-example gradients in a single vectorized pass with no Python loops.</p>
 <h2 id="jaxpmap-spmd-across-devices">jax.pmap: SPMD Across Devices</h2>
 <p><code>pmap</code> (parallel map) replicates a function across multiple devices (GPUs or TPUs), where each device receives a different shard of the input. It implements Single Program Multiple Data (SPMD) parallelism.</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">from</span> jax <span style="color:#f92672">import</span> pmap
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#f92672">import</span> functools
+<span style="color:#f92672">from</span> jax <span style="color:#f92672">import</span> pmap
 <span style="color:#f92672">from</span> jax.lax <span style="color:#f92672">import</span> pmean
 
-<span style="color:#a6e22e">@pmap</span>
+<span style="color:#a6e22e">@functools</span><span style="color:#f92672">.</span>partial(pmap, axis_name<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;devices&#34;</span>)
 <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">train_step</span>(params, batch):
     loss, grads <span style="color:#f92672">=</span> jax<span style="color:#f92672">.</span>value_and_grad(loss_fn)(params, batch)
     grads <span style="color:#f92672">=</span> pmean(grads, axis_name<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;devices&#34;</span>)  <span style="color:#75715e"># AllReduce across devices</span>

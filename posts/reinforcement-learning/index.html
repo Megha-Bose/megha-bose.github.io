@@ -305,7 +305,7 @@ $$V_t^*(s) = \max_a \left[R(s,a) + \sum_{s'} P(s' \mid s, a) V_{t+1}^*(s')\right
 <p>All planning methods above require full knowledge of $P$ and $R$. Policy gradient methods work in the model-free setting: directly optimize $J(\pi_\theta) = \mathbb{E}_{\tau \sim \pi_\theta}[G_0]$ over the parameters $\theta$ of a parameterized policy $\pi_\theta$, using only sampled trajectories.</p>
 <p>The challenge: $J(\pi_\theta)$ is an expectation over trajectories whose distribution depends on $\theta$. How do we compute $\nabla_\theta J$?</p>
 <h3 id="the-policy-gradient-theorem">The Policy Gradient Theorem</h3>
-<p>$$\nabla_\theta J(\pi_\theta) = \mathbb{E}_{s \sim d^{\pi_\theta}, a \sim \pi_\theta(\cdot|s)}\left[Q^{\pi_\theta}(s,a) \nabla_\theta \log \pi_\theta(a \mid s)\right].$$</p>
+<p>$$\nabla_\theta J(\pi_\theta) = \frac{1}{1-\gamma}\mathbb{E}_{s \sim d^{\pi_\theta}, a \sim \pi_\theta(\cdot|s)}\left[Q^{\pi_\theta}(s,a) \nabla_\theta \log \pi_\theta(a \mid s)\right].$$</p>
 <p>The key trick (the <strong>log-derivative trick</strong>): $\nabla_\theta \pi_\theta(a|s) = \pi_\theta(a|s) \nabla_\theta \log \pi_\theta(a|s)$. This converts the gradient of the probability into an expectation. The proof uses the Bellman equation for $Q^{\pi_\theta}$ to show that the gradient of the state occupancy measure $d^{\pi_\theta}$ with respect to $\theta$ does not appear in the final expression - the terms cancel, leaving only the per-step policy gradient weighted by $Q$.</p>
 <p>The result is remarkable: to compute the gradient of the total return, you only need to know the per-step gradient of the log-policy and the Q-values - you don&rsquo;t need to differentiate through the environment&rsquo;s transition function $P$.</p>
 <blockquote>
@@ -328,7 +328,7 @@ $$V_t^*(s) = \max_a \left[R(s,a) + \sum_{s'} P(s' \mid s, a) V_{t+1}^*(s')\right
 <p>The estimate $G_t \nabla_\theta \log \pi_\theta(a_t|s_t)$ uses the full return $G_t$ to credit action $a_t$. But $G_t$ includes all rewards from step $t$ onward - including noise that has nothing to do with whether $a_t$ was a good choice. If a good action early in an episode is followed by random bad rewards, REINFORCE penalizes the good action. This is high variance.</p>
 <p><strong>Baselines.</strong> Subtract a state-dependent baseline $b(s_t)$ from the return:</p>
 <p>$$\nabla_\theta J \approx \sum_t (G_t - b(s_t)) \nabla_\theta \log \pi_\theta(a_t|s_t).$$</p>
-<p>This is still unbiased: since $\mathbb{E}_{a \sim \pi_\theta}[b(s)\nabla_\theta \log \pi_\theta(a \mid s)] = b(s)\nabla_\theta \sum_a \pi_\theta(a \mid s) = 0$, the baseline cancels in expectation. But it reduces variance by centering the signal. The optimal baseline is $b(s_t) = V^{\pi_\theta}(s_t)$, and $G_t - V^{\pi_\theta}(s_t)$ is an estimate of the <strong>advantage function</strong> $A^{\pi_\theta}(s,a) = Q^{\pi_\theta}(s,a) - V^{\pi_\theta}(s)$.</p>
+<p>This is still unbiased: since $\mathbb{E}_{a \sim \pi_\theta}[b(s)\nabla_\theta \log \pi_\theta(a \mid s)] = b(s)\nabla_\theta \sum_a \pi_\theta(a \mid s) = 0$, the baseline cancels in expectation. But it reduces variance by centering the signal. The standard (near-optimal, though not exactly variance-minimizing) baseline is $b(s_t) = V^{\pi_\theta}(s_t)$, and $G_t - V^{\pi_\theta}(s_t)$ is an estimate of the <strong>advantage function</strong> $A^{\pi_\theta}(s,a) = Q^{\pi_\theta}(s,a) - V^{\pi_\theta}(s)$.</p>
 <h3 id="importance-sampling-and-off-policy-learning">Importance Sampling and Off-Policy Learning</h3>
 <p>After updating $\theta$, trajectories collected under $\pi_{\mathrm{old}}$ are no longer samples from $\pi_\theta$. Collecting fresh trajectories for every gradient step is expensive. <strong>Importance sampling</strong> corrects for this:</p>
 <p>$$\mathbb{E}_{\tau \sim \pi_\theta}[f(\tau)] = \mathbb{E}_{\tau \sim \pi_{\mathrm{old}}}\left[\frac{P(\tau \mid \pi_\theta)}{P(\tau \mid \pi_{\mathrm{old}})} f(\tau)\right].$$</p>
@@ -340,7 +340,7 @@ $$V_t^*(s) = \max_a \left[R(s,a) + \sum_{s'} P(s' \mid s, a) V_{t+1}^*(s')\right
 <p>$$\max_\theta\; \mathbb{E}_{s \sim d^{\pi_{\mathrm{old}}}, a \sim \pi_{\mathrm{old}}}\left[\frac{\pi_\theta(a \mid s)}{\pi_{\mathrm{old}}(a \mid s)} A^{\pi_{\mathrm{old}}}(s,a)\right]$$</p>
 <p>$$\text{subject to}\quad \mathbb{E}_{s \sim d^{\pi_{\mathrm{old}}}}\left[D_{\mathrm{KL}}\left(\pi_{\mathrm{old}}(\cdot \mid s) \;\|\; \pi_\theta(\cdot \mid s)\right)\right] \leq \delta.$$</p>
 <p>The objective is the importance-weighted advantage - how much better the new policy does on the states and actions the old policy visited. The KL constraint ensures the policies don&rsquo;t diverge.</p>
-<p>TRPO comes with a <strong>monotonic improvement guarantee</strong>: if the KL constraint is satisfied, the true objective $J(\pi_\theta)$ is guaranteed not to decrease. This makes it far more stable than vanilla REINFORCE. The constraint is enforced via conjugate gradient and a line search. PPO (Proximal Policy Optimization) achieves similar stability by clipping the ratio $\pi_\theta / \pi_{\mathrm{old}}$ directly, avoiding the expensive second-order optimization.</p>
+<p>TRPO is derived from a <strong>monotonic improvement guarantee</strong>: maximizing the surrogate objective minus a penalty on the maximum KL divergence can never decrease the true objective $J(\pi_\theta)$. The practical algorithm approximates this with the average-KL constraint above, so the guarantee holds only approximately. This makes it far more stable than vanilla REINFORCE. The constraint is enforced via conjugate gradient and a line search. PPO (Proximal Policy Optimization) achieves similar stability by clipping the ratio $\pi_\theta / \pi_{\mathrm{old}}$ directly, avoiding the expensive second-order optimization.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> TRPO&rsquo;s constrained optimization is expensive, so the method that took over in practice approximates it. <strong>PPO</strong> (Schulman et al., 2017) drops the explicit KL constraint and instead clips the importance ratio $\pi_\theta / \pi_{\text{old}}$ to a range such as $[0.8, 1.2]$ inside the objective, so a single update gains nothing from pushing the policy further than that. It is simpler, works with ordinary first-order optimizers, and is close enough to a trust region in practice. PPO is the algorithm behind classic <a href="/posts/rlhf/" target="_blank" rel="noopener noreferrer">RLHF</a>
  for language models.</p>
@@ -507,7 +507,7 @@ $$V_t^*(s) = \max_a \left[R(s,a) + \sum_{s'} P(s' \mid s, a) V_{t+1}^*(s')\right
 </tr>
 <tr>
 <td>Policy gradient theorem</td>
-<td>$\nabla_\theta J = \mathbb{E}_{d^{\pi_\theta}, \pi_\theta}\bigl[Q^{\pi_\theta} \nabla_\theta \log \pi_\theta\bigr]$</td>
+<td>$\nabla_\theta J = \frac{1}{1-\gamma}\mathbb{E}_{d^{\pi_\theta}, \pi_\theta}\bigl[Q^{\pi_\theta} \nabla_\theta \log \pi_\theta\bigr]$</td>
 </tr>
 <tr>
 <td>REINFORCE</td>

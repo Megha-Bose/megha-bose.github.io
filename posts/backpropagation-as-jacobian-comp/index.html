@@ -166,7 +166,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          31 min read
+          32 min read
         </div>
       </div>
     </header>
@@ -269,7 +269,7 @@
 <p>This is slightly more involved because $W_1$ is a matrix, not a vector. Rather than computing a full Jacobian of $z$ with respect to every entry of $W_1$ (which would be a 3-dimensional tensor), we directly ask: what is $\partial L / \partial W_1$?</p>
 <p>By the chain rule assembled so far, we know $\partial L / \partial z$ (computed in Section 5 below). Given that, observe $z_i = \sum_j (W_1)_{ij} x_j + (b_1)_i$, so:</p>
 <p>$$\frac{\partial L}{\partial (W_1)_{ij}} = \frac{\partial L}{\partial z_i} \cdot x_j$$</p>
-<p>In matrix form: $\partial L / \partial W_1 = (\partial L / \partial z)^T \cdot x^T$, where $\partial L / \partial z$ is treated as a column vector.</p>
+<p>In matrix form: $\partial L / \partial W_1 = (\partial L / \partial z)^T \cdot x^T$, where $\partial L / \partial z$ is the $1 \times m$ row vector, so its transpose is a column vector.</p>
 <hr>
 <h2 id="section-5-assembling-the-chain">Section 5: Assembling the Chain</h2>
 <p>The chain rule for this network is:</p>
@@ -450,7 +450,7 @@
 <p>The problem of exploding gradients is the opposite. If the weight matrices are initialized large, the Jacobian of each linear layer has singular values greater than 1. Multiplying 50 such Jacobians amplifies the gradient exponentially. The gradient at the first layer is enormous, causing wildly large updates that destabilize training.</p>
 <p><strong>Weight initialization.</strong> The standard solutions - Xavier initialization and He initialization - choose the scale of the initial weight entries based on the dimensions of each layer, so that the Jacobian of each layer has singular values close to 1 at initialization. Specifically:</p>
 <ul>
-<li>Xavier (for $\tanh$ activations): initialize $W_{ij} \sim \text{Uniform}\big(-\sqrt{6/(n_{\text{in}} + n_{\text{out}})},\allowbreak; +\sqrt{6/(n_{\text{in}} + n_{\text{out}})}\big)$</li>
+<li>Xavier (for $\tanh$ activations): initialize $W_{ij} \sim \text{Uniform}\big(-\sqrt{6/(n_{\text{in}} + n_{\text{out}})},\allowbreak\; +\sqrt{6/(n_{\text{in}} + n_{\text{out}})}\big)$</li>
 <li>He (for ReLU): initialize $W_{ij} \sim \mathcal{N}(0, 2/n_{\text{in}})$</li>
 </ul>
 <p>Both are derived by requiring the variance of the output of each layer to equal the variance of its input, so the activation scale is preserved as the signal passes forward and the gradient scale is preserved as the gradient passes backward. Both are consequences of the Jacobian analysis above.</p>
@@ -472,7 +472,8 @@
 <p><strong>Recurrent neural networks.</strong> A recurrent network processes a sequence $x_1, x_2, \ldots, x_T$ by maintaining a hidden state $h_t$ that is updated at each step:</p>
 <p>$$h_t = \sigma(W_h h_{t-1} + W_x x_t + b)$$</p>
 <p>The loss $L$ depends on the hidden states $h_1, \ldots, h_T$, which in turn depend on the same weight matrices $W_h$ and $W_x$ at every timestep. To compute $\partial L / \partial W_h$, unroll the recurrence and apply the chain rule through time - this is called Backpropagation Through Time (BPTT). The gradient with respect to $W_h$ accumulates contributions from every timestep:</p>
-<p>$$\frac{\partial L}{\partial W_h} = \sum_{t=1}^T \frac{\partial L_t}{\partial h_t} \cdot \frac{\partial h_t}{\partial W_h}$$</p>
+<p>$$\frac{\partial L}{\partial W_h} = \sum_{t=1}^T \frac{\partial L}{\partial h_t} \cdot \frac{\partial h_t}{\partial W_h}$$</p>
+<p>Here $\partial L / \partial h_t$ is the total gradient reaching $h_t$ (from the loss at step $t$ and, through $h_{t+1}, \ldots, h_T$, from all later steps), and $\partial h_t / \partial W_h$ is the direct dependence at step $t$, holding $h_{t-1}$ fixed.</p>
 <p>The vanishing gradient problem is especially severe for RNNs: the gradient from $L_T$ back to $h_1$ passes through $T$ applications of the weight matrix Jacobian. For long sequences, this product typically shrinks to zero. LSTMs and GRUs solve this by adding gating mechanisms that create identity-like paths through time, analogous to residual connections in space.</p>
 <p><strong>Attention mechanisms.</strong> The attention operation in a transformer is:</p>
 <p>$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right) V$$</p>

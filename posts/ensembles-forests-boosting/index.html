@@ -248,7 +248,7 @@
 <p>These improvements together make XGBoost substantially faster and often more accurate than vanilla GBM, particularly on large datasets.</p>
 <hr>
 <h2 id="lightgbm-the-speed-champion-for-tabular-data">LightGBM: The Speed Champion for Tabular Data</h2>
-<p>XGBoost made gradient boosting practical at scale. LightGBM (Ke et al., Microsoft, 2017) pushed speed further by rethinking how trees are built. The result is often 10-20x faster than XGBoost with comparable or better accuracy - which is why LightGBM dominates Kaggle tabular competitions and industrial deployments.</p>
+<p>XGBoost made gradient boosting practical at scale. LightGBM (Ke et al., Microsoft, 2017) pushed speed further by rethinking how trees are built. The paper reports training speedups of up to over 20x versus conventional GBDT with comparable accuracy - which is why LightGBM dominates Kaggle tabular competitions and industrial deployments.</p>
 <p>Two core algorithmic innovations drive the speedup:</p>
 <p><strong>Leaf-wise (best-first) tree growth</strong>: standard gradient boosting grows trees level by level - all nodes at depth $d$ are split before any node at depth $d+1$. LightGBM instead always splits the leaf with the largest loss reduction, regardless of depth. A single path through the tree may grow very deep while other branches stay shallow. This finds more complex patterns with fewer total leaves, producing better trees at the same computational budget. The risk: leaf-wise growth can overfit on small datasets because individual leaves may end up with few examples. Use <code>num_leaves</code> and <code>min_data_in_leaf</code> to control this.</p>
 <p><strong>GOSS (Gradient-based One-Side Sampling)</strong>: in a boosted tree at step $m$, examples with large gradients $|g_i|$ are the ones the current model is getting wrong - they are the most informative for the next tree. Examples with small gradients are already well-predicted. GOSS keeps all high-gradient examples and randomly samples a fraction of low-gradient examples, then upweights the sampled low-gradient examples by a correction factor so the gradient statistics remain unbiased. This reduces the number of examples used for each split computation without hurting accuracy much, since low-gradient examples contribute little information.</p>
@@ -273,7 +273,7 @@ model<span style="color:#f92672">.</span>fit(
 )
 </code></pre></div><p><strong>Pros:</strong></p>
 <ul>
-<li>10-20x faster than XGBoost on large datasets.</li>
+<li>Often several times faster than XGBoost on large datasets.</li>
 <li>Lower memory: histogram-based splits mean LightGBM bins continuous features upfront rather than sorting full arrays at each split.</li>
 <li>Handles large datasets natively without approximate sketches.</li>
 <li>Native categorical support avoids preprocessing overhead.</li>
@@ -303,7 +303,7 @@ model<span style="color:#f92672">.</span>fit(
 <p>The meta-learner learns how to combine the base models: it discovers that certain base models are more reliable on certain regions of input space, or that some models' errors are correlated while others are independent. In Kaggle competitions, stacking 5-10 diverse base models (Random Forest, GBM, logistic regression, neural net, k-NN) with a simple linear or logistic regression meta-learner consistently improves over any single base model.</p>
 <hr>
 <h2 id="when-ensembles-fail">When Ensembles Fail</h2>
-<p>Ensembles reduce variance but cannot reduce bias. If all base models share a systematic error, averaging them amplifies, not cancels, that error. The most common failure mode is <strong>shared data bias</strong>: if all models are trained on the same biased dataset (e.g., training data that underrepresents certain demographic groups), the ensemble inherits and can entrench that bias. More models does not help when the problem is in the data.</p>
+<p>Averaging ensembles reduce variance but cannot remove bias that every member shares. If all base models share a systematic error, averaging them preserves, rather than cancels, that error. The most common failure mode is <strong>shared data bias</strong>: if all models are trained on the same biased dataset (e.g., training data that underrepresents certain demographic groups), the ensemble inherits and can entrench that bias. More models does not help when the problem is in the data.</p>
 <p>A second failure mode is <strong>feature leakage</strong>: if the training data contains a feature that encodes the target (e.g., a timestamp that correlates with outcome due to temporal trend), all trees in the ensemble will use it, and ensemble importance metrics will correctly flag it as the most important feature. But on new data where the leakage feature is unavailable or uncorrelated, the ensemble will fail. Ensembles are not a substitute for careful data validation.</p>
 <p>Third: <strong>distributional shift</strong>. Ensembles are excellent at interpolating within the training distribution. They are not necessarily better than single models at extrapolating to out-of-distribution inputs.</p>
 <hr>

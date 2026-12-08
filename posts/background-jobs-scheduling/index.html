@@ -203,7 +203,7 @@
 </code></pre><p>Each <code>*</code> means &ldquo;any value.&rdquo; <code>*/15</code> means &ldquo;every 15.&rdquo; The pattern <code>0 8 * * *</code> means &ldquo;when minute=0 and hour=8 and any day and any month and any weekday&rdquo; - daily at 8am.</p>
 <p>Cron works perfectly on one server. The problem appears as soon as you run more than one application server: every server has its own crontab, so the same job fires on every server simultaneously. Your daily digest sends once per server - five servers means five emails per user.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> Even on one server, cron has two quiet traps. First, missed runs are not caught up: if the machine is rebooting at 08:00, the 8am job simply does not happen that day (tools like <code>anacron</code>, or Kubernetes CronJob&rsquo;s <code>startingDeadlineSeconds</code>, exist to handle this). Second, daylight saving time. A job scheduled at 02:30 local time does not run at all on the night clocks jump from 02:00 to 03:00, and in many cron implementations it runs twice on the night 01:00 to 02:00 repeats. Schedule important jobs in UTC.</p>
+<p><strong>Discomfort check.</strong> Even on one server, cron has two quiet traps. First, missed runs are not caught up: if the machine is rebooting at 08:00, the 8am job simply does not happen that day (tools like <code>anacron</code>, or Kubernetes CronJob&rsquo;s <code>startingDeadlineSeconds</code>, exist to handle this). Second, daylight saving time. Depending on the implementation, a job scheduled at 02:30 local time may not run at all on the night clocks jump from 02:00 to 03:00, and may run twice on the night 01:00 to 02:00 repeats (Vixie cron and cronie special-case this, but many other schedulers do not). Schedule important jobs in UTC.</p>
 </blockquote>
 <h3 id="distributed-cron-making-it-work-at-scale">Distributed Cron: Making It Work at Scale</h3>
 <p>The solution is ensuring only one machine runs a cron job at a given time. Several approaches:</p>
@@ -340,7 +340,7 @@ send_reengagement_email<span style="color:#f92672">.</span>apply_async(args<span
 </tr>
 <tr>
 <td>Python task queue with delay support</td>
-<td>Celery with beat scheduler</td>
+<td>Celery (<code>countdown</code>/<code>eta</code>; beat for periodic tasks)</td>
 </tr>
 <tr>
 <td>Complex pipeline with task dependencies and retry logic</td>

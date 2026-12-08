@@ -256,7 +256,7 @@ scheduler <span style="color:#f92672">=</span> LambdaLR(optimizer, lr_lambda)
 </blockquote>
 <p><strong>Wrong loss function.</strong> Regression with cross-entropy won&rsquo;t converge. Classification with MSE trains but produces poorly calibrated probabilities. Check that the loss function matches the task. Then check that the loss is computed on the right output - it is easy to accidentally compute loss on logits when the function expects probabilities or vice versa.</p>
 <p><strong>Data not shuffled.</strong> If training data is ordered by class and each batch is a single class, the model sees adversarial updates (it learns to predict class A, then class B, then forgets class A). Always shuffle.</p>
-<p><strong>Dead weights.</strong> If all weights in a layer are initialized identically, the gradients are identical, and all weights update identically - the layer is computing the same function in every neuron. This is the symmetry-breaking problem. Xavier/Glorot and He initialization exist specifically to break symmetry at initialization. If you initialized a layer manually (e.g., <code>torch.zeros</code>), you may have created a dead layer.</p>
+<p><strong>Dead weights.</strong> If all weights in a layer are initialized identically, the gradients are identical, and all weights update identically - the layer is computing the same function in every neuron. This is the symmetry-breaking problem. Random initialization breaks the symmetry; Xavier/Glorot and He initialization set the scale of that randomness so signals neither vanish nor explode. If you initialized a layer manually (e.g., <code>torch.zeros</code>), you may have created a dead layer.</p>
 <h2 id="vanishing-and-exploding-gradients-what-they-look-like">Vanishing and Exploding Gradients: What They Look Like</h2>
 <p>Gradient problems have diagnostic signatures in the loss curve that you can recognize without looking at the actual gradient values.</p>
 <p><strong>Vanishing gradients</strong> produce a training loss that decreases initially but then plateaus well above acceptable performance, even with a small learning rate. Early layers stop updating; only the last few layers change. The model effectively has far fewer parameters than its architecture suggests. The loss curve often looks like it&rsquo;s converging to a local minimum, but the minimum is bad.</p>
@@ -297,7 +297,7 @@ activation_stats <span style="color:#f92672">=</span> {}
 <ol>
 <li><strong>More data</strong>: the most reliable regularizer. If you can get more, get more.</li>
 <li><strong>Data augmentation</strong>: synthetic expansion. For images: random crops, flips, color jitter. For text: back-translation, synonym replacement.</li>
-<li><strong>Weight decay (L2)</strong>: use <code>AdamW</code> rather than <code>Adam</code>, with <code>weight_decay=1e-4</code> as a starting point.</li>
+<li><strong>Weight decay</strong>: use <code>AdamW</code> (decoupled weight decay) rather than L2 regularization through <code>Adam</code>, with <code>weight_decay=1e-4</code> as a starting point.</li>
 <li><strong>Dropout</strong>: effective for Transformers (post-attention, post-FFN) and fully-connected layers. Less effective for convolutions.</li>
 <li><strong>Early stopping</strong>: monitor validation loss and stop when it stops improving for $k$ epochs.</li>
 </ol>

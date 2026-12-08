@@ -182,7 +182,7 @@ The solution isn&rsquo;t better hardware." />
 </ul>
 <hr>
 <p>GPT-3 has 175 billion parameters. In FP16, that&rsquo;s 350 GB - about five high-end A100 GPUs just to store the weights. Training requires gradients and optimizer states on top of that: roughly 2 - 3 TB total. No single machine has this memory.</p>
-<p>The solution isn&rsquo;t better hardware. Even the largest accelerators carry well under 200 GB of memory, an order of magnitude short. The solution is distributed computation: split the model across many GPUs, and coordinate them so they collectively behave as a single model.</p>
+<p>The solution isn&rsquo;t better hardware. Even the largest accelerators carry at most a few hundred GB of memory, an order of magnitude short. The solution is distributed computation: split the model across many GPUs, and coordinate them so they collectively behave as a single model.</p>
 <p>Building and training these &ldquo;sharded&rdquo; transformers is one of the hardest engineering problems in machine learning. The mathematics involves linear algebra (how to split matrices), communication theory (how to synchronize across machines), and numerical methods (how to do it without losing precision). This post covers all three.</p>
 <hr>
 <h2 id="the-memory-problem-precisely">The Memory Problem, Precisely</h2>
@@ -283,7 +283,7 @@ The solution isn&rsquo;t better hardware." />
 <p>$$W = \begin{pmatrix} W_1 \\ W_2 \\ \vdots \\ W_P \end{pmatrix}, \quad W_i \in \mathbb{R}^{(d/P) \times k}.$$</p>
 <p>Each GPU needs the corresponding shard of $x$: $x_i \in \mathbb{R}^{b \times (d/P)}$. Computes $y_i = x_i W_i \in \mathbb{R}^{b \times k}$. The full output is $y = \sum_{i=1}^P y_i$ - an all-reduce.</p>
 <p><strong>For attention layers:</strong> split by heads. If the model has $H$ heads and $P$ GPUs, each GPU handles $H/P$ heads. This is a natural split because heads are independent: head $i$&rsquo;s computation doesn&rsquo;t depend on head $j$&rsquo;s.</p>
-<p><strong>Communication pattern:</strong> Megatron-LM pairs a column-split matrix with a row-split one (in the MLP: the first matrix by columns, the second by rows), so each block needs only one all-reduce in the forward pass and one in the backward - but that is still two per transformer layer, every layer. For a model with $L$ layers and batch size $b$, that&rsquo;s $L$ all-reduces per forward pass, each transmitting $b \times d$ activations. This communication-per-layer requirement means TP works best within a single node where GPUs are connected by NVLink ($\sim 600$ GB/s), not across nodes where bandwidth is limited.</p>
+<p><strong>Communication pattern:</strong> Megatron-LM pairs a column-split matrix with a row-split one (in the MLP: the first matrix by columns, the second by rows), so each block (attention or MLP) needs only one all-reduce in the forward pass and one in the backward - but with two blocks per layer that is still two all-reduces per transformer layer in each direction, every layer. For a model with $L$ layers and batch size $b$, that&rsquo;s $2L$ all-reduces per forward pass, each transmitting $b \times d$ activations. This communication-per-layer requirement means TP works best within a single node where GPUs are connected by NVLink ($\sim 600$ GB/s), not across nodes where bandwidth is limited.</p>
 <p>In practice: use TP=8 within a single 8-GPU node.</p>
 <hr>
 <h2 id="pipeline-parallelism">Pipeline Parallelism</h2>
@@ -341,7 +341,7 @@ The solution isn&rsquo;t better hardware." />
 <p><strong>Memory-compute tradeoff:</strong> with $L$ layers and checkpoints every $\sqrt{L}$ layers:</p>
 <ul>
 <li>Memory: $O(\sqrt{L} \times n \times d)$ instead of $O(L \times n \times d)$</li>
-<li>Extra compute: roughly $33\%$ more forward passes (you re-run each segment once during backward)</li>
+<li>Extra compute: roughly $33\%$ more compute (you re-run each segment&rsquo;s forward pass once during backward, and a forward pass is about a third of forward plus backward)</li>
 </ul>
 <p>For a 70B model with 80 layers and 4096 context: activation memory without checkpointing can exceed 100 GB. With checkpointing: under 20 GB. The extra 33% compute is almost always worth it at this scale.</p>
 <hr>

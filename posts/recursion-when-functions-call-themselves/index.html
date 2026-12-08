@@ -227,7 +227,7 @@ This is self-reference. The image contains itself. The definition contains itsel
 <p>The call stack grows as calls accumulate, then shrinks as they return. The deepest point - the moment just before the base case returns - is where the most frames exist simultaneously. For <code>factorial(n)</code>, that is n+1 frames. For <code>factorial(1000)</code>, that is 1001 frames.</p>
 <p>Python&rsquo;s default limit is 1000 frames (configurable via <code>sys.setrecursionlimit</code>). This is not arbitrary caution - each stack frame consumes memory, and the operating system allocates a fixed region for the call stack. Overflow it and the process crashes.</p>
 <blockquote>
-<p><strong>Discomfort check.</strong> Why is Python&rsquo;s limit so low, when a C program can recurse hundreds of thousands of levels deep? Each Python-level call also uses space on the interpreter&rsquo;s own C stack, and the C stack is a fixed-size region (often 8 MB on Linux) that, if exhausted, crashes the whole interpreter with a segmentation fault rather than raising a Python exception. The limit of 1000 is a conservative guard that turns a crash into a catchable <code>RecursionError</code>. Raising it with <code>sys.setrecursionlimit</code> removes the guard, not the underlying stack.</p>
+<p><strong>Discomfort check.</strong> Why is Python&rsquo;s limit so low, when a C program can recurse hundreds of thousands of levels deep? Historically, each Python-level call also used space on the interpreter&rsquo;s own C stack, and the C stack is a fixed-size region (often 8 MB on Linux) that, if exhausted, crashes the whole interpreter with a segmentation fault rather than raising a Python exception. (Since CPython 3.11, pure-Python calls no longer consume C stack, but calls that pass through C code still do.) The limit of 1000 is a conservative guard that turns a crash into a catchable <code>RecursionError</code>. Raising it with <code>sys.setrecursionlimit</code> removes the guard, not the underlying stack.</p>
 </blockquote>
 <p>This is why recursion depth matters, and why recursion is poorly suited for processing flat, large collections.</p>
 <h2 id="tree-recursion-where-it-gets-beautiful">Tree Recursion: Where It Gets Beautiful</h2>
@@ -274,7 +274,7 @@ print(tree_depth(root))  <span style="color:#75715e"># 3</span>
     <span style="color:#66d9ef">return</span> fib(n <span style="color:#f92672">-</span> <span style="color:#ae81ff">1</span>) <span style="color:#f92672">+</span> fib(n <span style="color:#f92672">-</span> <span style="color:#ae81ff">2</span>)
 
 print(fib(<span style="color:#ae81ff">100</span>))   <span style="color:#75715e"># 354224848179261915075, computed instantly</span>
-</code></pre></div><p><code>lru_cache</code> stores the return value for each set of arguments. The second time <code>fib(3)</code> is called, it returns the cached value immediately. This brings Fibonacci from $O(2^n)$ time to $O(n)$ time - solving 100 calls instead of $2^{100}$ calls.</p>
+</code></pre></div><p><code>lru_cache</code> stores the return value for each set of arguments. The second time <code>fib(3)</code> is called, it returns the cached value immediately. This brings Fibonacci from $O(2^n)$ time to $O(n)$ time - solving 100 subproblems instead of making roughly $10^{21}$ calls.</p>
 <p>This is the bridge to <strong>dynamic programming</strong>: when a recursive problem has overlapping subproblems, cache the results. The memoized recursion and the bottom-up dynamic programming table are two ways of solving the same structure.</p>
 <h2 id="tail-recursion-the-optimization-python-does-not-have">Tail Recursion: The Optimization Python Does Not Have</h2>
 <p>There is a particular form of recursion called <strong>tail recursion</strong>, where the recursive call is the very last thing the function does - with no pending computation afterward:</p>
@@ -289,7 +289,7 @@ print(fib(<span style="color:#ae81ff">100</span>))   <span style="color:#75715e"
     <span style="color:#66d9ef">if</span> n <span style="color:#f92672">==</span> <span style="color:#ae81ff">0</span>:
         <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
     <span style="color:#66d9ef">return</span> n <span style="color:#f92672">*</span> factorial(n <span style="color:#f92672">-</span> <span style="color:#ae81ff">1</span>)   <span style="color:#75715e"># must multiply after the call returns</span>
-</code></pre></div><p>In languages that implement <strong>tail call optimization</strong> (TCO) - Scheme, Haskell, most functional languages, modern JavaScript - tail recursive functions are automatically converted to loops by the compiler. No new stack frame is pushed; the current frame is reused. Tail recursion becomes O(1) stack space, making it safe for arbitrarily deep recursion.</p>
+</code></pre></div><p>In languages that implement <strong>tail call optimization</strong> (TCO) - Scheme, Haskell, most functional languages, and JavaScript in Safari (the only major engine that implements ES2015&rsquo;s proper tail calls) - tail recursive functions are automatically converted to loops by the compiler. No new stack frame is pushed; the current frame is reused. Tail recursion becomes O(1) stack space, making it safe for arbitrarily deep recursion.</p>
 <p><strong>Python does not do this.</strong> Guido van Rossum has explicitly stated he will not add TCO to Python, arguing that the resulting loss of stack traces makes debugging too difficult. This is a real design tradeoff - tail recursion eliminates stack overflow at the cost of opacity.</p>
 <p>The consequence: if you write a tail-recursive function in Python, it still creates n stack frames. For deep recursion, convert it to a loop:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-python" data-lang="python"><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">factorial_iter</span>(n):
@@ -304,7 +304,7 @@ print(fib(<span style="color:#ae81ff">100</span>))   <span style="color:#75715e"
 <ul>
 <li>The problem is recursively defined (trees, nested structures, grammars).</li>
 <li>The recursive solution is significantly clearer than the iterative equivalent.</li>
-<li>The input depth is bounded (file systems rarely exceed depth 20; a balanced binary search tree over a million elements has depth at most 20).</li>
+<li>The input depth is bounded (file systems rarely exceed depth 20; a balanced binary search tree over a million elements has depth of about 20).</li>
 <li>The problem structure naturally produces divide-and-conquer: split, solve, combine.</li>
 </ul>
 <p><strong>Prefer iteration when:</strong></p>

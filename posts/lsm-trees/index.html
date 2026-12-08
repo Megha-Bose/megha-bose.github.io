@@ -181,7 +181,7 @@
 <h2 id="the-problem-with-updating-in-place">The Problem With Updating in Place</h2>
 <p>The dominant storage structure for decades has been the B-tree. A B-tree stores data in a balanced tree of pages, each page typically 4KB or 16KB. To update a record, you find the page it lives on, load it into memory, modify it, and write it back to disk.</p>
 <p>This works. But the write pattern is brutal: a single user update might touch one page buried deep in a tree with millions of nodes. That page lives at a random location on disk. The disk head must seek to that location, make a small write (perhaps a few bytes inside a 4KB page), and move on. The next write is to a different random location. Repeat millions of times per second.</p>
-<p>Random I/O is the killer. A spinning hard disk can do roughly 100-200 random seeks per second. Even an SSD, while dramatically faster, has meaningful random write amplification: writes smaller than the flash erase block size get promoted to full-block rewrites internally. A workload of tiny random writes is the worst-case pattern for both storage technologies.</p>
+<p>Random I/O is the killer. A spinning hard disk can do roughly 100-200 random seeks per second. Even an SSD, while dramatically faster, has meaningful random write amplification: flash is written in pages but erased only in much larger blocks, so the drive&rsquo;s garbage collection must copy live data around to reclaim space, and scattered small writes make that copying expensive. A workload of tiny random writes is the worst-case pattern for both storage technologies.</p>
 <p><strong>What if you never did random writes?</strong> What if every write was sequential, always appending to the end of a file? Sequential writes are orders of magnitude faster than random writes. This is the insight behind LSM trees.</p>
 <h2 id="the-core-idea-buffer-sort-merge">The Core Idea: Buffer, Sort, Merge</h2>
 <p>An LSM tree converts random writes into sequential writes through a simple mechanism: buffer writes in memory, sort them, flush to disk as immutable sequential files, and periodically merge those files together.</p>
@@ -209,7 +209,7 @@
 <p>When a read arrives for key $k$:</p>
 <ol>
 <li>Check the <strong>current memtable</strong>. If $k$ is there, return it.</li>
-<li>Check any <strong>immutable memtables</strong> that have been flushed but not yet written to disk as SSTables.</li>
+<li>Check any <strong>immutable memtables</strong> that are full and waiting to be flushed to disk as SSTables.</li>
 <li>Check <strong>SSTables from newest to oldest</strong>. The newest SSTable has the most recent version of any key. Keep checking older SSTables until found.</li>
 </ol>
 <p>In the worst case, you read every SSTable on disk before concluding a key does not exist. This is the fundamental read tradeoff of LSM trees: reads are more expensive than writes. Two mechanisms mitigate this.</p>
@@ -274,8 +274,8 @@
 </table>
 <p>B-trees are the right choice when reads outnumber writes significantly, latency predictability matters, or the workload involves many updates to existing keys (the key is already in one place). LSM trees are the right choice when writes dominate, throughput matters more than individual read latency, or data is largely append-only (logs, time series, events).</p>
 <h2 id="why-this-matters-in-practice">Why This Matters in Practice</h2>
-<p>RocksDB, which is built on LSM trees, is embedded inside MySQL (as MyRocks at Facebook), TiKV (the storage layer of TiDB), CockroachDB&rsquo;s storage, and dozens of other systems. The reason: at sufficient write scale, the alternative (random I/O into a B-tree) saturates disk bandwidth long before the application saturates CPU or network.</p>
-<p>Cassandra&rsquo;s LSM-based design is why it can ingest millions of events per second from IoT sensors or user activity streams. InfluxDB&rsquo;s TSM (Time Series Merge-tree, an LSM variant) is why it handles billions of data points per day. The pattern - accept writes in memory, flush sequentially, merge in background - is one of the most durable ideas in storage system design.</p>
+<p>RocksDB, which is built on LSM trees, is embedded inside MySQL (as MyRocks at Facebook), TiKV (the storage layer of TiDB), CockroachDB&rsquo;s storage (until it switched to Pebble, its own RocksDB-inspired LSM engine), and dozens of other systems. The reason: at sufficient write scale, the alternative (random I/O into a B-tree) saturates disk bandwidth long before the application saturates CPU or network.</p>
+<p>Cassandra&rsquo;s LSM-based design is why it can ingest millions of events per second from IoT sensors or user activity streams. InfluxDB&rsquo;s TSM (Time-Structured Merge tree, an LSM variant) is why it handles billions of data points per day. The pattern - accept writes in memory, flush sequentially, merge in background - is one of the most durable ideas in storage system design.</p>
 <p><strong>Read next:</strong></p>
 <ul>
 <li><a href="/posts/write-ahead-log/" target="_blank" rel="noopener noreferrer">Write-Ahead Log - The Invisible Guarantee Behind Every Database Write</a>

@@ -166,7 +166,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          12 min read
+          13 min read
         </div>
       </div>
     </header>
@@ -191,7 +191,7 @@
 <p>such that</p>
 <p>$$A = U \Sigma V^T.$$</p>
 <p>The diagonal entries $\sigma_1 \geq \sigma_2 \geq \cdots \geq \sigma_{\min(m,n)} \geq 0$ are the <strong>singular values</strong> of $A$. The columns of $U$ are the <strong>left singular vectors</strong>; the columns of $V$ are the <strong>right singular vectors</strong>.</p>
-<p>The SVD always exists, over any field, for any shape of matrix. This is the key advantage over eigendecomposition.</p>
+<p>The SVD always exists, over the reals or the complex numbers, for any shape of matrix. This is the key advantage over eigendecomposition.</p>
 <p><strong>Why SVD, not something else?</strong> Any matrix $A$ has infinitely many factorizations: $A = BC$ for any invertible $C$ with $B = AC^{-1}$. SVD is special because it simultaneously diagonalizes both $A^T A$ and $A A^T$ using the <em>same</em> singular values. Eigendecomposition requires a square matrix and may not exist over the reals. LU factorization reflects elimination order, not intrinsic structure. QR reflects a specific basis choice. SVD alone extracts the intrinsic geometry: the input directions (columns of $V$) that the matrix stretches, the output directions (columns of $U$) it stretches into, and how much stretching happens (singular values). These are not choices made by the analyst - they are properties of the matrix itself.</p>
 <p>Another way to see it: $A^T A$ is symmetric positive semidefinite, so it has a real eigendecomposition $A^T A = V \Lambda V^T$. The columns of $V$ are the &ldquo;natural&rdquo; input directions for $A$ - the orthonormal basis in which $A$&rsquo;s action is simplest. SVD is what you get when you ask: what is the most natural coordinate system for understanding what $A$ does?</p>
 <h2 id="geometric-interpretation">Geometric Interpretation</h2>
@@ -283,7 +283,7 @@
 <li><strong>Compute left singular vectors</strong>: for each $\sigma_i &gt; 0$, $u_i = \frac{1}{\sigma_i} A v_i$. Orthonormalize if needed (they are automatically orthonormal if done correctly).</li>
 <li><strong>Extend</strong> $\{u_i\}$ and $\{v_i\}$ to full orthonormal bases of $\mathbb{R}^m$ and $\mathbb{R}^n$ respectively (for the &ldquo;full&rdquo; SVD).</li>
 </ol>
-<p><strong>Warning.</strong> Forming $A^T A$ explicitly squares the condition number ($\kappa(A^T A) = \kappa(A)^2$), losing numerical precision. Production algorithms (e.g., LAPACK&rsquo;s <code>dgesdd</code>) use bidiagonalization (Golub - Reinsch) followed by the QR algorithm on the bidiagonal - achieving SVD without forming $A^T A$.</p>
+<p><strong>Warning.</strong> Forming $A^T A$ explicitly squares the condition number ($\kappa(A^T A) = \kappa(A)^2$), losing numerical precision. Production algorithms (e.g., LAPACK&rsquo;s <code>dgesvd</code> and <code>dgesdd</code>) reduce $A$ to bidiagonal form (Golub - Kahan) and then compute the SVD of the bidiagonal by QR iteration (Golub - Reinsch) or divide and conquer - achieving SVD without forming $A^T A$.</p>
 <h2 id="economy-thin-svd">Economy (Thin) SVD</h2>
 <p>When $m \geq n$, most of $U$ is &ldquo;wasted&rdquo;: $\Sigma$ has zero rows at the bottom. The <strong>thin SVD</strong> keeps only the first $n$ columns of $U$:</p>
 <p>$$A = \underbrace{U_n}_{m \times n} \underbrace{\hat{\Sigma}}_{n \times n} \underbrace{V^T}_{n \times n},$$</p>
@@ -300,7 +300,7 @@
 <p>$$A_k = \arg\min_{\mathrm{rank}(B) \leq k} \|A - B\|_F = \arg\min_{\mathrm{rank}(B) \leq k} \|A - B\|_2.$$</p>
 <p><em>Proof sketch (spectral norm version).</em> For any rank-$k$ matrix $B$, $\ker(B)$ has dimension $\geq n-k$. The subspace $\mathrm{span}(v_1, \ldots, v_{k+1})$ has dimension $k+1$. By dimension counting, there exists a unit vector $w$ in $\ker(B) \cap \mathrm{span}(v_1, \ldots, v_{k+1})$. Then:</p>
 <p>$$\|A - B\|_2 \geq \|(A-B)w\|_2 = \|Aw\|_2 \geq \sigma_{k+1}\|w\|_2 = \sigma_{k+1}.$$</p>
-<p>(The last inequality uses the variational characterization $\sigma_{k+1} = \min_{\|x\|=1, x \perp v_1,\ldots,v_k} \|Ax\|$.) Since $\|A - A_k\|_2 = \sigma_{k+1}$ exactly, $A_k$ achieves the bound. $\square$</p>
+<p>(The last inequality holds because writing $w = \sum_{i=1}^{k+1} c_i v_i$ gives $\|Aw\|_2^2 = \sum_{i=1}^{k+1} c_i^2 \sigma_i^2 \geq \sigma_{k+1}^2 \|w\|_2^2$.) Since $\|A - A_k\|_2 = \sigma_{k+1}$ exactly, $A_k$ achieves the bound. $\square$</p>
 <p><strong>Singular value &ldquo;energy&rdquo; diagram:</strong></p>
 <script src="https://unpkg.com/function-plot@1.24.0/dist/function-plot.js"></script>
   <style>
@@ -366,7 +366,7 @@
 <p>A matrix is <strong>numerically rank-deficient</strong> if $\sigma_r / \sigma_1 &lt; \varepsilon_{\text{machine}} \approx 10^{-16}$. In this regime, forming $A^{-1}$ or solving $Ax = b$ via LU is dangerous; use the pseudoinverse or truncated SVD instead.</p>
 <p><strong>Truncated SVD regularization.</strong> To solve an ill-conditioned system $Ax \approx b$, compute the truncated SVD solution:</p>
 <p>$$x_k = \sum_{i=1}^k \frac{u_i^T b}{\sigma_i} v_i,$$</p>
-<p>discarding terms where $\sigma_i$ is small (would amplify noise). This is <strong>Tikhonov regularization</strong> (ridge regression) in disguise.</p>
+<p>discarding terms where $\sigma_i$ is small (would amplify noise). This is a close cousin of <strong>Tikhonov regularization</strong> (ridge regression).</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> Compare this with <a href="/posts/regularization-and-dropout/" target="_blank" rel="noopener noreferrer">ridge regression</a>
 . In the SVD basis, ridge multiplies each component&rsquo;s contribution by $\frac{\sigma_i^2}{\sigma_i^2 + \lambda}$: components with large singular values pass almost unchanged, and components with $\sigma_i^2 \ll \lambda$ are damped toward zero. Truncated SVD uses a hard step instead, keeping a component completely or dropping it completely. Both are filters on the singular values, one smooth and one sharp, which is why L2 regularization is often described as &ldquo;soft truncation&rdquo; of the small directions where noise gets amplified.</p>
@@ -417,7 +417,7 @@ k = 1          Best rank-1 approximation: u1 v1^T (one outer product)
 <td>$U \in \mathbb{R}^{m\times m}$, $V \in \mathbb{R}^{n \times n}$ orthogonal</td>
 </tr>
 <tr>
-<td>Thin SVD</td>
+<td>Compact SVD</td>
 <td>$A = U_r \Sigma_r V_r^T$</td>
 <td>Only $r = \mathrm{rank}(A)$ terms</td>
 </tr>

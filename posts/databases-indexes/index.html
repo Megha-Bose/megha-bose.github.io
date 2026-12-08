@@ -208,7 +208,7 @@ user_id | pointer to heap row
    1054 | → row 5
    7701 | → row 3
    9823 | → row 1
-</code></pre><p>The entries are sorted by user_id. To find all rows where <code>user_id = 42</code>, the database traverses the B-tree from the root to the leaf position where 42 lives, then scans forward until user_id is no longer 42. It finds three entries, follows each pointer to fetch the actual row from the heap. Six rows read from the index, three heap fetches. With 50 million rows, the ratio is the same: O(log n) to reach the first match, then exactly as many heap fetches as there are matching rows.</p>
+</code></pre><p>The entries are sorted by user_id. To find all rows where <code>user_id = 42</code>, the database traverses the B-tree from the root to the leaf position where 42 lives, then scans forward until user_id is no longer 42. It finds three entries, follows each pointer to fetch the actual row from the heap. Four index entries read (the three matches plus the one that ends the scan), three heap fetches. With 50 million rows, the ratio is the same: O(log n) to reach the first match, then exactly as many heap fetches as there are matching rows.</p>
 <p>Above the leaf level, the B-tree&rsquo;s internal nodes act as a directory: each internal node stores a range of key values and a pointer to the child node covering that range. The root might say &ldquo;everything below 5000 is left, everything from 5000 to 8000 is middle, everything above 8000 is right.&rdquo; You follow one branch at each level until you arrive at the leaf. With branching factor 200, 50 million rows fit in a tree just four levels deep - four disk reads to locate any value.</p>
 <p><strong>What a composite index looks like</strong></p>
 <p><code>CREATE INDEX idx_orders_user_created ON orders(user_id, created_at DESC)</code> produces a leaf level sorted first by user_id, then by created_at newest-first within each user:</p>
@@ -351,7 +351,7 @@ user_id | status    | created_at              | pointer
 <p>Candidate: <code>CREATE INDEX idx_orders_pending ON orders(id) WHERE status = 'pending';</code></p>
 <p>When you update a row from &lsquo;pending&rsquo; to &lsquo;processing&rsquo;, PostgreSQL removes it from this index automatically.</p>
 <p><strong>Q4</strong> - <code>WHERE created_at &gt; NOW() - INTERVAL '1 hour'</code></p>
-<p>A range query on <code>created_at</code> run by admins. At 50 million rows inserted over, say, 3 years, one hour&rsquo;s worth is roughly 0.001% of the table - around 500 rows. Very selective. An index on <code>created_at</code> lets the B-tree find the right starting point and scan forward the short distance to now.</p>
+<p>A range query on <code>created_at</code> run by admins. At 50 million rows inserted over, say, 3 years, one hour&rsquo;s worth is roughly 0.004% of the table - around 2,000 rows. Very selective. An index on <code>created_at</code> lets the B-tree find the right starting point and scan forward the short distance to now.</p>
 <p>This query is run infrequently (admin dashboard). You might choose to add the index anyway because admin dashboards tend to be slow and complained about. Or you might skip it if the table is very write-heavy and the write overhead matters.</p>
 <p>Candidate (if deemed worth it): <code>CREATE INDEX idx_orders_created ON orders(created_at);</code></p>
 <p><strong>Q5</strong> - <code>WHERE user_id = $1 AND status = $2 ORDER BY created_at DESC</code></p>
@@ -387,7 +387,7 @@ user_id | status    | created_at              | pointer
 </ol>
 <hr>
 <h2 id="full-text-search-gin-indexes">Full-Text Search: GIN Indexes</h2>
-<p>GIN (Generalized Inverted Index) handles composite values: arrays, JSONB, and full-text. For full-text search, a GIN index builds an inverted index - a mapping from each lexeme (a stemmed, normalized word form - &ldquo;running,&rdquo; &ldquo;ran,&rdquo; and &ldquo;runs&rdquo; all reduce to the lexeme &ldquo;run&rdquo;) to the rows containing it.</p>
+<p>GIN (Generalized Inverted Index) handles composite values: arrays, JSONB, and full-text. For full-text search, a GIN index builds an inverted index - a mapping from each lexeme (a stemmed, normalized word form - &ldquo;running&rdquo; and &ldquo;runs&rdquo; both reduce to the lexeme &ldquo;run&rdquo;) to the rows containing it.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-sql" data-lang="sql"><span style="color:#75715e">-- Create a GIN index for full-text search
 </span><span style="color:#75715e"></span><span style="color:#66d9ef">CREATE</span> <span style="color:#66d9ef">INDEX</span> idx_articles_fts <span style="color:#66d9ef">ON</span> articles
 <span style="color:#66d9ef">USING</span> GIN(to_tsvector(<span style="color:#e6db74">&#39;english&#39;</span>, title <span style="color:#f92672">||</span> <span style="color:#e6db74">&#39; &#39;</span> <span style="color:#f92672">||</span> body));
@@ -428,7 +428,7 @@ Execution Time: 0.3 ms
 <p>MySQL InnoDB stores table rows in a clustered index - the primary key <em>is</em> the physical storage order of the table. Queries on the primary key are always index-only scans. Secondary indexes store the primary key value as the row pointer, meaning a secondary index lookup involves two B-tree traversals: one to find the primary key, one to fetch the row. This is generally fine, but it means you want to be deliberate about primary key choice - a UUID primary key on a large table causes random write ordering that hurts insert performance.</p>
 <p>PostgreSQL&rsquo;s heap-based storage separates the index from the row data. Clustered indexes are possible (<code>CLUSTER table_name USING index_name</code>) but are a one-time operation, not maintained on subsequent writes. PostgreSQL uses MVCC (Multi-Version Concurrency Control) to handle concurrent reads and writes without blocking - rather than locking a row when it is being updated, the database keeps multiple versions of that row simultaneously so readers can still see the old version while a write is in progress. The side effect: the heap accumulates dead row versions (old versions no longer visible to any transaction). <code>VACUUM</code> is the background process that reclaims this space. Understanding vacuum tuning is essential for high-write PostgreSQL deployments.</p>
 <p><strong>AWS RDS</strong> runs PostgreSQL and MySQL as managed services, handling backups, failover, and replication. One important RDS behavior: read replicas have a small replication lag. Queries routed to read replicas may see stale data. For reads that must be current (read-your-own-write scenarios), route to the primary.</p>
-<p><strong>Amazon Aurora</strong> reimplements the storage engine. Writes go to a distributed storage layer that replicates across 6 copies in 3 availability zones. Aurora replicas read from the same storage as the primary, meaning replication lag is typically under 10ms (versus seconds for RDS read replicas). For OLTP workloads with strict consistency requirements on reads, Aurora&rsquo;s replica architecture is a significant advantage.</p>
+<p><strong>Amazon Aurora</strong> reimplements the storage engine. Writes go to a distributed storage layer that replicates across 6 copies in 3 availability zones. Aurora replicas read from the same storage as the primary, meaning replication lag is typically well under 100ms (versus seconds or more for RDS read replicas). For OLTP workloads with strict consistency requirements on reads, Aurora&rsquo;s replica architecture is a significant advantage.</p>
 <hr>
 <h2 id="the-critique-orms-and-the-n1-problem">The Critique: ORMs and the N+1 Problem</h2>
 <p>An ORM (Object-Relational Mapper) is a library that lets you write database queries as method calls on objects rather than raw SQL - <code>user.orders</code> instead of <code>SELECT * FROM orders WHERE user_id = $1</code>. Most web frameworks include one: Django&rsquo;s ORM, SQLAlchemy, ActiveRecord, Hibernate. They are convenient but they hide what SQL is actually being generated, which is where the trouble starts.</p>
@@ -527,7 +527,7 @@ users <span style="color:#f92672">=</span> session<span style="color:#f92672">.<
 </tr>
 <tr>
 <td>Aurora vs RDS</td>
-<td>Aurora replicas read shared storage; ~10ms lag vs seconds for RDS replicas</td>
+<td>Aurora replicas read shared storage; lag typically under 100ms vs seconds for RDS replicas</td>
 </tr>
 <tr>
 <td>Columnar stores</td>

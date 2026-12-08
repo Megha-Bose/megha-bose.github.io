@@ -166,7 +166,7 @@
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          10 min read
+          11 min read
         </div>
       </div>
     </header>
@@ -184,7 +184,7 @@
 <p>The theorems also reveal a deep tension between width and depth: a single wide hidden layer can approximate anything, but a deep network with the same total number of parameters can represent exponentially more functions. Understanding why gives you real intuition about why modern deep networks are designed the way they are.</p>
 <hr>
 <h2 id="the-cybenko-hornik-theorem">The Cybenko-Hornik Theorem</h2>
-<p>The classical result is due to Cybenko (1989) for sigmoid activations and Hornik, Stinchcombe, and White (1991) for the general case.</p>
+<p>The classical result is due to Cybenko (1989) for sigmoid activations, Hornik, Stinchcombe, and White (1989), and Hornik (1991) for the general case.</p>
 <p><strong>Theorem.</strong> Let $\sigma$ be any continuous, bounded, non-constant function (e.g., sigmoid, tanh). Let $K \subset \mathbb{R}^d$ be any compact (closed and bounded) set. Then for any continuous function $f: K \to \mathbb{R}$ and any $\epsilon &gt; 0$, there exists a two-layer neural network $\hat{f}$ with a finite number of hidden units such that:</p>
 <p>$$\sup_{x \in K} |f(x) - \hat{f}(x)| &lt; \epsilon$$</p>
 <p>The network has the form $\hat{f}(x) = \sum_{k=1}^{N} v_k \sigma(w_k \cdot x + b_k)$ for some weights $v_k, w_k, b_k$.</p>
@@ -197,7 +197,7 @@
 <hr>
 <h2 id="why-universal-is-weaker-than-it-sounds">Why &ldquo;Universal&rdquo; Is Weaker Than It Sounds</h2>
 <p>The Cybenko-Hornik theorem is <strong>existential</strong>, not constructive. It says such a network with $N$ neurons exists, but provides no bound on $N$, no algorithm for finding the weights, and no guarantee that gradient descent will converge to it.</p>
-<p>The number of neurons required can be astronomical. For general continuous functions, the required width grows at least as fast as the dimension of the function space you are approximating. On a $d$-dimensional domain, approximating a function at $\epsilon$ precision can require $\Omega(\epsilon^{-d})$ neurons, even for smooth functions. This is the <strong>curse of dimensionality</strong>: the number of neurons grows exponentially with dimension. Universal approximation theorems do not resolve this; they only say that some finite $N$ exists.</p>
+<p>The number of neurons required can be astronomical. For general continuous functions, the required width grows at least as fast as the dimension of the function space you are approximating. On a $d$-dimensional domain, approximating a general Lipschitz function at $\epsilon$ precision can require on the order of $\epsilon^{-d}$ neurons (about $\epsilon^{-d/s}$ for functions with $s$ bounded derivatives, so smoothness helps but does not remove the dependence on $d$). This is the <strong>curse of dimensionality</strong>: the number of neurons grows exponentially with dimension. Universal approximation theorems do not resolve this; they only say that some finite $N$ exists.</p>
 <blockquote>
 <p><strong>Discomfort check.</strong> It helps to notice how cheap &ldquo;universal&rdquo; is. Polynomials are universal approximators on compact sets (the Weierstrass theorem, 1885). So are Fourier series, piecewise-constant functions, and a large enough lookup table. Universality alone cannot explain why neural networks work better than these, because all of them have it. What sets neural networks apart is everything this theorem leaves out: how many parameters a good approximation needs, whether gradient descent can find it, and whether it generalizes, which the rest of this post takes up.</p>
 </blockquote>
@@ -207,17 +207,17 @@
 <h2 id="width-vs-depth-exponential-separation">Width vs. Depth: Exponential Separation</h2>
 <p>The classical UAT concerns wide networks (one hidden layer, unlimited neurons). A separate and arguably more practically relevant question is: what can <strong>depth</strong> give you that width alone cannot?</p>
 <p>The answer, formalized in a series of results from the 2010s, is an <strong>exponential separation</strong>. There exist function classes that can be represented exactly by a deep network of polynomial size but require exponentially many neurons in a shallow (one-hidden-layer) network.</p>
-<p><strong>XOR and parity.</strong> The simplest example is the parity function on $d$ bits: $f(x_1, \ldots, x_d) = x_1 \oplus x_2 \oplus \cdots \oplus x_d$. A two-layer network with sigmoid activations needs $\Omega(2^d)$ hidden neurons to represent parity exactly. A network with $O(d)$ layers and $O(d)$ neurons per layer can represent parity with $O(d^2)$ total parameters, an exponential reduction. Depth allows the network to compose simple operations hierarchically, computing XOR of pairs, then XOR of those results, and so on, rather than computing everything from scratch at one shot.</p>
+<p><strong>XOR and parity.</strong> The simplest example is the parity function on $d$ bits: $f(x_1, \ldots, x_d) = x_1 \oplus x_2 \oplus \cdots \oplus x_d$. Parity is the classic depth separation for Boolean circuits: constant-depth circuits of AND, OR and NOT gates need exponentially many gates to compute it (Håstad, 1986), while a tree of XORs of depth $O(\log d)$ needs only $O(d)$ gates. (Neural networks with threshold or sigmoid units are more powerful: a single hidden layer of about $d$ units can compute parity by counting the active bits, so the neural-network separations rely on other functions, like Telgarsky&rsquo;s below.) Depth allows the network to compose simple operations hierarchically, computing XOR of pairs, then XOR of those results, and so on, rather than computing everything from scratch at one shot.</p>
 <p><strong>Functions with compositional structure.</strong> Many real-world functions have natural compositional structure. An image classifier might compute edge detectors, combine them into texture detectors, combine those into shape detectors, and combine those into category detectors. This is precisely what deep networks do. A shallow network representing the same function must &ldquo;unroll&rdquo; this hierarchy, at exponential cost.</p>
-<p><strong>Telgarsky (2016)</strong> proved a clean separation: there exists a class of functions that a deep ReLU network with $O(k^3)$ units can represent that any shallow ReLU network requires $\Omega(2^k)$ units to approximate to constant precision. The depth-efficient functions are those with many rapid oscillations, which a deep network achieves by composing piecewise linear functions to create exponentially many pieces.</p>
+<p><strong>Telgarsky (2016)</strong> proved a clean separation: there exists a class of functions that a deep ReLU network with $O(k^3)$ units can represent that any ReLU network with only $O(k)$ layers requires $\Omega(2^k)$ units to approximate to constant precision. The depth-efficient functions are those with many rapid oscillations, which a deep network achieves by composing piecewise linear functions to create exponentially many pieces.</p>
 <hr>
 <h2 id="barrons-theorem-and-the-curse-of-dimensionality">Barron&rsquo;s Theorem and the Curse of Dimensionality</h2>
 <p>The dimension dependence in naive universal approximation bounds is severe. But <strong>Barron&rsquo;s theorem (1993)</strong> shows that for a specific natural class of smooth functions, one-hidden-layer networks are free of the curse.</p>
 <p>Let $f$ be a function whose Fourier transform $\hat{f}(\omega)$ satisfies:</p>
 <p>$$C_f = \int_{\mathbb{R}^d} \|\omega\| |\hat{f}(\omega)|  d\omega &lt; \infty$$</p>
 <p>This is a condition on the <strong>Fourier spectrum</strong>: the function cannot have too much energy at high frequencies. Intuitively, $C_f &lt; \infty$ means $f$ is smooth: it does not oscillate wildly.</p>
-<p>Barron&rsquo;s theorem states: for any such $f$ and any probability distribution $\mu$ on the domain, there exists a one-hidden-layer network $\hat{f}$ with $n$ hidden neurons such that:</p>
-<p>$$\int (f(x) - \hat{f}(x))^2  d\mu(x) \leq \frac{2 C_f^2}{n}$$</p>
+<p>Barron&rsquo;s theorem states: for any such $f$ and any probability distribution $\mu$ on a ball of radius $r$, there exists a one-hidden-layer network $\hat{f}$ with $n$ sigmoidal hidden neurons such that:</p>
+<p>$$\int (f(x) - \hat{f}(x))^2  d\mu(x) \leq \frac{(2 r C_f)^2}{n}$$</p>
 <p>The approximation error is $O(1/n)$, <strong>independent of the input dimension $d$</strong>. A network with 1,000 neurons achieves the same approximation rate on a 1,000-dimensional function as on a 2-dimensional function, as long as $C_f$ is controlled.</p>
 <p>This is a remarkable dimension-freeness result. It explains why neural networks can work in high-dimensional spaces where classical approximation theory (polynomial approximation, kernel methods with bounded bandwidth) degrades exponentially. Smooth functions, in the sense of bounded Fourier spectrum, can be represented efficiently by shallow networks regardless of dimension. The catch is that $C_f$ may itself scale with dimension for some functions, restoring dimensional dependence in those cases.</p>
 <hr>

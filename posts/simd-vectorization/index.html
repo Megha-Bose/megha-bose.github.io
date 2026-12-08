@@ -168,7 +168,7 @@ SIMD (Single Instruction, Multiple Data) is the instruction set extension that e
   <title>clock</title>
   <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-          14 min read
+          15 min read
         </div>
       </div>
     </header>
@@ -238,7 +238,7 @@ SIMD (Single Instruction, Multiple Data) is the instruction set extension that e
 </table>
 <p>One <code>vaddps ymm0, ymm1, ymm2</code> instruction adds 8 float32 pairs simultaneously. Theoretical throughput: 8x over scalar. In practice, real speedups are 4 - 6x for compute-bound loops due to overhead from loop control, horizontal reductions, and the occasional scalar epilogue for array lengths not divisible by 8.</p>
 <h2 id="auto-vectorization-the-compiler-does-it-for-you">Auto-Vectorization: The Compiler Does It For You</h2>
-<p>Modern compilers (GCC, Clang, MSVC) automatically translate scalar loops into SIMD instructions when they can prove it&rsquo;s safe. The optimization is called auto-vectorization, and it&rsquo;s enabled by default at <code>-O2</code> and above when combined with <code>-march=native</code> (which allows the compiler to use any instruction the current CPU supports).</p>
+<p>Modern compilers (GCC, Clang, MSVC) automatically translate scalar loops into SIMD instructions when they can prove it&rsquo;s safe. The optimization is called auto-vectorization, and it&rsquo;s enabled by default at <code>-O2</code> and above in Clang and in GCC 12 or later (older GCC needs <code>-O3</code>). Adding <code>-march=native</code> lets the compiler use any instruction the current CPU supports, such as AVX2, instead of only the baseline SSE2.</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4"><code class="language-c" data-lang="c"><span style="color:#75715e">// This loop is an ideal auto-vectorization target:
 </span><span style="color:#75715e"></span><span style="color:#66d9ef">void</span> <span style="color:#a6e22e">add_arrays</span>(<span style="color:#66d9ef">float</span> <span style="color:#f92672">*</span><span style="color:#66d9ef">restrict</span> a, <span style="color:#66d9ef">const</span> <span style="color:#66d9ef">float</span> <span style="color:#f92672">*</span><span style="color:#66d9ef">restrict</span> b, <span style="color:#66d9ef">int</span> n) {
     <span style="color:#66d9ef">for</span> (<span style="color:#66d9ef">int</span> i <span style="color:#f92672">=</span> <span style="color:#ae81ff">0</span>; i <span style="color:#f92672">&lt;</span> n; i<span style="color:#f92672">++</span>)
@@ -374,8 +374,8 @@ Particle particles[N];
 </ol>
 <p>The &ldquo;SIMD lottery&rdquo; - whether your compiler vectorizes correctly - is real. Always verify with the vectorization report (<code>-fopt-info-vec-optimized</code>) or by inspecting the assembly output. Never assume.</p>
 <h2 id="future-gpu-as-extreme-simd">Future: GPU as Extreme SIMD</h2>
-<p>GPU architecture is SIMD taken to its logical conclusion. An NVIDIA A100 has 108 streaming multiprocessors, each with 64 CUDA cores (scalar ALUs). All cores in a warp (32 cores) execute the same instruction on different data simultaneously - SIMD over 32 elements, with 32 warps per multiprocessor. The A100 has 6,912 CUDA cores total, processing 6,912 scalar or 432 FP32 SIMD operations per cycle.</p>
-<p>Tensor cores on the A100 perform matrix-matrix multiply on 16×16×16 fp16/bf16 matrices in a single operation - SIMD at the matmul level rather than the element level. This is why GPU training is fast: the dominant operation (attention + feedforward in Transformers, which reduces to matmul) maps perfectly onto tensor core hardware.</p>
+<p>GPU architecture is SIMD taken to its logical conclusion. An NVIDIA A100 has 108 streaming multiprocessors, each with 64 CUDA cores (scalar ALUs). All cores in a warp (32 cores) execute the same instruction on different data simultaneously - SIMD over 32 elements, with up to 64 resident warps per multiprocessor. The A100 has 6,912 CUDA cores total, processing 6,912 scalar FP32 operations (216 warp-wide instructions) per cycle.</p>
+<p>Tensor cores on the A100 perform small matrix multiply-accumulates (exposed to programmers as warp-level tiles such as 16×16×16 in fp16/bf16) as single instructions - SIMD at the matmul level rather than the element level. This is why GPU training is fast: the dominant operation (attention + feedforward in Transformers, which reduces to matmul) maps perfectly onto tensor core hardware.</p>
 <p>The limitation is the same as CPU SIMD: memory access must be regular. Irregular access (sparse attention, graph neural networks with varying degree) cannot fully utilize tensor cores and falls back to slower execution paths. This is the hardware reason why dense attention is faster than sparse attention on current GPU hardware up to sequences of several thousand tokens.</p>
 <h2 id="summary">Summary</h2>
 <table>
@@ -411,7 +411,7 @@ Particle particles[N];
 <td>2001</td>
 <td>2013</td>
 <td>2017 (mainstream)</td>
-<td>2011</td>
+<td>2005</td>
 <td>2019</td>
 </tr>
 <tr>

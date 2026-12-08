@@ -246,7 +246,7 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p>$$\mathbf{x}_{t+1} = \mathbf{x}_t - \alpha \mathbf{v}_t.$$</p>
 <p><strong>Physical intuition.</strong> Standard momentum is like a ball that first looks at where it is now, then commits to its velocity. Nesterov momentum is like a ball that projects where its current velocity will take it, looks at the gradient there, and incorporates that information before committing. If the lookahead position is on the downslope of a hill that standard momentum is about to overshoot, Nesterov can see this and slow down in advance.</p>
 <p><strong>Theoretical consequence.</strong> For smooth convex objectives, Nesterov momentum achieves $O(1/t^2)$ convergence - the same as Nesterov accelerated gradient descent from the previous post. Standard gradient descent with momentum achieves only $O(1/t)$. The Nesterov modification is what creates the acceleration.</p>
-<p>In practice, for deep learning, the difference between standard and Nesterov momentum is often small. Nesterov is used in some frameworks as the default (e.g., it is the <code>nesterov=True</code> option in PyTorch&rsquo;s SGD). The theoretical advantage matters more for convex problems than for the non-convex neural network case.</p>
+<p>In practice, for deep learning, the difference between standard and Nesterov momentum is often small. Nesterov is available as an option in most frameworks (e.g., <code>nesterov=True</code> in PyTorch&rsquo;s SGD, which defaults to off). The theoretical advantage matters more for convex problems than for the non-convex neural network case.</p>
 <div class="sf" data-sf="player" data-src="/data/modern-optimizer-zoo/race.json"></div>
 <hr>
 <h2 id="section-5-adagrad">Section 5: AdaGrad</h2>
@@ -296,13 +296,13 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p>$m_1 = \beta_1 \cdot 0 + (1-\beta_1) g_1 = (1-\beta_1) g_1$.</p>
 <p>But the true first moment (the mean of all gradients so far, which is just $g_1$) is $g_1$. The estimate $m_1 = (1-\beta_1) g_1 = 0.1 g_1$ is biased toward zero by a factor of $(1-\beta_1) = 0.1$. Similarly for the second moment.</p>
 <p>Dividing by $(1-\beta_1^t)$ corrects this. At $t = 1$: $\hat{m}_1 = m_1/(1-\beta_1) = g_1$. At $t = 10$: $\beta_1^{10} = 0.9^{10} \approx 0.35$, so the correction factor is $1/0.65 \approx 1.54$ - still significant. At $t = 100$: $\beta_1^{100} = 0.9^{100} \approx 2.7 \times 10^{-5}$, the correction is negligible. The second moment needs correction for much longer, since $\beta_2 = 0.999$ forgets 100 times more slowly.</p>
-<p>The two biases do not cancel. Without correction, the first update is $\frac{(1-\beta_1)g}{\sqrt{1-\beta_2},|g|} \approx 3.16$ times the intended step: the denominator is shrunk more than the numerator. Uncorrected Adam takes steps that are too <em>large</em> at the start - and since the first moment catches up long before the second, they grow to about 6.6 times the intended size, around step 12, before shrinking - exactly when the model is most fragile.</p>
+<p>The two biases do not cancel. Without correction, the first update is $\frac{(1-\beta_1)g}{\sqrt{1-\beta_2}\,|g|} \approx 3.16$ times the intended step: the denominator is shrunk more than the numerator. Uncorrected Adam takes steps that are too <em>large</em> at the start - and since the first moment catches up long before the second, they grow to about 6.6 times the intended size, around step 12, before shrinking - exactly when the model is most fragile.</p>
 </blockquote>
 <div class="sf" data-sf="player" data-src="/data/modern-optimizer-zoo/biascorr.json"></div>
 <p><strong>Why Adam works across diverse problems.</strong></p>
 <p>The effective update per parameter is:</p>
 <p>$$\Delta x_j = \alpha \frac{\hat{m}_{t,j}}{\sqrt{\hat{v}_{t,j}} + \epsilon}.$$</p>
-<p>The numerator $\hat{m}_{t,j}$ is the momentum - the trend of the gradient. The denominator $\sqrt{\hat{v}_{t,j}}$ is the estimated standard deviation of recent gradients. Their ratio is approximately a signal-to-noise ratio: how large is the trend relative to the variability?</p>
+<p>The numerator $\hat{m}_{t,j}$ is the momentum - the trend of the gradient. The denominator $\sqrt{\hat{v}_{t,j}}$ is the root-mean-square of recent gradients (an uncentered second moment, not a standard deviation). Their ratio is approximately a signal-to-noise ratio: how large is the trend relative to the variability?</p>
 <p>Parameters whose gradient is consistently large (low variability) get a step of roughly $\alpha$ regardless of the raw gradient magnitude - the large gradient is divided by the large denominator. Parameters whose gradient oscillates wildly (high variability) get a smaller step. The update magnitudes are automatically bounded to be roughly $\alpha$.</p>
 <p>This scale-independence is what makes Adam work with a single learning rate across diverse architectures, datasets, and tasks. The same $\alpha = 10^{-3}$ often works for language models, image classifiers, and reinforcement learning - not because the problems have similar gradient scales, but because Adam normalizes them all to a similar effective step size.</p>
 <hr>
@@ -313,7 +313,7 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p>This modifies the gradient that enters the adaptive scaling. The weight decay term gets divided by $\sqrt{\hat{v}_t} + \epsilon$ just like the gradient, but $\hat{v}_t$ is estimated from the task gradient, not the regularization term. The effective regularization strength varies per parameter based on gradient history - parameters with large historical gradients receive less regularization. This is not what L2 regularization is supposed to do.</p>
 <p><strong>AdamW</strong> (decoupled weight decay) fixes this by applying weight decay directly to the weights, after the adaptive gradient step:</p>
 <p>$$\mathbf{x}_{t+1} = \mathbf{x}_t - \alpha \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} - \alpha\lambda \mathbf{x}_t.$$</p>
-<p>The weight decay $-\alpha\lambda\mathbf{x_t}$ is not passed through the adaptive denominator. Every parameter is shrunk toward zero by the same factor $\alpha\lambda$, regardless of gradient history. This is the correct implementation of L2 regularization with Adam.</p>
+<p>The weight decay $-\alpha\lambda\mathbf{x_t}$ is not passed through the adaptive denominator. Every parameter is shrunk toward zero by the same factor $\alpha\lambda$, regardless of gradient history. This is true weight decay; with adaptive methods it is no longer equivalent to L2 regularization, which is the point of decoupling it.</p>
 <p>For large language models - where proper regularization is critical for generalization - this distinction matters substantially. The GPT, BERT, and most modern transformer models are trained with AdamW, not Adam. The decoupled weight decay is not a minor detail; it is part of the recipe.</p>
 <hr>
 <h2 id="section-9-muon---matrix-level-optimization">Section 9: Muon - Matrix-Level Optimization</h2>
@@ -330,7 +330,7 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <h2 id="section-10-learning-rate-schedules">Section 10: Learning Rate Schedules</h2>
 <p>The learning rate $\alpha$ is not a static choice. Different phases of training call for different values.</p>
 <p><strong>Warmup.</strong> Start training with a very small learning rate and ramp it up over the first few hundred or thousand steps. The motivation: at initialization, the weights are random and the gradient estimates (especially via momentum/Adam&rsquo;s first moment) are poorly calibrated. Taking large steps with random gradients in the very first steps can destabilize training - large, poorly directed steps move the model to a regime where later gradients are also bad, compounding the problem.</p>
-<p>Warmup solves this by letting the moving averages build up reliable estimates before the learning rate becomes large. Linear warmup (ramp from $\alpha_{\min}$ to $\alpha_{\max}$ over the first $T_\text{warm}$ steps) is standard for transformers. BERT uses 10,000 warmup steps; GPT-style models use 1% to 5% of total training.</p>
+<p>Warmup solves this by letting the moving averages build up reliable estimates before the learning rate becomes large. Linear warmup (ramp from $\alpha_{\min}$ to $\alpha_{\max}$ over the first $T_\text{warm}$ steps) is standard for transformers. BERT uses 10,000 warmup steps; GPT-style models usually warm up over a small fraction of training (GPT-3 used the first 375 million tokens).</p>
 <p><strong>Cosine annealing.</strong> After warmup, decay the learning rate following a cosine curve:</p>
 <p>$$\alpha_t = \alpha_{\min} + \frac{1}{2}(\alpha_{\max} - \alpha_{\min})\left(1 + \cos\left(\frac{\pi (t - T_\text{warm})}{T - T_\text{warm}}\right)\right),$$</p>
 <p>where $T$ is the total number of training steps. The learning rate decreases smoothly from $\alpha_{\max}$ to $\alpha_{\min}$ following the shape of a cosine half-period.</p>
@@ -347,7 +347,7 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 </blockquote>
 <hr>
 <h2 id="section-11-sgd-vs-adam---the-generalization-debate">Section 11: SGD vs Adam - the Generalization Debate</h2>
-<p>A surprising empirical fact emerged around 2018 and has not been fully explained theoretically: carefully tuned SGD with momentum often achieves better test error than Adam on image classification tasks, even when Adam achieves lower training loss faster.</p>
+<p>A surprising empirical fact emerged around 2017 (Wilson et al.) and has not been fully explained theoretically: carefully tuned SGD with momentum often achieves better test error than Adam on image classification tasks, even when Adam achieves lower training loss faster.</p>
 <p><strong>Why Adam converges faster.</strong> The adaptive step sizes of Adam allow it to make progress even when the loss landscape is ill-conditioned. For different parameters, Adam effectively uses a different step size, exploiting the geometry of the loss landscape more efficiently than SGD&rsquo;s uniform step size.</p>
 <p><strong>Why SGD sometimes generalizes better.</strong> Adam&rsquo;s adaptive step sizes mean that it can take very large steps for some parameters (those with small $\hat{v}_t$). This allows Adam to find solutions in narrow, sharp valleys of the loss landscape where ordinary SGD would not venture. Sharp minima tend to be more sensitive to perturbations - the loss increases rapidly when weights change slightly. Since test data differs from training data (distribution shift), the model&rsquo;s test loss is essentially the training loss at perturbed weights. Flat minima degrade gracefully; sharp minima can fail.</p>
 <p>SGD with momentum, with its uniform step size, is less likely to enter narrow valleys. It tends to settle in wider, flatter regions of the loss landscape. Flat minima generalize better.</p>
@@ -363,7 +363,7 @@ And yet, nobody uses this algorithm to train modern neural networks." />
 <p><strong>Fine-tuning pretrained models</strong>: use AdamW with small learning rate ($10^{-5}$ range) and warmup. The pretrained weights need gentle, consistent updates.</p>
 </li>
 <li>
-<p><strong>Convex problems</strong> (logistic regression, linear models): SGD with momentum converges to the true optimum with theoretical guarantees. Adam can also work, but its convergence theory is weaker outside the convex setting.</p>
+<p><strong>Convex problems</strong> (logistic regression, linear models): SGD with momentum converges to the true optimum with theoretical guarantees. Adam can also work, but it can provably fail to converge even on simple convex problems (Reddi et al., 2018).</p>
 </li>
 </ul>
 <p>There is no universal winner. The optimizer is part of the model design decision, not an afterthought.</p>

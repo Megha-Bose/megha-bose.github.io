@@ -192,7 +192,7 @@ Give a self-attention layer the tokens of &ldquo;dog bites man&rdquo; or &ldquo;
 <p>where $Q = XW_Q$, $K = XW_K$, $V = XW_V$.</p>
 <p>If you apply a permutation matrix $P$ to the rows of $X$ - rearranging the tokens - then $Q$ becomes $PQ$, $K$ becomes $PK$, and $V$ becomes $PV$. The attention matrix becomes:</p>
 <p>$$\text{softmax}\left(\frac{(PQ)(PK)^\top}{\sqrt{d}}\right) = \text{softmax}\left(\frac{PQK^\top P^\top}{\sqrt{d}}\right) = P \cdot \text{softmax}\left(\frac{QK^\top}{\sqrt{d}}\right) \cdot P^\top.$$</p>
-<p>The output is $P \cdot \text{Attention}(Q, K, V) \cdot P^\top \cdot PV = P \cdot \text{Attention}(Q, K, V)$. The output rows are just the input rows permuted the same way. Self-attention is <strong>permutation-equivariant</strong>: permute the input, get a correspondingly permuted output, with no memory of which position was which.</p>
+<p>The output is $P \cdot \text{softmax}\left(\frac{QK^\top}{\sqrt{d}}\right) \cdot P^\top \cdot PV = P \cdot \text{Attention}(Q, K, V)$. The output rows are just the input rows permuted the same way. Self-attention is <strong>permutation-equivariant</strong>: permute the input, get a correspondingly permuted output, with no memory of which position was which.</p>
 <p>The solution: before computing attention, add a position-dependent vector to each token embedding so that the same token at different positions has a different representation.</p>
 <hr>
 <h2 id="absolute-sinusoidal-encodings">Absolute Sinusoidal Encodings</h2>
@@ -204,7 +204,7 @@ Give a self-attention layer the tokens of &ldquo;dog bites man&rdquo; or &ldquo;
 <p>Dimension pair $(2i, 2i+1)$ encodes position using frequency $\omega_i = 1 / 10000^{2i/d}$.</p>
 <ul>
 <li>At $i = 0$: $\omega_0 = 1$. The sine and cosine complete a full cycle every $2\pi \approx 6.28$ positions. This is a high-frequency &ldquo;fast hand.&rdquo;</li>
-<li>At $i = d/2 - 1$: $\omega_{d/2-1} = 10000^{-1} = 0.0001$. The sine and cosine complete a full cycle every $2\pi / 0.0001 \approx 62{,}832$ positions. This is a low-frequency &ldquo;slow hand.&rdquo;</li>
+<li>At $i = d/2 - 1$: $\omega_{d/2-1} = 10000^{-(d-2)/d} \approx 10000^{-1} = 0.0001$. The sine and cosine complete a full cycle every $2\pi / 0.0001 \approx 62{,}832$ positions. This is a low-frequency &ldquo;slow hand.&rdquo;</li>
 </ul>
 <p>Low-dimension pairs vary rapidly across positions; high-dimension pairs vary slowly. Together they tile the position axis across many scales - just as Fourier analysis decomposes a signal into many frequencies.</p>
 <p>The choice of $10000$ as the base is somewhat arbitrary; what matters is that the range of wavelengths (from $2\pi$ to $2\pi \times 10000$) covers the practical range of sequence lengths.</p>
@@ -216,7 +216,7 @@ Give a self-attention layer the tokens of &ldquo;dog bites man&rdquo; or &ldquo;
 <h3 id="properties-what-you-get-what-you-dont">Properties: What You Get, What You Don&rsquo;t</h3>
 <p>The sinusoidal encoding has no learnable parameters - it is fixed by the formula. This means:</p>
 <ul>
-<li>It generalizes to sequence lengths longer than those seen during training. There is no embedding table to look up; the formula just works for any position.</li>
+<li>It is defined for sequence lengths longer than those seen during training. There is no embedding table to look up; the formula just works for any position (though in practice models using it extrapolate poorly beyond their training length).</li>
 <li>It provides a smooth, continuous representation of position.</li>
 <li>It encodes relative position implicitly via the rotation matrix property.</li>
 </ul>
@@ -228,7 +228,7 @@ Give a self-attention layer the tokens of &ldquo;dog bites man&rdquo; or &ldquo;
 <h2 id="learned-absolute-positional-encodings">Learned Absolute Positional Encodings</h2>
 <p>The simplest alternative: treat positions like tokens. Learn a separate vector $e_t$ for each position $t$ in the training sequence length, stored in an embedding table. Add $e_t$ to the token embedding at position $t$.</p>
 <p>This is what BERT uses. It is also used in GPT-2 and many other early transformer language models.</p>
-<p>Advantages: the model freely adapts the position embeddings to whatever representation is most useful for the task. In practice, learned encodings often outperform sinusoidal on standard benchmarks.</p>
+<p>Advantages: the model freely adapts the position embeddings to whatever representation is most useful for the task. In practice, learned and sinusoidal encodings perform about the same on standard benchmarks (the original transformer paper reported nearly identical results).</p>
 <p>Disadvantages: the model cannot extrapolate to lengths longer than it was trained on. If BERT is trained on sequences up to 512 tokens, position 513 has no embedding - you are outside the table. This is a hard limit.</p>
 <hr>
 <h2 id="relative-positional-encodings">Relative Positional Encodings</h2>
@@ -243,7 +243,7 @@ Give a self-attention layer the tokens of &ldquo;dog bites man&rdquo; or &ldquo;
 <p><strong>ALiBi</strong> (Press et al. 2022) takes the relative bias idea further, eliminating learned parameters entirely.</p>
 <p>For each attention head $h$, ALiBi adds a fixed linear penalty to the attention score based on distance:</p>
 <p>$$e_{ij}^{(h)} = \frac{q_i \cdot k_j}{\sqrt{d}} - m_h \cdot (i - j)$$</p>
-<p>where $m_h$ is a per-head slope (a fixed geometric sequence: $1/2, 1/4, 1/8, \ldots$) and $(i - j) \geq 0$ is the distance (the query is always to the right of the key in causal attention).</p>
+<p>where $m_h$ is a per-head slope (a fixed geometric sequence; with 8 heads: $1/2, 1/4, 1/8, \ldots, 1/256$) and $(i - j) \geq 0$ is the distance (the query is always to the right of the key in causal attention).</p>
 <p>The effect: attending to distant positions is penalized. The penalty grows linearly with distance. Different heads apply different slopes: some heads are &ldquo;short-sighted&rdquo; (steep penalty), others are &ldquo;long-sighted&rdquo; (gentle penalty).</p>
 <p>ALiBi has no positional parameters to learn. It adds no overhead during computation. And empirically, models trained with ALiBi generalize remarkably well to sequences longer than those seen during training - the linear extrapolation of the bias naturally handles new distances.</p>
 <hr>
@@ -263,7 +263,7 @@ Give a self-attention layer the tokens of &ldquo;dog bites man&rdquo; or &ldquo;
 <p>Compared to ALiBi: RoPE has richer per-head position information (full rotations in multiple subspaces, not just a scalar bias). In practice, RoPE achieves better performance on standard benchmarks.</p>
 <h3 id="context-length-extension-with-rope">Context Length Extension With RoPE</h3>
 <p>One of the most practically important developments in LLM engineering is extending context windows. A model trained with RoPE at context length 4096 has learned rotation angles up to $4096 \cdot \theta_i$ for each frequency $\theta_i$. At positions beyond 4096, it encounters rotation angles it has never seen during training - degraded performance.</p>
-<p><strong>RoPE interpolation</strong> (Chen et al. 2023): instead of rotating by $m \cdot \theta_i$, rotate by $(m / s) \cdot \theta_i$ where $s$ is a scaling factor $s = L_{\text{new}} / L_{\text{train}}$. This compresses new positions into the range of trained positions. Combined with fine-tuning on longer sequences, this extends context from 4096 to 32768 tokens.</p>
+<p><strong>RoPE interpolation</strong> (Chen et al. 2023): instead of rotating by $m \cdot \theta_i$, rotate by $(m / s) \cdot \theta_i$ where $s$ is a scaling factor $s = L_{\text{new}} / L_{\text{train}}$. This compresses new positions into the range of trained positions. Combined with fine-tuning on longer sequences, this extended LLaMA&rsquo;s context from 2048 to 32768 tokens.</p>
 <p><strong>YaRN</strong> (Peng et al. 2023) and <strong>LongRoPE</strong> (Ding et al. 2024) refine this further, using different scaling for different frequency components. High-frequency dimensions complete many rotations within the training length, so they have already seen every angle and are left alone; low-frequency dimensions, whose wavelength exceeds the training length, are the ones that need interpolation (the second tab of the animation above shows the split). These techniques have extended context windows from 4K to 128K or even 1M tokens in production models.</p>
 <hr>
 <h2 id="extending-rope-to-long-contexts">Extending RoPE to Long Contexts</h2>
@@ -331,7 +331,7 @@ Give a self-attention layer the tokens of &ldquo;dog bites man&rdquo; or &ldquo;
 <td>Sinusoidal (absolute)</td>
 <td>Fixed $\sin/\cos$ at multiple frequencies</td>
 <td>None</td>
-<td>Good</td>
+<td>Defined for any length, weak in practice</td>
 </tr>
 <tr>
 <td>Learned absolute</td>
