@@ -239,6 +239,7 @@
   // {
   //   "title", "sub",
   //   "dims": [{ "id", "label" }],                                   what a design is graded on
+  //   "scenarioLabel", "needsNoun", "verdicts": [bad, caveat, good]     optional wording for non-product labs
   //   "scenarios": [{ "id", "name", "brief": "html", "needs": { dim: 0..3 }, "start": { slot: option } }],
   //   "slots": [{ "id", "label", "options": [{ "id", "label", "desc", "fx": { dim: delta } }] }],
   //   "rules": [{ "s": [scenario ids], "all": [option ids], "any": [option ids], "level": "bad" | "warn" | "good",
@@ -251,7 +252,7 @@
     var sc = spec.scenarios[0];
     var pick = {};
 
-    var scField = h('div', { class: 'sf-field' }, [h('label', { text: 'Build' })]);
+    var scField = h('div', { class: 'sf-field' }, [h('label', { text: spec.scenarioLabel || 'Build' })]);
     var scBtns = spec.scenarios.map(function (s) {
       var b = h('button', { class: 'sf-btn', type: 'button', text: s.name, onclick: function () { choose(s); } });
       scField.appendChild(b);
@@ -337,10 +338,11 @@
       var bad = hits.filter(function (r) { return r.level === 'bad'; }).length;
       var warn = hits.filter(function (r) { return r.level === 'warn'; }).length;
       verdict.textContent = '';
-      var label = bad ? 'Will break in production' : (worst < 0 || warn > 1) ? 'Works, with real caveats' : 'Ship it';
+      var words = spec.verdicts || ['Will break in production', 'Works, with real caveats', 'Ship it'];
+      var label = bad ? words[0] : (worst < 0 || warn > 1) ? words[1] : words[2];
       var tok = bad ? 'bad' : (worst < 0 || warn > 1) ? 'warn' : 'good';
       verdict.appendChild(h('span', { class: 'sf-lab-badge', style: 'background:var(--sf-' + tok + ')', text: label }));
-      verdict.appendChild(document.createTextNode(' ' + (bad ? bad + ' serious problem' + (bad > 1 ? 's' : '') + '.' : warn ? warn + ' tradeoff' + (warn > 1 ? 's' : '') + ' to accept knowingly.' : 'Every requirement is met.') + ' The white marks show what this product needs.'));
+      verdict.appendChild(document.createTextNode(' ' + (bad ? bad + ' serious problem' + (bad > 1 ? 's' : '') + '.' : warn ? warn + ' tradeoff' + (warn > 1 ? 's' : '') + ' to accept knowingly.' : 'Every requirement is met.') + ' The white marks show what this ' + (spec.needsNoun || 'product') + ' needs.'));
 
       findings.textContent = '';
       var order = { bad: 0, warn: 1, good: 2 };
